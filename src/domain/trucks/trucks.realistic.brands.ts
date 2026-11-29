@@ -71,7 +71,7 @@ export type CabSpec =
   | { family: 'american'; us: AmericanStyle }
   | { family: 'van'; van: VanStyle };
 
-const AMERICAN_BRANDS = new Set(['Kenworth', 'Peterbilt', 'Freightliner', 'Mack', 'Ford']);
+const AMERICAN_BRANDS = new Set(['Kenworth', 'Peterbilt', 'Freightliner', 'Mack', 'Ford', 'Tesla']);
 
 function badgeOf(model: any): string {
   const first = String(model?.name || '').trim().split(/\s+/)[0] || '';
@@ -255,6 +255,9 @@ function usStyle(model: any, text: string, electric: boolean, v8: boolean): Amer
     case 'Ford':
       s = { ...s, paint: '#1d3b6f', roofY: 52, stacks: 1 };
       break;
+    case 'Tesla':
+      s = { ...s, ...aero(38, true), paint: '#1e293b', stacks: 0, visor: false, sleeper: true };
+      break;
   }
   if (/day cab|_day\b/.test(text)) s = { ...s, sleeper: false, roofY: Math.max(s.roofY, 58), fairing: false };
   if (electric) s = { ...s, stacks: 0 };
@@ -286,5 +289,6 @@ export function pickCabSpec(model: any): CabSpec | null {
   }
   const asian = new Set(['Hino', 'Isuzu', 'Mitsubishi Fuso', 'SINOTRUK', 'FAW']);
   if (asian.has(brand)) return { family: 'euro', euro: asiaStyle(model, text, electric, v8) };
+  if (electric) return { family: 'euro', euro: euroStyle(model, text, true, false) };
   return null;
 }

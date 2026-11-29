@@ -1,7 +1,15 @@
 import { fmt, action, toast } from '../../../core/ui';
 import { refresh, set } from '../../../core/store';
 import { getGoldMarketData } from '../../../domain/finance/banking';
-import { CRYPTO_ASSETS, getCryptoMarketData, getTotalCryptoValue } from '../../../domain/finance/markets/crypto';
+import { CRYPTO_ASSETS, getCryptoMarketData, getTotalCryptoValue, setActiveCryptoStoreRef } from '../../../domain/finance/markets/crypto';
+import {
+  applyWhaleMarketImpact,
+  setCryptoProtection,
+  stakeCryptoAsset,
+  unstakeCryptoAsset,
+  addCryptoPriceAlert,
+  removeCryptoPriceAlert
+} from '../../../domain/finance/markets/crypto-automation';
 import { recordCryptoPurchase, recordCryptoSale } from '../../../domain/finance/markets/cost-basis';
 import { MINING_RIG_TYPES, MINING_ADDITIONS, MINING_DURATIONS, getSubscriptionCost, getSubstationUpgradeCost, getSubstationPowerKw, calculateMiningStats, getVipLevel, MiningSubscription, formatCryptoQty } from '../../../domain/finance/markets/mining';
 
@@ -51,6 +59,8 @@ action('crypto-buy-usd', d => {
     S.money -= usdAmount;
     
     recordCryptoPurchase(S, assetId, cryptoQty, marketData.buyPrice);
+    applyWhaleMarketImpact(S, assetId, usdAmount, 'buy');
+    setActiveCryptoStoreRef(S);
 
     const formattedQty = cryptoQty < 1 ? cryptoQty.toFixed(4) : cryptoQty.toFixed(2);
     const costPerToken = marketData.buyPrice.toLocaleString(undefined, { maximumFractionDigits: 2 });
@@ -91,6 +101,8 @@ action('crypto-sell-custom', d => {
     const actualQtyToSell = Math.min(qtyToSell, currentQty);
     const saleResult = recordCryptoSale(S, assetId, actualQtyToSell, marketData.sellPrice);
     S.money += saleResult.revenue;
+    applyWhaleMarketImpact(S, assetId, saleResult.revenue, 'sell');
+    setActiveCryptoStoreRef(S);
 
     const formattedQty = actualQtyToSell < 1 ? actualQtyToSell.toFixed(4) : actualQtyToSell.toFixed(2);
     const pnlSign = saleResult.realizedPnl >= 0 ? '+' : '';
@@ -406,6 +418,68 @@ action('crypto-sub-tab', d => {
 
 action('open-ai-dispatch', () => {
   set(S => { S.tab = 'dispatch'; });
+  refresh();
+});
+
+action('set-crypto-protection', d => {
+  const assetId = (d as any).id || (window as any).selectedCryptoAsset || 'btc';
+  const slEl = document.getElementById('crypto-sl-input') as HTMLInputElement | null;
+  const tpEl = document.getElementById('crypto-tp-input') as HTMLInputElement | null;
+  const sl = slEl && slEl.value ? parseFloat(slEl.value) : undefined;
+  const tp = tpEl && tpEl.value ? parseFloat(tpEl.value) : undefined;
+  set(S => {
+    setCryptoProtection(S, assetId, sl, tp);
+  });
+  toast('Position Guard targets updated.', 'ok');
+  refresh();
+});
+
+action('clear-crypto-protection', d => {
+  const assetId = (d as any).id || (window as any).selectedCryptoAsset || 'btc';
+  set(S => {
+    setCryptoProtection(S, assetId, undefined, undefined);
+  });
+  toast('Position Guard cleared.', 'info');
+  refresh();
+});
+
+action('stake-crypto', d => {
+  const assetId = (d as any).id || (window as any).selectedCryptoAsset || 'btc';
+  set(S => {
+    const bal = (S.cryptoHoldings && S.cryptoHoldings[assetId]) || 0;
+    if (bal > 0) stakeCryptoAsset(S, assetId, bal * 0.5);
+  });
+  refresh();
+});
+
+action('unstake-crypto', d => {
+  const assetId = (d as any).id || (window as any).selectedCryptoAsset || 'btc';
+  set(S => {
+    const staked = (S.cryptoStaked && S.cryptoStaked[assetId]) || 0;
+    if (staked > 0) unstakeCryptoAsset(S, assetId, staked);
+  });
+  refresh();
+});
+
+action('add-crypto-alert', d => {
+  const assetId = (d as any).id || (window as any).selectedCryptoAsset || 'btc';
+  const dir = ((d as any).dir === 'below' ? 'below' : 'above') as 'above' | 'below';
+  const input = document.getElementById('crypto-alert-price-input') as HTMLInputElement | null;
+  const target = input && input.value ? parseFloat(input.value) : 0;
+  if (!target || isNaN(target) || target <= 0) {
+    return toast('Enter a valid target price first.', 'err');
+  }
+  set(S => {
+    addCryptoPriceAlert(S, assetId, target, dir);
+  });
+  refresh();
+});
+
+action('remove-crypto-alert', d => {
+  const id = +(d as any).id;
+  set(S => {
+    removeCryptoPriceAlert(S, id);
+  });
   refresh();
 });
 

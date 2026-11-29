@@ -1,6 +1,8 @@
 import { fmt } from '../../../core/ui';
 import { getGoldMarketData } from '../../../domain/finance/banking';
-import { CRYPTO_ASSETS, getCryptoMarketData, getTotalCryptoValue } from '../../../domain/finance/markets/crypto';
+import { CRYPTO_ASSETS, getCryptoMarketData, getTotalCryptoValue, getAllTradableCryptoAssets, setActiveCryptoStoreRef } from '../../../domain/finance/markets/crypto';
+import { getCoinsToWatch } from '../../../domain/finance/markets/crypto-watchlist';
+import { renderExchangeExtras } from './exchange-extras';
 import { getCryptoHoldingMetrics } from '../../../domain/finance/markets/cost-basis';
 import { MINING_RIG_TYPES, MINING_ADDITIONS, MINING_DURATIONS, calculateMiningStats, getSubstationUpgradeCost, getSubscriptionCost, calculateRigDailyCoinYield, getVipLevel, MiningSubscription, formatCryptoQty, MINING_TUNING_PROFILES } from '../../../domain/finance/markets/mining';
 import { renderCandlestickChart, renderOrderBookDepth, renderLimitOrderDesk, renderCollateralLoanDesk } from './exchange-orderbook';
@@ -8,6 +10,7 @@ import { renderNextGenHardwareShop, renderNextGenAestheticBay } from './nextgen-
 import { getQuantSmartLevelInfo } from '../../../domain/ai/ai.quant';
 
 export function renderExchangeTab(S: any) {
+  setActiveCryptoStoreRef(S);
   const goldMarket = getGoldMarketData(S);
   const trendColor = goldMarket.trend === 'bullish' ? 'var(--grn)' : '#ef4444';
 
@@ -290,13 +293,13 @@ export function renderExchangeTab(S: any) {
           <!-- Institutional Crypto Terminal -->
           <div style="background:#090d16; border:1px solid rgba(255,255,255,0.08); border-radius:10px; overflow:hidden;">
             
-            <!-- Coin Selector Horizontal Scroll Bar -->
+            <!-- Coin Selector Horizontal Scroll Bar (Core + Live Revolving Emerging Coins) -->
             <div style="display:flex; gap:4px; overflow-x:auto; padding:6px; background:#05080f; border-bottom:1px solid rgba(255,255,255,0.06);">
-              ${CRYPTO_ASSETS.map(asset => {
+              ${getAllTradableCryptoAssets(S).map(asset => {
                 const isSel = asset.id === selectedAssetId;
                 return `
                   <button class="btn ${isSel ? 'gold' : 'alt'}" style="padding:5px 10px; border-radius:6px; white-space:nowrap; font-size:9px; font-weight:800;" data-act="select-crypto-asset" data-id="${asset.id}">
-                    ${asset.icon} ${asset.symbol}
+                    ${asset.icon} ${asset.symbol}${asset.isEmerging ? ` <span style="font-size:7px; background:${isSel ? '#0a0f1d' : 'rgba(56,189,248,0.2)'}; color:${isSel ? 'var(--gold)' : '#38bdf8'}; padding:1px 4px; border-radius:3px; margin-left:2px;">NEW</span>` : ''}
                   </button>
                 `;
               }).join('')}
@@ -306,14 +309,16 @@ export function renderExchangeTab(S: any) {
             <div style="padding:12px; background:#090d16; border-bottom:1px solid rgba(255,255,255,0.06);">
               <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
                 <div>
-                  <div style="display:flex; align-items:center; gap:6px;">
+                  <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                     <span style="font-size:16px; color:${assetData.color};">${assetData.icon}</span>
                     <span style="font-size:15px; font-weight:900; color:var(--tx);">${assetData.name}</span>
                     <span style="font-size:10px; color:var(--mu); font-family:monospace;">${assetData.symbol}/USD</span>
+                    <span style="font-size:8px; font-weight:800; color:#fbbf24; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.3); padding:1px 6px; border-radius:4px;">${assetData.catalyst || '🌊 Active'}</span>
                   </div>
                   <div style="font-size:18px; font-weight:900; color:var(--tx); font-family:monospace; margin-top:2px;">
                     $${assetData.price.toLocaleString(undefined, { minimumFractionDigits: assetData.price < 10 ? 2 : 0, maximumFractionDigits: 4 })}
                   </div>
+                  ${assetData.narrative ? `<div style="font-size:9px; color:var(--mu); margin-top:2px;">${assetData.narrative}</div>` : ''}
                 </div>
                 
                 <div style="text-align:right;">
@@ -322,6 +327,9 @@ export function renderExchangeTab(S: any) {
                   </div>
                   <div style="font-size:8px; color:var(--mu); margin-top:2px; font-family:monospace;">
                     24h H: $${assetData.high24h.toLocaleString(undefined, { maximumFractionDigits: 2 })} · 24h L: $${assetData.low24h.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                  </div>
+                  <div style="font-size:8px; color:#94a3b8; margin-top:2px; font-family:monospace;">
+                    ATH: $${(assetData.ath || assetData.high24h).toLocaleString(undefined, { maximumFractionDigits: 2 })} · Vol: ${assetData.dynamicVolatilityPct ?? Math.round(assetData.volatility * 100)}%
                   </div>
                 </div>
               </div>
@@ -492,6 +500,48 @@ export function renderExchangeTab(S: any) {
             </div>
 
           </div>
+
+          <!-- 🔭 COIN TO WATCH — NEXT LAUNCH RADAR -->
+          <div style="background:#090d16; border:1px solid rgba(56,189,248,0.28); border-radius:10px; padding:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <div>
+                <div style="font-size:10px; font-weight:900; color:#38bdf8; text-transform:uppercase; letter-spacing:0.6px;">
+                  🔭 COIN TO WATCH — NEXT LAUNCH
+                </div>
+                <div style="font-size:9px; color:var(--mu); margin-top:1px;">
+                  Next emerging token launching onto the spot market. Spot early-stage breakouts before listing.
+                </div>
+              </div>
+              <span style="font-size:8px; font-family:monospace; color:#38bdf8; background:rgba(56,189,248,0.12); padding:2px 6px; border-radius:4px;">LIVE RADAR</span>
+            </div>
+
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:8px;">
+              ${getCoinsToWatch().map(item => {
+                const tierColor =
+                  item.hypeTier === 'DEGEN 100x' ? '#ec4899' :
+                  item.hypeTier === 'HIGH CONVICTION' ? '#10b981' : '#f59e0b';
+                return `
+                  <div style="background:#05080f; border:1px solid rgba(255,255,255,0.07); border-radius:8px; padding:9px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                      <div style="display:flex; align-items:center; gap:5px;">
+                        <span style="font-size:13px; color:${item.color};">${item.icon}</span>
+                        <span style="font-size:11px; font-weight:900; color:var(--tx);">${item.symbol}</span>
+                        <span style="font-size:9px; color:var(--mu);">${item.name}</span>
+                      </div>
+                      <span style="font-size:8px; font-weight:900; font-family:monospace; color:#38bdf8;">T-${item.countdownText}</span>
+                    </div>
+                    <div style="font-size:9px; color:#cbd5e1; margin-top:4px; line-height:1.35;">${item.narrative}</div>
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px; padding-top:5px; border-top:1px solid rgba(255,255,255,0.05);">
+                      <span style="font-size:8.5px; font-family:monospace; color:var(--tx);">Launch ~$${item.launchPrice.toFixed(2)} · Vol ${item.projectedVolatilityPct}%</span>
+                      <span style="font-size:7.5px; font-weight:900; color:${tierColor}; background:${tierColor}18; border:1px solid ${tierColor}44; padding:1px 5px; border-radius:3px;">${item.hypeTier}</span>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          ${renderExchangeExtras(S, assetData)}
 
         </div>
       ` : currentSubTab === 'orderbook' ? `

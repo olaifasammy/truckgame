@@ -70,7 +70,7 @@ export const AVAILABLE_LOANS = [
     apr: 5.5,
     termDays: 30,
     dailyRate: 1750,
-    minTier: 0,
+    minTier: 1,
     requiredRating: 'BBB'
   },
   {

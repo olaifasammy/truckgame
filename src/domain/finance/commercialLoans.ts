@@ -133,8 +133,15 @@ export function checkLoanEligibility(S: any, principal: number, termDays: number
     return { eligible: false, error: 'Credit Freeze: Resolve FMCSA Unsatisfactory safety rating before taking new credit.' };
   }
 
-  const profile = calculateEnterpriseCreditProfile(S);
   const companyTier = S.companyTier || 0;
+  if (companyTier < 1) {
+    return {
+      eligible: false,
+      error: 'Loan Committee Denied: New companies (Newbie rank) are not eligible for commercial loans. Reach Professional rank (Tier 1) first.'
+    };
+  }
+
+  const profile = calculateEnterpriseCreditProfile(S);
 
   // Guardrail 1: Strict Debt Ceiling (Max 12% Debt-to-Asset)
   const projectedDebt = profile.activeDebtUsd + principal;

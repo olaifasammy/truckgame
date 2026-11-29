@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { runAiAutoDispatch } from './ai.engine';
+import { runAiAutoDispatch, runAiExecutiveStrategy } from './ai.engine';
 import { BiddingEngine } from '../freight/bids/engine';
 import { COMPETITORS } from '../freight/bids/competitors';
 import { createTruck } from '../trucks/trucks.physics';
@@ -137,5 +137,111 @@ describe('AI Dispatcher Compliance & Regional Competitor Simulation', () => {
     // Normal fallback/hub jobs should stay in S.hubJobs, never added as non-VIP into S.jobs
     const nonVipGlobal = (state.jobs || []).filter((j: any) => !j.vip && !j.isAuctionWon && !j.tenderId);
     assert.equal(nonVipGlobal.length, 0);
+  });
+
+  it('does not infinitely loop DOT registration or road tax payments on fleet maintenance ticks', () => {
+    const truck = createTruck(3, 'volvo_fh16', 'Volvo 3', 'ROTTERDAM');
+    const state: any = {
+      money: 100000,
+      fleet: [truck],
+      drivers: [],
+      violations: [],
+      aiState: { subscriptionActive: true, expiresTimestamp: Date.now() + 999999, logs: [] }
+    };
+
+    runAiAutoDispatch(state);
+    const moneyAfterFirstTick = state.money;
+    
+    // Truck is now registered; running maintenance tick again must NOT charge registration fee again!
+    runAiAutoDispatch(state);
+    assert.equal(state.money, moneyAfterFirstTick, 'AI Fleet Maintenance must NOT loop registration or road tax payments on active trucks');
+  });
+
+  it('AI Executive couples/buys compatible trailers for bobtail trucks and acquires missing licenses/permits when funded', () => {
+    const truck = createTruck(4, 'volvo_fh16', 'Volvo Bobtail', 'LAGOS', null);
+    truck.regNo = 'LA-404-AA';
+    const state: any = {
+      money: 1200000,
+      nextId: 600,
+      tier: 3,
+      depots: ['hub_lagos'],
+      unlockedRegions: ['Africa'],
+      licenses: ['standard'],
+      trailers: [],
+      fleet: [truck],
+      drivers: [],
+      violations: [],
+      ezPass: true,
+      hubFacilities: {
+        hub_lagos: {
+          id: 'hub_lagos',
+          level: 2,
+          extraBerths: 2,
+          fuelCapacity: 25000,
+          fuelLiters: 10000,
+          fuelAvgCost: 1.1,
+          trailerYardCapacity: 8,
+          trailers: [],
+          partsRackCapacity: 40,
+          partsInventory: {}
+        }
+      },
+      aiState: {
+        executiveAutopilotActive: true,
+        executiveExpiresTimestamp: Date.now() + 999999,
+        filters: { intensity: 'balanced' },
+        logs: []
+      }
+    };
+
+    const res = runAiExecutiveStrategy(state);
+    assert.ok(truck.trailer !== null, 'AI Executive must equip idle bobtail truck with a compatible trailer');
+    assert.ok(state.licenses.length > 1, 'AI Executive must acquire a missing freight license when well-funded');
+    assert.ok(state.unlockedRegions.length > 1, 'AI Executive must unlock a new regional permit when well-funded');
+    assert.ok(res.actions.length >= 3, 'Expected multiple executive progression actions');
+  });
+
+  it('AI Executive holds discretionary spending when below user cashReserveGoalUsd ($3M saving mode)', () => {
+    const truck = createTruck(5, 'volvo_fh16', 'Volvo Saving', 'LAGOS', null);
+    truck.regNo = 'LA-505-AA';
+    const state: any = {
+      money: 1200000,
+      nextId: 700,
+      tier: 3,
+      depots: ['hub_lagos'],
+      unlockedRegions: ['Africa'],
+      licenses: ['standard'],
+      trailers: [],
+      fleet: [truck],
+      drivers: [],
+      violations: [],
+      ezPass: true,
+      hubFacilities: {
+        hub_lagos: {
+          id: 'hub_lagos',
+          level: 2,
+          extraBerths: 2,
+          fuelCapacity: 25000,
+          fuelLiters: 10000,
+          fuelAvgCost: 1.1,
+          trailerYardCapacity: 8,
+          trailers: [],
+          partsRackCapacity: 40,
+          partsInventory: {}
+        }
+      },
+      aiState: {
+        executiveAutopilotActive: true,
+        executiveExpiresTimestamp: Date.now() + 999999,
+        filters: { intensity: 'balanced', cashReserveGoalUsd: 3000000 },
+        logs: []
+      }
+    };
+
+    runAiExecutiveStrategy(state);
+    assert.equal(state.money, 1200000, 'AI Executive must not spend cash when below $3M savings goal');
+    assert.equal(state.fleet.length, 1, 'AI Executive must not buy new trucks while saving for goal');
+    assert.equal(state.licenses.length, 1, 'AI Executive must not buy licenses while saving for goal');
+    assert.equal(state.unlockedRegions.length, 1, 'AI Executive must not buy regional permits while saving for goal');
   });
 });

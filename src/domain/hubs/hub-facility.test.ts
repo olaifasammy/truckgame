@@ -18,7 +18,9 @@ import {
   getHubBerthOccupancy,
   calculateFleetDailyParkingFees,
   OVERFLOW_HUB_PARKING_DAILY_FEE,
-  NON_HUB_PARKING_DAILY_FEE
+  NON_HUB_PARKING_DAILY_FEE,
+  canStorePartsInHub,
+  canStoreTrailerInHub
 } from './hub-facility';
 import { EconomySimulation } from '../economy/simulation';
 import { getHubEffectiveDailyJobLimit } from './characteristics';
@@ -188,4 +190,54 @@ test('Hub Parking Berths - enforces overflow fees and off-hub staging fees in da
   const expectedParking = Math.round(fleetParking.totalDailyFee * 0.5);
   assert.equal(S.dailyStats.parking, expectedParking);
   assert.equal(S.money, 10000 - expectedParking);
+});
+
+test('ensureHubFacilities - idempotent across repeated calls and does not duplicate trailers or parts', () => {
+  const S: any = {
+    depots: ['hub_lagos'],
+    trailers: ['flatbed', 'reefer', 'curtain'],
+    partsInventory: { tires: 4, brakes: 2 }
+  };
+
+  for (let i = 0; i < 10; i++) {
+    ensureHubFacilities(S);
+  }
+
+  assert.equal(S.hubFacilities.hub_lagos.trailers.length, 3);
+  assert.deepEqual(S.hubFacilities.hub_lagos.trailers, ['flatbed', 'reefer', 'curtain']);
+  assert.equal(S.trailers.length, 3);
+  assert.equal(S.hubFacilities.hub_lagos.partsInventory.tires, 4);
+  assert.equal(S.hubFacilities.hub_lagos.partsInventory.brakes, 2);
+});
+
+test('canStorePartsInHub & canStoreTrailerInHub - strictly enforce hub storage capacity limits', () => {
+  const S: any = {
+    depots: ['hub_lagos'],
+    pendingTrailers: [{ type: 'reefer', availableAt: Date.now() + 60000, hubId: 'hub_lagos' }],
+    hubFacilities: {
+      hub_lagos: {
+        id: 'hub_lagos',
+        level: 1,
+        extraBerths: 0,
+        fuelCapacity: 15000,
+        fuelLiters: 5000,
+        fuelAvgCost: 1.0,
+        trailerYardCapacity: 4,
+        trailers: ['curtain', 'flatbed', 'box'],
+        partsRackCapacity: 20,
+        partsInventory: { oil: 10, adBlue: 8 }
+      }
+    }
+  };
+
+  // 3 staged + 1 pending = 4/4 -> cannot add another trailer
+  const trailerCheck = canStoreTrailerInHub(S, 'hub_lagos', 1, true);
+  assert.equal(trailerCheck.ok, false);
+  assert.equal(trailerCheck.current, 3);
+  assert.equal(trailerCheck.pending, 1);
+  assert.equal(trailerCheck.capacity, 4);
+
+  // 18/20 parts -> +2 ok, +3 rejected
+  assert.equal(canStorePartsInHub(S, 'hub_lagos', 2).ok, true);
+  assert.equal(canStorePartsInHub(S, 'hub_lagos', 3).ok, false);
 });

@@ -7,7 +7,6 @@ import rankings from './rankings';
 import finance from './finance';
 import repair from './repair';
 import drivers from './drivers';
-import storage from './storage';
 import notifications from './notifications';
 import network from './network';
 import dispatch from './dispatch';
@@ -15,6 +14,6 @@ import copilot from './copilot';
 import government from './government';
 import devtools from './devtools';
 
-[home, garage, dispatch, company, network, finance, government, store, rankings, repair, drivers, storage, notifications, copilot, devtools].forEach(register);
+[home, garage, dispatch, company, network, finance, government, store, rankings, repair, drivers, notifications, copilot, devtools].forEach(register);
 
 

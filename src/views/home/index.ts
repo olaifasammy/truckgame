@@ -51,6 +51,16 @@ action('set-map-layer', d => {
   refresh();
 });
 
+action('set-map-style', d => {
+  homeState.mapStyle = (d as any).style === 'satellite' ? 'satellite' : 'dark';
+  refresh();
+});
+
+action('toggle-map-expand', () => {
+  homeState.mapExpanded = !homeState.mapExpanded;
+  refresh();
+});
+
 action('map-zoom-in', () => {
   homeState.zoomLevel = Math.min(4, +(homeState.zoomLevel + 0.5).toFixed(1));
   refresh();

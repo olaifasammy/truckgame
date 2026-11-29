@@ -492,24 +492,26 @@ export function getCompanySafetyRating(S: any): {
 /**
  * Purchases or renews annual Global EZ-Pass Toll Subscription.
  */
-export function buyEzPass(S: any): boolean {
+export function buyEzPass(S: any, silent = false): boolean {
   const now = Date.now();
   if (S.ezPass && S.ezPassExpiresAt && S.ezPassExpiresAt > now + 30 * 24 * 60 * 60 * 1000) {
-    toast('EZ-Pass subscription is already active', 'info');
+    if (!silent) toast('EZ-Pass subscription is already active', 'info');
     return false;
   }
   if ((S.money || 0) < GOV_FEES.EZ_PASS_ANNUAL) {
-    toast(`Insufficient funds for EZ-Pass ($${GOV_FEES.EZ_PASS_ANNUAL.toLocaleString()})`, 'err');
+    if (!silent) toast(`Insufficient funds for EZ-Pass ($${GOV_FEES.EZ_PASS_ANNUAL.toLocaleString()})`, 'err');
     return false;
   }
   S.money -= GOV_FEES.EZ_PASS_ANNUAL;
   S.ezPass = true;
+  if (!S.tollPasses) S.tollPasses = {};
+  S.tollPasses.ezPass = true;
   S.ezPassExpiresAt = now + 365 * 24 * 60 * 60 * 1000;
   pushNote(S, `🛣️ GLOBAL EZ-PASS ACTIVATED: 30% toll discount active across all corridors for 1 year (-$${GOV_FEES.EZ_PASS_ANNUAL.toLocaleString()}).`, {
     title: 'EZ-PASS SUBSCRIPTION',
     type: 'finance'
   });
-  toast('Global EZ-Pass Toll Subscription Activated!', 'success');
+  if (!silent) toast('Global EZ-Pass Toll Subscription Activated!', 'success');
   return true;
 }
 

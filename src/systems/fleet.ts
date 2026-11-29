@@ -10,7 +10,7 @@ import { disc } from './perks';
 import { slots } from './offices';
 import { createTruck } from '../domain/trucks/trucks.physics';
 import { LOCATIONS } from '../data/world';
-import { getHubFacilityForCity, getHubBerthOccupancy, OVERFLOW_HUB_PARKING_DAILY_FEE } from '../domain/hubs/hub-facility';
+import { getHubFacilityForCity, getHubBerthOccupancy, OVERFLOW_HUB_PARKING_DAILY_FEE, getHubFacility, canStoreTrailerInHub } from '../domain/hubs/hub-facility';
 
 import { recordTransaction, LedgerCategory } from '../core/ledger';
 import { getRegionalRetailFuelPrice } from '../domain/economy/fuel-market';
@@ -302,8 +302,14 @@ export function hitchTrailer(truckId: number, trailerType: TrailerType) {
   });
 }
 
-export function buyTrailerToYard(trailerType: TrailerType) {
+export function buyTrailerToYard(trailerType: TrailerType, hubId: string = 'hub_lagos') {
   set(S => {
+    const capCheck = canStoreTrailerInHub(S, hubId, 1, true);
+    if (!capCheck.ok) {
+      toast(`Hub Trailer Yard full (${capCheck.current}+${capCheck.pending} pending / ${capCheck.capacity}). Upgrade Hub Facility to expand yard!`, 'err');
+      return;
+    }
+
     const price = TRAILER_PRICES[trailerType] || 15000;
     if (!pay(S, price, `Trailer Purchase: ${TRAILERS[trailerType as keyof typeof TRAILERS] || trailerType}`, 'expense_purchase')) return;
     
@@ -316,7 +322,7 @@ export function buyTrailerToYard(trailerType: TrailerType) {
     const arrivalTime = Date.now() + deliveryTimeMs;
 
     if (!S.pendingTrailers) S.pendingTrailers = [];
-    S.pendingTrailers.push({ type: trailerType, availableAt: arrivalTime });
+    S.pendingTrailers.push({ type: trailerType, availableAt: arrivalTime, hubId });
 
     const trailerName = TRAILERS[trailerType as keyof typeof TRAILERS] || trailerType;
     const tpl = vehiclePurchaseTemplate('Yard Asset', trailerName, price, 'HQ Storage Yard');
@@ -326,7 +332,27 @@ export function buyTrailerToYard(trailerType: TrailerType) {
       priority: tpl.priority,
       body: tpl.body
     });
-    toast(`${trailerName} purchased and en-route!`, 'success');
+    toast(`${trailerName} purchased and en-route to Hub Yard!`, 'success');
+  });
+}
+
+export function expediteTrailerDelivery(index: number) {
+  set(S => {
+    if (!S.pendingTrailers || !S.pendingTrailers[index]) return toast('Pending trailer order not found', 'err');
+    const item = S.pendingTrailers[index];
+    const cost = 2500;
+    if (!pay(S, cost, `Air-Charter Expedited Delivery: ${TRAILERS[item.type as keyof typeof TRAILERS] || item.type}`)) return;
+
+    const hubId = (item as any).hubId || 'hub_lagos';
+    const facility = getHubFacility(S, hubId);
+    if (!Array.isArray(facility.trailers)) facility.trailers = [];
+    facility.trailers.push(item.type);
+    if (!S.trailers) S.trailers = [];
+    if (S.trailers !== facility.trailers) {
+      S.trailers.push(item.type);
+    }
+    S.pendingTrailers.splice(index, 1);
+    toast(`Expedited ${TRAILERS[item.type as keyof typeof TRAILERS] || item.type}! Staged in HQ Yard.`, 'success');
   });
 }
 

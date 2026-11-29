@@ -5,6 +5,7 @@ import { TRAIT_REGISTRY } from '../../domain/drivers/drivers.names';
 import { DRIVER_CERTIFICATIONS } from '../../domain/drivers/certifications';
 import { skillUpgradeCost, transferFee } from './helpers';
 import { resolveTruckRegion } from '../../data/world';
+import { getTrailerIcon, TRAILERS } from '../../domain/trucks/trucks.data';
 import { focusGarageTruck } from '../garage';
 
 action('goto-garage-truck', d => {
@@ -34,24 +35,63 @@ export function renderEmployedCard(d: any, S: any, isExpanded: boolean): string 
   const certs: string[] = d.certifications || [];
   const upgradeFee = skillUpgradeCost(d.skill);
 
+  const truckStatus = assignedTruck?.status || 'unassigned';
+  const statusMeta =
+    truckStatus === 'enroute'
+      ? { label: 'ENROUTE', icon: ic('route'), color: '#22c55e', bg: 'rgba(34,197,94,0.14)', border: 'rgba(34,197,94,0.35)' }
+      : truckStatus === 'repositioning'
+      ? { label: 'DEADHEAD', icon: ic('route'), color: '#38bdf8', bg: 'rgba(56,189,248,0.14)', border: 'rgba(56,189,248,0.35)' }
+      : truckStatus === 'resting'
+      ? { label: 'RESTING', icon: ic('clock'), color: '#f59e0b', bg: 'rgba(245,158,11,0.14)', border: 'rgba(245,158,11,0.35)' }
+      : truckStatus === 'repair'
+      ? { label: 'REPAIR', icon: ic('wrench'), color: '#ef4444', bg: 'rgba(239,68,68,0.14)', border: 'rgba(239,68,68,0.35)' }
+      : assignedTruck
+      ? { label: 'STANDBY', icon: ic('pin'), color: 'var(--mu)', bg: 'rgba(148,163,184,0.10)', border: 'rgba(148,163,184,0.25)' }
+      : { label: 'OFF DUTY', icon: ic('clock'), color: 'var(--mu)', bg: 'rgba(148,163,184,0.08)', border: 'rgba(148,163,184,0.2)' };
+
+  const trailerKey = assignedTruck?.trailer;
+  const trailerName = trailerKey
+    ? (TRAILERS[trailerKey as keyof typeof TRAILERS]?.name || trailerKey).replace(/\s*Trailer$/i, '')
+    : '';
+  const trailerIconHtml = trailerKey ? getTrailerIcon(trailerKey) : '';
+
   return `
     <div class="card ${isExpanded ? 'open' : ''}" style="background:var(--s1); border:1px solid var(--line);">
       <div style="display:flex; justify-content:space-between; align-items:center; cursor:pointer;" data-act="toggle-driver-expand" data-id="${d.id}">
         <div style="display:flex; align-items:center; gap:12px;">
-          <div style="width:36px; height:36px; background:var(--bg); border:1px solid var(--gold); border-radius:8px; display:flex; align-items:center; justify-content:center; color:var(--gold); font-size:16px;">${ic('user')}</div>
+          <div style="position:relative; width:36px; height:36px; background:var(--bg); border:1px solid ${truckStatus === 'enroute' ? '#22c55e' : 'var(--gold)'}; border-radius:8px; display:flex; align-items:center; justify-content:center; color:${truckStatus === 'enroute' ? '#22c55e' : 'var(--gold)'}; font-size:16px;">
+            ${ic('user')}
+            <span title="${statusMeta.label}" style="position:absolute; -bottom:4px; -right:4px; width:16px; height:16px; border-radius:50%; background:var(--s1); border:1px solid ${statusMeta.border}; display:flex; align-items:center; justify-content:center; color:${statusMeta.color}; font-size:9px;">
+              ${statusMeta.icon}
+            </span>
+          </div>
           <div>
-            <div style="font-weight:800; font-size:13px; color:var(--tx);">${d.name}</div>
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <div style="font-weight:800; font-size:13px; color:var(--tx);">${d.name}</div>
+              <span style="display:inline-flex; align-items:center; gap:3px; padding:1px 6px; border-radius:4px; font-size:8px; font-weight:900; letter-spacing:0.4px; color:${statusMeta.color}; background:${statusMeta.bg}; border:1px solid ${statusMeta.border};">
+                <span style="display:inline-flex; align-items:center; font-size:9px;">${statusMeta.icon}</span>
+                ${statusMeta.label}
+              </span>
+            </div>
             <div style="display:flex; align-items:center; gap:6px; margin-top:2px;">
               <div style="font-size:10px; color:var(--gold); font-weight:700;">${regionStr}</div>
               <div style="width:3px; height:3px; background:var(--mu); border-radius:50%;"></div>
               <div style="font-size:10px; color:var(--mu); font-weight:700;">Wage: $${salary}</div>
             </div>
-            <div style="margin-top:4px;">
+            <div style="margin-top:4px; display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
               ${assignedTruck ? `
                 <div style="display:inline-flex; align-items:center; gap:4px; padding:2px 6px; background:rgba(193,154,91,0.08); border:1px solid rgba(193,154,91,0.2); border-radius:4px; cursor:pointer;" data-act="goto-garage-truck" data-id="${assignedTruck.id}">
                   <span style="font-size:10px; color:var(--gold);">${ic('truck')}</span>
                   <span style="font-size:9px; font-weight:800; color:var(--tx); text-transform:uppercase;">${truckName}</span>
                 </div>
+                ${trailerKey ? `
+                  <div title="Hitched Trailer: ${trailerName}" style="display:inline-flex; align-items:center; gap:4px; padding:2px 6px; background:rgba(56,189,248,0.08); border:1px solid rgba(56,189,248,0.25); border-radius:4px;">
+                    <span style="font-size:10px; color:#38bdf8; display:inline-flex; align-items:center;">${trailerIconHtml}</span>
+                    <span style="font-size:9px; font-weight:800; color:#bae6fd; text-transform:uppercase;">${trailerName}</span>
+                  </div>
+                ` : `
+                  <span style="font-size:8px; font-weight:800; color:var(--mu); padding:2px 5px; border:1px dashed var(--line); border-radius:4px; text-transform:uppercase;">BOBTAIL</span>
+                `}
               ` : `
                 <span style="font-size:9px; font-weight:800; color:var(--mu); text-transform:uppercase;">[ NO TRUCK ASSIGNED ]</span>
               `}
@@ -198,6 +238,9 @@ export function renderEmployedCard(d: any, S: any, isExpanded: boolean): string 
           </div>
 
           <div style="display:flex; gap:8px;">
+            <button class="btn gold" style="padding:8px 12px; font-size:10px; font-weight:800;" data-act="open-driver-record" data-id="${d.id}">
+              📋 Record
+            </button>
             <button class="btn alt" style="flex:1; padding:8px; font-size:10px; font-weight:800;" data-act="open-transfer-modal" data-id="${d.id}">
               🌍 Transfer Region ($${(transferFee || 0).toLocaleString()})
             </button>

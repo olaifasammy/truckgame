@@ -4,7 +4,7 @@ import { refresh, set } from '../core/store';
 import { TRUCK_MODELS, TRAILERS, getTrailerIcon } from '../domain/trucks/trucks.data';
 import { CITIES, LOCATIONS, REGIONS, RegionName, resolveTruckRegion } from '../data/world';
 import { stats, distKm } from '../systems/calc';
-import { refuel, repair, inspect, transport, refuelCost, repairCost, transportInfo, inspectCost, expediteTruckDelivery } from '../systems/fleet';
+import { refuel, repair, inspect, transport, refuelCost, repairCost, transportInfo, inspectCost, expediteTruckDelivery, expediteTrailerDelivery } from '../systems/fleet';
 import { why } from '../systems/jobs';
 import { slots, upgradeGarage, upgradeGarageCost } from '../systems/offices';
 import { openJobSelector, renderJobSelectorOverlay, activeJobSelectorTruckId } from './garage/job-selector';
@@ -17,12 +17,14 @@ import { getTruckTelematics, getDrivingStateBadge } from '../domain/trucks/truck
 import { FleetService } from '../application/services/fleet';
 import { Truck } from '../domain/trucks/trucks.types';
 import { GameState } from '../types/state';
-import { DEEPWATER_PORTS, getMaritimeShippingQuote, bookMaritimeShipping } from '../domain/fleet/shipping';
-import { isRegionUnlocked, REGIONAL_HUBS } from '../domain/logistics/network';
+import { resolveMaritimePort, getMaritimeShippingQuote, bookMaritimeShipping } from '../domain/fleet/shipping';
+import { getOwnedHubs, isRegionUnlocked, REGIONAL_HUBS } from '../domain/logistics/network';
+import { isRoadReachable } from '../domain/logistics/landmass';
+import { isCityUnlockedHub, getHubForCity, getTrucksAtHub } from '../domain/hubs/hub-facility';
 import { renderHubConsole, activeGarageHubId, setActiveGarageHub } from './garage/hub-console';
 import { getTruckResaleValue } from '../domain/finance/accounting';
 import { recordTransaction } from '../core/ledger';
-import { isCityUnlockedHub, getHubForCity, getTrucksAtHub } from '../domain/hubs/hub-facility';
+import { renderHitchModal } from './garage/hitch-modal';
 import { DispatchActions } from '../domain/dispatch/actions';
 import { CARGO_TYPES } from '../domain/freight/cargo/registry';
 import { renderCargoBadge } from '../domain/freight/cargo/cargo-svgs';
@@ -286,36 +288,8 @@ action('sell-truck', d => {
   }
 });
 
-action('open-hitch-modal', d => { hitchModalTruckId = +(d as any).id; refresh(); });
-action('close-hitch-modal', () => { hitchModalTruckId = null; refresh(); });
-
-action('hitch-trailer', d => {
-  const truckId = +(d as any).id;
-  const trailerType = (d as any).trailer;
-  set(S => {
-    const t = S.fleet.find((x: any) => x.id === truckId);
-    if (!t) return;
-    const yardIdx = (S.trailers || []).indexOf(trailerType);
-    if (yardIdx === -1) return toast('Trailer no longer in HQ yard.', 'err');
-    if (t.trailer) S.trailers.push(t.trailer);
-    t.trailer = trailerType;
-    S.trailers.splice(yardIdx, 1);
-    toast(`Trailer coupled to Unit #${truckId}.`, 'success');
-  });
-  hitchModalTruckId = null;
-  refresh();
-});
-
-action('unhitch-trailer', d => {
-  const truckId = +(d as any).id;
-  set(S => {
-    const t = S.fleet.find((x: any) => x.id === truckId);
-    if (!t || !t.trailer) return;
-    if (!S.trailers) S.trailers = [];
-    S.trailers.push(t.trailer);
-    t.trailer = null;
-    toast(`Trailer unhitched and returned to HQ storage yard.`, 'info');
-  });
+action('expedite-trailer-delivery', d => {
+  expediteTrailerDelivery(Number((d as any).idx));
   refresh();
 });
 
@@ -434,21 +408,16 @@ function panelHtml(S: GameState, t: Truck, busy: boolean) {
   }
 
   if (panel === 'move') {
-    const originPort = DEEPWATER_PORTS[t.loc];
-    const overseasPorts = originPort 
-      ? Object.values(DEEPWATER_PORTS).filter(p => p.region !== originPort.region && isRegionUnlocked(S, p.region))
-      : [];
-
     const truckRegion = LOCATIONS[t.loc]?.region;
-    // Filter available destinations to ONLY owned hubs in the SAME region
-    const ownedHubsInRegion = (S.depots || []).map((depotId: string) => {
-      const cityKey = depotId.replace('hub_', '').toUpperCase();
-      // Handle special cases if city keys don't match exactly
-      if (cityKey === 'LOS ANGELES') return 'LOS_ANGELES';
-      return cityKey;
-    }).filter((cityKey: string) => {
-      return cityKey !== t.loc && LOCATIONS[cityKey]?.region === truckRegion;
-    });
+    const ownedHubs = getOwnedHubs(S);
+    const ownedHubsInRegion = ownedHubs
+      .map(h => h.city)
+      .filter((cityKey: string) => cityKey !== t.loc && LOCATIONS[cityKey]?.region === truckRegion && isRoadReachable(t.loc, cityKey));
+
+    const originPort = resolveMaritimePort(t.loc);
+    const overseasHubs = ownedHubs.filter(h =>
+      h.city !== t.loc && (h.region !== truckRegion || !isRoadReachable(t.loc, h.city))
+    );
 
     return `
       <div style="margin-top:14px; padding-top:14px; border-top:1px solid rgba(255,255,255,0.08); background:#0a0f1d; padding:12px; border-radius:8px; border:1px solid #1f293d;">
@@ -491,56 +460,51 @@ function panelHtml(S: GameState, t: Truck, busy: boolean) {
           ✓ Intra-regional relocation only · Payout includes deadhead fuel compensation · Fleet maintenance active at destination hub
         </div>
 
-        ${originPort ? `
-          <!-- Intercontinental Maritime Ro-Ro Shipping -->
-          <div style="margin-top:12px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.08);">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-              <div style="display:flex; align-items:center; gap:6px;">
-                <span style="font-size:14px;">🚢</span>
-                <span style="font-size:10px; font-weight:800; color:#38bdf8; text-transform:uppercase; letter-spacing:0.5px;">
-                  INTERCONTINENTAL MARITIME RO-RO SHIPPING
-                </span>
-              </div>
-              <span style="font-size:8px; color:var(--gold); font-family:monospace;">PORT: ${originPort.portName}</span>
+        <!-- Intercontinental / Cross-Sea Maritime Ro-Ro Shipping -->
+        <div style="margin-top:12px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.08);">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span style="font-size:14px;">🚢</span>
+              <span style="font-size:10px; font-weight:800; color:#38bdf8; text-transform:uppercase; letter-spacing:0.5px;">
+                CROSS-SEA / INTERCONTINENTAL RO-RO SHIPPING
+              </span>
             </div>
+            ${originPort ? `<span style="font-size:8px; color:var(--gold); font-family:monospace;">FROM: ${originPort.portName}</span>` : ''}
+          </div>
 
-            ${overseasPorts.length > 0 ? `
-              <div style="display:flex; flex-direction:column; gap:6px;">
-                ${overseasPorts.map(p => {
-                  const q = getMaritimeShippingQuote(t.loc, p.cityKey);
-                  if (!q) return '';
-                  const canAfford = S.money >= q.totalCost;
-                  return `
-                    <div style="background:#070b14; border:1px solid rgba(56,189,248,0.3); border-radius:6px; padding:8px 10px; display:flex; justify-content:space-between; align-items:center;">
-                      <div>
-                        <div style="font-size:11px; font-weight:800; color:var(--tx);">
-                          ${p.portName} <span style="font-size:8px; color:#38bdf8; font-family:monospace;">[${p.region.toUpperCase()}]</span>
-                        </div>
-                        <div style="font-size:9px; color:var(--mu); font-family:monospace; margin-top:2px;">
-                          ${q.vesselName} · ${q.seaMiles} Sea Miles · ETA ~3m
-                        </div>
+          ${overseasHubs.length > 0 ? `
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              ${overseasHubs.map(h => {
+                const q = getMaritimeShippingQuote(t.loc, h.city);
+                if (!q) return '';
+                const canAfford = S.money >= q.totalCost;
+                const etaLabel = q.transitDurationMs <= 90000 ? '~1.5m' : '~3m';
+                return `
+                  <div style="background:#070b14; border:1px solid rgba(56,189,248,0.3); border-radius:6px; padding:8px 10px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                    <div>
+                      <div style="font-size:11px; font-weight:800; color:var(--tx);">
+                        ${h.name} <span style="font-size:8px; color:#38bdf8; font-family:monospace;">[${h.region.toUpperCase()}]</span>
                       </div>
-                      <div style="text-align:right;">
-                        <div style="font-size:11px; font-weight:800; color:var(--gold); font-family:monospace;">$${q.totalCost.toLocaleString()}</div>
-                        <button class="btn alt" style="padding:4px 8px; font-size:9px; font-weight:800; color:#38bdf8; border-color:rgba(56,189,248,0.5); margin-top:2px; ${!canAfford ? 'opacity:0.5;' : ''}" data-act="book-roro-shipping" data-id="${t.id}" data-city="${p.cityKey}" ${!canAfford ? 'disabled' : ''}>
-                          🚢 BOOK RO-RO VESSEL
-                        </button>
+                      <div style="font-size:9px; color:var(--mu); font-family:monospace; margin-top:2px;">
+                        ${q.vesselName} · ${q.seaMiles} Sea Miles · ETA ${etaLabel}
                       </div>
                     </div>
-                  `;
-                }).join('')}
-              </div>
-            ` : `
-              <div style="padding:8px; background:rgba(56,189,248,0.06); border:1px dashed rgba(56,189,248,0.2); border-radius:6px; font-size:9px; color:var(--mu); font-family:monospace; line-height:1.4;">
-                No overseas operating regions unlocked yet. Unlock Europe, America, or Asia in the Network view to sail across oceans.
-              </div>
-            `}
-          </div>
-        ` : `
-          <div style="margin-top:10px; padding:8px; background:rgba(56,189,248,0.06); border:1px dashed rgba(56,189,248,0.3); border-radius:6px; font-size:9px; color:var(--mu); font-family:monospace; line-height:1.4;">
-            🚢 <b>Intercontinental Shipping Tip:</b> To book overseas ocean shipping to Europe, America, or Asia, first deadhead this tractor to your regional ocean port (e.g. Lagos, Rotterdam, Los Angeles, Tokyo).
-          </div>
-        `}
+                    <div style="text-align:right; flex-shrink:0;">
+                      <div style="font-size:11px; font-weight:800; color:var(--gold); font-family:monospace;">$${q.totalCost.toLocaleString()}</div>
+                      <button class="btn alt" style="padding:4px 8px; font-size:9px; font-weight:800; color:#38bdf8; border-color:rgba(56,189,248,0.5); margin-top:2px; ${!canAfford ? 'opacity:0.5;' : ''}" data-act="book-roro-shipping" data-id="${t.id}" data-city="${h.city}" ${!canAfford ? 'disabled' : ''}>
+                        🚢 SHIP TO HUB
+                      </button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : `
+            <div style="padding:8px; background:rgba(56,189,248,0.06); border:1px dashed rgba(56,189,248,0.2); border-radius:6px; font-size:9px; color:var(--mu); font-family:monospace; line-height:1.4;">
+              No owned hubs in other regions or across the sea yet. Purchase a hub in another region in the Network view to ship trucks overseas.
+            </div>
+          `}
+        </div>
       </div>
     `;
   }
@@ -761,110 +725,6 @@ function truck(S: GameState, t: Truck) {
           </button>
         </div>
       ` : ''}
-    </div>
-  `;
-}
-
-function renderHitchModal(S: GameState) {
-  if (hitchModalTruckId === null) return '';
-  const t = S.fleet.find((x: any) => x.id === hitchModalTruckId);
-  if (!t) return '';
-  const m = TRUCK_MODELS[t.modelId] || TRUCK_MODELS['scania_s730'];
-  const yardTrailers: string[] = S.trailers || [];
-  const compatibleYard = yardTrailers.filter((trailerType: string) => m.haul.includes(trailerType as any));
-
-  return `
-    <div style="position:fixed; inset:0; background:rgba(5,8,18,0.85); z-index:1200; display:flex; align-items:center; justify-content:center; padding:16px;">
-      <div style="background:#0f172a; border:1px solid var(--gold); border-radius:12px; width:100%; max-width:440px; padding:18px; position:relative; box-shadow:0 12px 36px rgba(0,0,0,0.6);">
-        <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px;">
-          <div>
-            <div style="font-size:10px; font-weight:800; color:var(--gold); text-transform:uppercase; letter-spacing:0.5px;">FIFTH WHEEL COUPLING</div>
-            <div style="font-size:15px; font-weight:900; color:var(--tx); margin-top:2px;">Hitch Trailer to Unit #${t.id}</div>
-            <div style="font-size:10px; color:var(--mu); font-family:monospace; margin-top:1px;">Approved Endorsements: ${m.haul.join(', ')}</div>
-          </div>
-          <button style="background:none; border:none; color:var(--mu); font-size:18px; cursor:pointer;" data-act="close-hitch-modal">✕</button>
-        </div>
-
-        ${t.trailer ? `
-          <div style="background:#111827; border:1px solid #1f293d; border-radius:8px; padding:8px 12px; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center;">
-            <div style="font-size:11px; color:var(--tx);">
-              Currently Coupled: <b style="color:var(--gold);">${getTrailerIcon(t.trailer as any)} ${TRAILERS[t.trailer as keyof typeof TRAILERS] || t.trailer}</b>
-            </div>
-            <button class="btn alt" style="padding:4px 8px; font-size:9px; font-weight:800; color:var(--red); border-color:rgba(239,68,68,0.3);" data-act="unhitch-trailer" data-id="${t.id}">
-              UNHITCH
-            </button>
-          </div>
-        ` : ''}
-
-        <div style="font-size:10px; font-weight:800; color:var(--mu); text-transform:uppercase; margin-bottom:8px;">AVAILABLE IN HQ STORAGE YARD:</div>
-
-        ${compatibleYard.length === 0 ? `
-          <div style="background:#080c16; border:1px dashed #1e293b; border-radius:8px; padding:16px; text-align:center; margin-bottom:12px;">
-            <div style="font-size:20px; margin-bottom:4px;">🚛</div>
-            <div style="font-size:11px; font-weight:800; color:var(--tx);">No Compatible Trailers in Yard</div>
-            <div style="font-size:9px; color:var(--mu); margin-top:3px; line-height:1.4;">
-              This tractor's <b>${m.axle}</b> chassis (${m.maxGVW}t GVW) supports: ${m.haul.map((h: any) => TRAILERS[h as keyof typeof TRAILERS] || h).join(', ')}.
-            </div>
-            <button class="btn gold" style="margin-top:10px; padding:6px 12px; font-size:9px; font-weight:900;" data-act="store-open" data-id="dealership">
-              VISIT TRAILER DEPOT
-            </button>
-          </div>
-        ` : `
-          <div style="display:flex; flex-direction:column; gap:6px; max-height:180px; overflow-y:auto; margin-bottom:12px;">
-            ${compatibleYard.map((trailerType: string) => `
-              <div style="display:flex; justify-content:space-between; align-items:center; background:#111827; border:1px solid #1f293d; border-radius:8px; padding:8px 12px;">
-                <div style="display:flex; align-items:center; gap:10px;">
-                  <span style="font-size:20px;">${getTrailerIcon(trailerType as any)}</span>
-                  <div>
-                    <div style="font-size:12px; font-weight:800; color:var(--tx);">${TRAILERS[trailerType as keyof typeof TRAILERS] || trailerType}</div>
-                    <div style="font-size:9px; color:var(--grn); font-family:monospace;">✓ Chassis Approved (${m.axle})</div>
-                  </div>
-                </div>
-                <button class="btn gold" style="padding:6px 12px; font-size:10px; font-weight:900;" data-act="hitch-trailer" data-id="${t.id}" data-trailer="${trailerType}">
-                  COUPLE
-                </button>
-              </div>
-            `).join('')}
-          </div>
-        `}
-
-        ${(() => {
-          const incompatibleYard = yardTrailers.filter((trailerType: string) => !m.haul.includes(trailerType as any));
-          if (incompatibleYard.length === 0) return '';
-          return `
-            <div style="margin-top:10px; border-top:1px solid rgba(255,255,255,0.08); padding-top:10px;">
-              <div style="font-size:9px; font-weight:800; color:#ef4444; text-transform:uppercase; margin-bottom:6px; display:flex; align-items:center; gap:4px;">
-                <span>⚠️ INCOMPATIBLE WITH THIS CHASSIS (${incompatibleYard.length})</span>
-              </div>
-              <div style="display:flex; flex-direction:column; gap:4px; max-height:130px; overflow-y:auto; margin-bottom:12px;">
-                ${incompatibleYard.map((trailerType: string) => {
-                  let reason = `Chassis (${m.axle}) not certified for this payload`;
-                  if (trailerType === 'lowboy') reason = `Requires 6x4/8x4 tandem axle heavy-haul chassis (Current: ${m.axle})`;
-                  else if (trailerType === 'double_trailer') reason = `Requires 6x4 tandem-drive LCV prime mover (Current: ${m.axle})`;
-                  else if (trailerType === 'tipper') reason = `Requires 8x4/6x4 vocational dump chassis with PTO`;
-                  else if (m.haul?.length === 1 && m.haul[0] === 'rigid_box') reason = `Rigid box chassis has no fifth-wheel turntable`;
-                  return `
-                    <div style="display:flex; justify-content:space-between; align-items:center; background:rgba(239,68,68,0.06); border:1px solid rgba(239,68,68,0.2); border-radius:6px; padding:6px 10px;">
-                      <div style="display:flex; align-items:center; gap:8px;">
-                        <span style="font-size:16px; opacity:0.6;">${getTrailerIcon(trailerType as any)}</span>
-                        <div>
-                          <div style="font-size:11px; font-weight:700; color:#cbd5e1;">${TRAILERS[trailerType as keyof typeof TRAILERS] || trailerType}</div>
-                          <div style="font-size:8px; color:#f87171; font-family:monospace;">${reason}</div>
-                        </div>
-                      </div>
-                      <span style="font-size:8px; font-weight:800; color:#f87171; background:rgba(239,68,68,0.15); padding:2px 6px; border-radius:4px;">LOCKED</span>
-                    </div>
-                  `;
-                }).join('')}
-              </div>
-            </div>
-          `;
-        })()}
-
-        <button class="btn alt" style="width:100%; padding:8px; font-size:10px; font-weight:800;" data-act="close-hitch-modal">
-          CANCEL
-        </button>
-      </div>
     </div>
   `;
 }
@@ -1240,17 +1100,6 @@ export default {
       ${renderHitchModal(S)}
       ${renderRenameModal(S)}
       ${renderTelematicsOverlay(S)}
-
-      <div class="card" style="margin-top:14px; padding:14px; background:#0f172a; border:1px solid var(--gold); border-radius:10px; display:flex; justify-content:space-between; align-items:center; cursor:pointer;" data-act="open-workshop-scan">
-        <div style="display:flex; align-items:center; gap:12px;">
-          <div style="width:38px; height:38px; background:var(--gold); color:#0a0f1d; border-radius:6px; display:grid; place-items:center; font-size:18px;">${ic('wrench')}</div>
-          <div>
-            <div style="font-size:13px; font-weight:900; color:var(--gold); text-transform:uppercase; letter-spacing:0.5px;">Mechanic Workshop & Fleet Diagnostics</div>
-            <div style="font-size:10px; color:var(--mu); margin-top:1px;">Enter workshop terminal, run fleet OBD-II health scan & hoist trucks to repair bays</div>
-          </div>
-        </div>
-        <div style="color:var(--gold); font-size:14px;">${ic('chev')}</div>
-      </div>
     `;
   }
 };

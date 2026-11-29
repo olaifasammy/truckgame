@@ -4,6 +4,7 @@ import { evaluateRoadEvents, RoadIncident } from '../simulation/road-events';
 import { TRAIT_REGISTRY } from '../drivers/drivers.names';
 import { resolveTruckRegion } from '../../data/world';
 import { getRouteEnv } from '../../systems/calc';
+import { TrailerMaintenance } from './trailer-maintenance';
 
 /**
  * NexHaul Journey Engine
@@ -407,6 +408,16 @@ function stepDrive(a: any, truck: any, driver: any, now: number, dt: number, hoo
 
   // ---- continuous mechanical wear (Phase 2)
   applyContinuousWear(truck, dKm, mech.wearRateMod, cfg.wearMod);
+
+  // ---- trailer step wear & reefer auxiliary fuel consumption
+  if (truck?.trailerUnit) {
+    const simHours = dt / SIM_HOUR_MS;
+    const res = TrailerMaintenance.processTrailerTravelStep(truck.trailerUnit, dKm, simHours);
+    if (res.cargoTempSpoiled && a.stage === 'driving' && !a.cargoSpoiled) {
+      a.cargoSpoiled = true;
+      a.cargoDamagePct = Math.min(100, (a.cargoDamagePct || 0) + 50);
+    }
+  }
 
   // ---- fuel & live fluids: burn diesel + AdBlue (DEF), oil, coolant & transmission fluid per km
   const per100 = fuelPer100km(truck, ctx, (v0 + v1) / 2) * (cfg.fuelBurnMod || 1);

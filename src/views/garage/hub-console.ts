@@ -23,6 +23,7 @@ import {
   isHubDailyLimitReached
 } from '../../domain/hubs/characteristics';
 import { action, fmt, toast } from '../../core/ui';
+import { renderHubStorageSection } from './hub-storage';
 import { set, refresh } from '../../core/store';
 import { getHubWholesaleFuelPrice } from '../../domain/economy/fuel-market';
 import { renderJobCard } from '../home/job-card';
@@ -419,7 +420,7 @@ export function renderHubConsole(S: any, currentRegion: RegionName): string {
         `}
       </div>
 
-      <!-- Hub Controls Grid: Berths & Fuel Tank -->
+      <!-- Hub Controls Grid: Berths, Fuel Tank, Trailer Yard & Spare Parts Warehouse -->
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
         
         <!-- CARD 1: BERTHS -->
@@ -430,7 +431,7 @@ export function renderHubConsole(S: any, currentRegion: RegionName): string {
           return `
         <div style="background:#080c16; border:1px solid ${overflow > 0 ? 'rgba(239,68,68,0.45)' : '#1a2336'}; border-radius:6px; padding:8px 10px;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:3px;">
-            <span style="font-size:8px; font-weight:800; color:var(--mu); text-transform:uppercase;">PARKING BERTHS</span>
+            <span style="font-size:8px; font-weight:800; color:var(--mu); text-transform:uppercase;">PARKING </span>
             <span style="font-size:9.5px; font-weight:900; color:${overflow > 0 ? '#ef4444' : 'var(--tx)'}; font-family:monospace;">
               ${occ} / ${cap} Occupied
             </span>
@@ -469,6 +470,51 @@ export function renderHubConsole(S: any, currentRegion: RegionName): string {
           </div>
         </div>
 
+        <!-- CARD 3: HUB TRAILER STORAGE YARD -->
+        ${(() => {
+          const yardTrailers = facility.trailers || [];
+          const yardCap = facility.trailerYardCapacity || (facilityLvl * 4);
+          return `
+        <div style="background:#080c16; border:1px solid #1a2336; border-radius:6px; padding:8px 10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:3px;">
+            <span style="font-size:8px; font-weight:800; color:var(--mu); text-transform:uppercase;">TRAILER YARD</span>
+            <span style="font-size:9.5px; font-weight:900; color:var(--gold); font-family:monospace;">
+              ${yardTrailers.length} / ${yardCap} 
+            </span>
+          </div>
+          <div style="height:4px; background:rgba(255,255,255,0.08); border-radius:2px; overflow:hidden; margin-bottom:6px;">
+            <div style="width:${Math.min(100, (yardTrailers.length / Math.max(1, yardCap)) * 100)}%; height:100%; background:var(--gold); border-radius:2px;"></div>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div style="font-size:8px; color:var(--mu); font-family:monospace;">Lvl ${facilityLvl} Storage</div>
+            <span style="font-size:8px; font-weight:800; color:var(--grn); font-family:monospace;">+4 Slots / Lvl</span>
+          </div>
+        </div>`;
+        })()}
+
+        <!-- CARD 4: HUB SPARE PARTS WAREHOUSE -->
+        ${(() => {
+          const partsObj = facility.partsInventory || {};
+          const totalPartsCount = Object.values(partsObj).reduce((sum, qty) => sum + (typeof qty === 'number' ? qty : 0), 0);
+          const partsCap = facility.partsRackCapacity || (facilityLvl * 20);
+          return `
+        <div style="background:#080c16; border:1px solid #1a2336; border-radius:6px; padding:8px 10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:3px;">
+            <span style="font-size:8px; font-weight:800; color:var(--mu); text-transform:uppercase;">STORAGE</span>
+            <span style="font-size:9.5px; font-weight:900; color:var(--gold); font-family:monospace;">
+              ${totalPartsCount} / ${partsCap} Units
+            </span>
+          </div>
+          <div style="height:4px; background:rgba(255,255,255,0.08); border-radius:2px; overflow:hidden; margin-bottom:6px;">
+            <div style="width:${Math.min(100, (totalPartsCount / Math.max(1, partsCap)) * 100)}%; height:100%; background:#3b82f6; border-radius:2px;"></div>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div style="font-size:8px; color:var(--mu); font-family:monospace;">Rack Capacity</div>
+            <span style="font-size:8px; font-weight:800; color:var(--grn); font-family:monospace;">+20 Units / Lvl</span>
+          </div>
+        </div>`;
+        })()}
+
       </div>
 
       <!-- Quick Hub Fleet Action Bar -->
@@ -486,6 +532,8 @@ export function renderHubConsole(S: any, currentRegion: RegionName): string {
           </button>
         </div>
       </div>
+
+      ${renderHubStorageSection(S, selectedHub.id, selectedHub.city, facility)}
 
       ${showHubJobsBoard ? (() => {
         const hubJobs = S.hubJobs?.[selectedHub.id] || [];

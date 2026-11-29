@@ -1,6 +1,10 @@
 import { action, fmt, toast } from '../core/ui';
-import { set } from '../core/store';
+import { set, refresh } from '../core/store';
 import { PART_BASE_PRICES, getWholesalePartPrice } from '../domain/trucks/maintenance';
+import { REGIONAL_HUBS } from '../domain/logistics/network';
+import { getHubFacility } from '../domain/hubs/hub-facility';
+
+let selectedPartsHubId: string | null = null;
 
 const PART_CATALOG: { key: string; label: string; category: string; desc: string }[] = [
   { key: 'engine', label: 'Crate Diesel Engine Assembly', category: 'Powertrain', desc: 'Remanufactured heavy-duty block & turbocharger kit.' },
@@ -17,6 +21,11 @@ const PART_CATALOG: { key: string; label: string; category: string; desc: string
   { key: 'adBlue', label: 'DEF / AdBlue Emissions Fluid', category: 'Fluids', desc: 'ISO-22241 SCR catalytic reduction solution.' }
 ];
 
+action('select-parts-hub', d => {
+  selectedPartsHubId = (d as any).value || (d as any).hubId || null;
+  refresh();
+});
+
 action('store-buy-part', d => {
   const partKey = (d as any).part;
   const qty = Math.max(1, Number((d as any).qty) || 1);
@@ -25,35 +34,60 @@ action('store-buy-part', d => {
   const item = PART_CATALOG.find(p => p.key === partKey);
 
   set(S => {
+    const ownedIds: string[] = S.depots || ['hub_lagos'];
+    const hubId = (selectedPartsHubId && ownedIds.includes(selectedPartsHubId)) ? selectedPartsHubId : ownedIds[0];
+    const fac = getHubFacility(S, hubId);
+    if (!fac.partsInventory) fac.partsInventory = {};
+    const rackCap = fac.partsRackCapacity || (fac.level || 1) * 20;
+    const currentTotal = Object.values(fac.partsInventory).reduce(
+      (sum: number, v: any) => sum + (typeof v === 'number' ? v : 0),
+      0
+    );
+
+    if (currentTotal + qty > rackCap) {
+      toast(`Hub Parts Warehouse full (${currentTotal}/${rackCap}). Upgrade Hub in Garage to expand rack capacity!`, 'err');
+      return;
+    }
     if ((S.money || 0) < totalCost) {
       toast(`Insufficient funds. Need ${fmt(totalCost)}`, 'err');
       return;
     }
     S.money -= totalCost;
-    if (!S.partsInventory) S.partsInventory = {};
-    S.partsInventory[partKey] = (S.partsInventory[partKey] || 0) + qty;
-    toast(`Purchased ${qty}x ${item?.label || partKey} into HQ Warehouse`, 'success');
+    fac.partsInventory[partKey] = (fac.partsInventory[partKey] || 0) + qty;
+    toast(`Purchased ${qty}x ${item?.label || partKey} into ${hubId.replace('hub_', '').toUpperCase()} Warehouse`, 'success');
   });
 });
 
 export default {
   id: 'parts',
   name: 'NexHaul OEM Parts & Lubricants Supply',
-  desc: 'Wholesale spare parts, tires, filters & fluids stocked directly to your HQ Warehouse (45–55% off retail repair rates).',
+  desc: 'Wholesale spare parts, tires, filters & fluids stocked directly to your owned Hub Warehouses (45–55% off retail repair rates).',
   icon: 'wrench',
   render: (S: any) => {
-    const inv = S.partsInventory || {};
+    const ownedIds: string[] = S.depots || ['hub_lagos'];
+    const targetHubId = (selectedPartsHubId && ownedIds.includes(selectedPartsHubId)) ? selectedPartsHubId : ownedIds[0];
+    const fac = getHubFacility(S, targetHubId);
+    const inv = fac.partsInventory || {};
     const totalStock = Object.values(inv).reduce((a: number, b: any) => a + (Number(b) || 0), 0);
+    const rackCap = fac.partsRackCapacity || (fac.level || 1) * 20;
 
     return `
       <div style="display:flex; flex-direction:column; gap:12px;">
         <div style="background:linear-gradient(135deg, #111827 0%, #0b101d 100%); border:1px solid #1f293d; border-radius:10px; padding:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
           <div>
-            <div style="font-size:10px; font-weight:900; color:var(--gold); letter-spacing:0.8px; text-transform:uppercase;">WHOLESALE HQ WAREHOUSE SUPPLY</div>
-            <div style="font-size:11px; color:var(--mu); margin-top:2px;">Stocking parts here cuts hub repair bills to labor-only (max $150/part).</div>
+            <div style="font-size:10px; font-weight:900; color:var(--gold); letter-spacing:0.8px; text-transform:uppercase;">WHOLESALE HUB WAREHOUSE SUPPLY</div>
+            <div style="font-size:11px; color:var(--mu); margin-top:2px;">Stocking parts at a hub cuts repair bills there to labor-only (max $150/part).</div>
           </div>
-          <div style="font-family:monospace; font-size:11px; font-weight:900; color:var(--grn); background:rgba(34,197,94,0.1); border:1px solid rgba(34,197,94,0.3); padding:4px 8px; border-radius:6px;">
-            ${totalStock} IN HQ STOCK
+          <div style="display:flex; align-items:center; gap:8px;">
+            <select data-act="select-parts-hub" style="background:#0e1320; color:var(--gold); border:1px solid var(--gold); border-radius:4px; padding:4px 8px; font-size:10px; font-weight:800; font-family:monospace;">
+              ${ownedIds.map(id => {
+                const h = REGIONAL_HUBS.find(x => x.id === id);
+                return `<option value="${id}" ${id === targetHubId ? 'selected' : ''}>${h ? h.city : id}</option>`;
+              }).join('')}
+            </select>
+            <div style="font-family:monospace; font-size:11px; font-weight:900; color:${totalStock >= rackCap ? '#ef4444' : 'var(--grn)'}; background:rgba(34,197,94,0.1); border:1px solid rgba(34,197,94,0.3); padding:4px 8px; border-radius:6px;">
+              ${totalStock} / ${rackCap} UNITS
+            </div>
           </div>
         </div>
 

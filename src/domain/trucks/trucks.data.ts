@@ -48,6 +48,32 @@ export const TRAILER_PRICES: Record<TrailerType, number> = {
 };
 
 export const TRUCK_MODELS: Record<string, TruckModel> = {
+  // ================= ALTERNATIVE POWERTRAINS (EV & HYDROGEN) =================
+  'tesla_semi': {
+    id: 'tesla_semi', brand: 'Tesla', name: 'Semi Megawatt Electric Tractor', region: 'America', axle: '6x4',
+    engine: { name: 'Tri-Motor EV Drive', cylinders: 0, displacement: 0, hp: 1020, torque: 3800, fuelType: 'Electric' },
+    trans: 'Direct Drive Single-Speed', tankSize: 540, oilCapacity: 0, baseWeight: 10.2, maxGVW: 37, price: 210000,
+    haul: ['curtain', 'reefer', 'box', 'container', 'flatbed']
+  },
+  'volvo_fm_electric': {
+    id: 'volvo_fm_electric', brand: 'Volvo', name: 'FM Electric Megawatt Hauler', region: 'Europe', axle: '4x2',
+    engine: { name: 'Dual Electric Motor', cylinders: 0, displacement: 0, hp: 660, torque: 2400, fuelType: 'Electric' },
+    trans: 'I-Shift EV 12-Speed', tankSize: 540, oilCapacity: 0, baseWeight: 9.6, maxGVW: 44, price: 195000,
+    haul: ['curtain', 'reefer', 'box', 'container', 'carrier']
+  },
+  'nikola_tre_fcev': {
+    id: 'nikola_tre_fcev', brand: 'Nikola', name: 'Tre FCEV Hydrogen Heavy Tractor', region: 'America', axle: '6x4',
+    engine: { name: 'Bosch Fuel Cell Stack', cylinders: 0, displacement: 0, hp: 735, torque: 2700, fuelType: 'Hydrogen' },
+    trans: 'e-Axle Dual Speed', tankSize: 70, oilCapacity: 12, baseWeight: 9.8, maxGVW: 48, price: 245000,
+    haul: ['curtain', 'reefer', 'lowboy', 'tanker', 'hazmat', 'container', 'double_trailer']
+  },
+  'hyundai_xcient_fuelcell': {
+    id: 'hyundai_xcient_fuelcell', brand: 'Hyundai', name: 'XCIENT Hydrogen Fuel Cell', region: 'Europe', axle: '6x2',
+    engine: { name: '180kW Dual Fuel Cell System', cylinders: 0, displacement: 0, hp: 470, torque: 2237, fuelType: 'Hydrogen' },
+    trans: 'Allison 6-Speed Auto', tankSize: 68, oilCapacity: 10, baseWeight: 9.4, maxGVW: 42, price: 230000,
+    haul: ['curtain', 'reefer', 'box', 'container', 'carrier']
+  },
+
   // ================= SCANIA =================
   'scania_s730': {
     id: 'scania_s730', brand: 'Scania', name: 'S730 V8 Highline', region: 'Europe', axle: '6x4',

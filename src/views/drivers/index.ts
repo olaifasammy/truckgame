@@ -1,10 +1,12 @@
 import { ic } from '../../core/icons';
 import { Region, Driver } from '../../domain/drivers/drivers.types';
 import { GameState } from '../../types/state';
-import { activeTab, selectedRegion, expandedDriverId, transferModalDriverId, currentPage, DRIVERS_PER_PAGE, searchQuery } from './actions';
+import { activeTab, selectedRegion, expandedDriverId, transferModalDriverId, recordModalDriverId, currentPage, DRIVERS_PER_PAGE, searchQuery } from './actions';
 import { renderEmployedCard } from './employedCard';
 import { renderPoolCard } from './poolCard';
 import { renderTransferModal } from './transferModal';
+import { renderDriverRecordModal } from './recordModal';
+import { scoreDriverMatch } from './helpers';
 import './actions'; // register actions
 
 export default {
@@ -17,17 +19,18 @@ export default {
     const pool: Driver[] = (S as any).pool || [];
 
     const query = searchQuery.toLowerCase().trim();
-    const matchesSearch = (d: Driver) => {
-      if (!query) return true;
-      return d.name.toLowerCase().includes(query) || (d.region || '').toLowerCase().includes(query) || (d.trait || '').toLowerCase().includes(query);
+    const filterAndRank = (arr: Driver[]) => {
+      const regionFiltered = arr.filter(d => selectedRegion === 'All' || (d.region || 'Africa') === selectedRegion);
+      if (!query) return regionFiltered;
+      return regionFiltered
+        .map(d => ({ d, score: scoreDriverMatch(d, query) }))
+        .filter(item => item.score > 0)
+        .sort((a, b) => b.score - a.score)
+        .map(item => item.d);
     };
 
-    const filteredEmployed = employed.filter(d => 
-      (selectedRegion === 'All' || (d.region || 'Africa') === selectedRegion) && matchesSearch(d)
-    );
-    const filteredPool = pool.filter(d => 
-      (selectedRegion === 'All' || (d.region || 'Africa') === selectedRegion) && matchesSearch(d)
-    );
+    const filteredEmployed = filterAndRank(employed);
+    const filteredPool = filterAndRank(pool);
 
     const list = activeTab === 'employed' ? filteredEmployed : filteredPool;
     let page = currentPage;
@@ -37,6 +40,7 @@ export default {
 
     const regions: (Region | 'All')[] = ['All', 'America', 'Europe', 'Africa', 'Asia'];
     const transferDriverObj = employed.find((d: any) => d.id === transferModalDriverId);
+    const recordDriverObj = employed.find((d: any) => d.id === recordModalDriverId);
 
     const now = Date.now();
     const refreshTarget = (S as any).driverPoolNextRefreshAt || (now + 10 * 60 * 1000);
@@ -90,7 +94,8 @@ export default {
         <div style="margin-bottom:12px;">
           <div style="position:relative;">
             <div style="position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--mu); font-size:14px;">${ic('search')}</div>
-            <input id="driver-search-input" type="text" class="input" style="width:100%; background:#000000; color:var(--tx); border:1px solid var(--line); border-radius:8px; padding:0 12px 0 36px; height:40px; font-size:12px; outline:none; box-sizing:border-box;" placeholder="Search by driver name, region or trait..." value="${searchQuery.replace(/"/g, '&quot;')}" data-act="driver-search" />
+            <input id="driver-search-input" type="text" class="input" style="width:100%; background:#000000; color:var(--tx); border:1px solid var(--line); border-radius:8px; padding:0 36px 0 36px; height:40px; font-size:12px; outline:none; box-sizing:border-box;" placeholder="Search by driver name, region or trait..." value="${searchQuery.replace(/"/g, '&quot;')}" data-act="driver-search" />
+            ${searchQuery ? `<button class="btn alt" style="position:absolute; right:6px; top:50%; transform:translateY(-50%); padding:2px 7px; font-size:10px; border-radius:4px;" data-act="clear-driver-search">✕</button>` : ''}
           </div>
         </div>
 
@@ -128,6 +133,9 @@ export default {
 
         <!-- Transfer Region Modal -->
         ${renderTransferModal(transferDriverObj)}
+
+        <!-- Driver Performance & Safety Dossier Modal -->
+        ${renderDriverRecordModal(recordDriverObj, S)}
       </div>
     `;
   }

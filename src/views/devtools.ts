@@ -1,121 +1,325 @@
-import { refresh, set } from '../core/store';
+import { refresh, set, hardResetAndReload } from '../core/store';
 import { action, toast } from '../core/ui';
 import { addCompanyXp } from '../domain/company/progression';
 import { DispatchExecution } from '../domain/dispatch/execution';
 import { TRUCK_MODELS } from '../domain/trucks/trucks.data';
+import { createTruck } from '../domain/trucks/trucks.physics';
+import { REGIONAL_HUBS } from '../domain/logistics/network';
+import { ensureHubFacilities } from '../domain/hubs/hub-facility';
 import { replenish } from '../systems/jobs';
 import { db } from '../db/db';
 
-let showStateJson = false;
+type DevTab = 'terminal' | 'cheats' | 'inspector' | 'save';
+
+let activeDevTab: DevTab = 'terminal';
+let stateSearchQuery = '';
+let cliInputText = '';
 let importBuffer = '';
+
+interface LogEntry {
+  ts: string;
+  text: string;
+  type: 'info' | 'success' | 'err' | 'cmd';
+}
+
+const logHistory: LogEntry[] = [
+  { ts: new Date().toLocaleTimeString(), text: 'NexHaul Developer Console Initialized. Type "help" or click quick commands below.', type: 'info' }
+];
+
+function addLog(text: string, type: 'info' | 'success' | 'err' | 'cmd' = 'info') {
+  logHistory.unshift({
+    ts: new Date().toLocaleTimeString(),
+    text,
+    type
+  });
+  if (logHistory.length > 100) logHistory.pop();
+}
+
+function parseAndRunCommand(S: any, rawCmd: string) {
+  const trimmed = rawCmd.trim();
+  if (!trimmed) return;
+  addLog(`> ${trimmed}`, 'cmd');
+
+  const parts = trimmed.split(/\s+/);
+  const cmd = parts[0].toLowerCase();
+  const arg1 = parts[1];
+  const arg2 = parts[2];
+  const arg3 = parts[3];
+
+  switch (cmd) {
+    case 'help':
+      addLog('Available Commands:', 'info');
+      addLog('• cash <amount>  (e.g. cash 500000)', 'info');
+      addLog('• bonds <amount> (e.g. bonds 100)', 'info');
+      addLog('• xp <amount>    (e.g. xp 5000)', 'info');
+      addLog('• rep <amount>   (e.g. rep 100)', 'info');
+      addLog('• unlock hubs    (Unlocks all 25 regional hubs)', 'info');
+      addLog('• unlock permits (Unlocks all company transport permits)', 'info');
+      addLog('• spawn <modelId> [city] [trailer] (e.g. spawn tesla_semi NEW_YORK curtain)', 'info');
+      addLog('• heal fleet     (Full refuel & 100% component repair)', 'info');
+      addLog('• heal drivers   (Resets driver fatigue, HOS, stress)', 'info');
+      addLog('• max drivers    (Upgrades all drivers to 5.0 skill + certs)', 'info');
+      addLog('• complete jobs  (Instantly finishes active dispatches)', 'info');
+      addLog('• replenish      (Refreshes freight contract market)', 'info');
+      addLog('• scenario <empire|ev|crisis> (Load preset simulation)', 'info');
+      addLog('• clear          (Clears output log)', 'info');
+      break;
+
+    case 'clear':
+      logHistory.length = 0;
+      addLog('Terminal output cleared.', 'info');
+      break;
+
+    case 'cash': {
+      const amt = parseInt(arg1, 10);
+      if (isNaN(amt)) {
+        addLog('Usage: cash <amount> (e.g. cash 1000000)', 'err');
+      } else {
+        S.money = Math.max(0, Math.round((S.money || 0) + amt));
+        addLog(`Cash updated by $${amt.toLocaleString()}. Total: $${Math.round(S.money).toLocaleString()}`, 'success');
+      }
+      break;
+    }
+
+    case 'bonds': {
+      const amt = parseInt(arg1, 10);
+      if (isNaN(amt)) {
+        addLog('Usage: bonds <amount> (e.g. bonds 50)', 'err');
+      } else {
+        S.coins = Math.max(0, Math.round((S.coins || 0) + amt));
+        addLog(`Fleet Bonds updated by ${amt}. Total: ${S.coins}`, 'success');
+      }
+      break;
+    }
+
+    case 'xp': {
+      const amt = parseInt(arg1, 10);
+      if (isNaN(amt) || amt <= 0) {
+        addLog('Usage: xp <amount> (e.g. xp 5000)', 'err');
+      } else {
+        addCompanyXp(S, amt);
+        addLog(`Added ${amt.toLocaleString()} XP. Current Level: ${S.level || 1} (${(S.xp || 0).toLocaleString()} total XP)`, 'success');
+      }
+      break;
+    }
+
+    case 'rep': {
+      const amt = parseInt(arg1, 10);
+      if (isNaN(amt)) {
+        addLog('Usage: rep <0-100> (e.g. rep 100)', 'err');
+      } else {
+        S.reputation = Math.min(100, Math.max(0, amt));
+        addLog(`Reputation set to ${S.reputation}%`, 'success');
+      }
+      break;
+    }
+
+    case 'unlock': {
+      const target = (arg1 || '').toLowerCase();
+      if (target === 'hubs') {
+        const hubIds = REGIONAL_HUBS.map(h => h.id);
+        S.depots = Array.from(new Set([...(S.depots || []), ...hubIds]));
+        ensureHubFacilities(S);
+        addLog(`Unlocked all ${REGIONAL_HUBS.length} regional hubs & initialized facilities.`, 'success');
+      } else if (target === 'permits' || target === 'licenses') {
+        const permits = ['heavy_haul', 'hazmat', 'high_value', 'intermodal', 'overweight', 'refrigerated'];
+        S.licenses = Array.from(new Set([...(S.licenses || []), ...permits]));
+        addLog(`Unlocked all company permits: ${permits.join(', ')}.`, 'success');
+      } else {
+        addLog('Usage: unlock hubs  OR  unlock permits', 'err');
+      }
+      break;
+    }
+
+    case 'spawn': {
+      if (!arg1) {
+        addLog('Usage: spawn <modelId> [city] [trailer] (e.g. spawn scania_s730 ROTTERDAM box)', 'err');
+        return;
+      }
+      const model = TRUCK_MODELS[arg1];
+      if (!model) {
+        const avail = Object.keys(TRUCK_MODELS).slice(0, 8).join(', ');
+        addLog(`Unknown truck model "${arg1}". Available models include: ${avail}...`, 'err');
+        return;
+      }
+      const newId = S.nextId || (S.fleet ? S.fleet.length + 1 : 1);
+      S.nextId = newId + 1;
+      const city = (arg2 || S.hqCity || 'LAGOS').toUpperCase();
+      const trailer = arg3 || null;
+      const truck = createTruck(newId, model.id, `${model.brand} ${model.name} (Dev #${newId})`, city, trailer as any);
+      if (!Array.isArray(S.fleet)) S.fleet = [];
+      S.fleet.push(truck);
+      addLog(`Spawned ${truck.name} in ${city} (ID #${newId}). Total Fleet: ${S.fleet.length}`, 'success');
+      break;
+    }
+
+    case 'heal': {
+      const target = (arg1 || '').toLowerCase();
+      if (target === 'fleet' || target === 'trucks') {
+        (S.fleet || []).forEach((t: any) => {
+          const model = TRUCK_MODELS[t.modelId];
+          const tankSize = model?.tankSize || 800;
+          const oilCap = model?.oilCapacity || 40;
+          if (!t.fluids) t.fluids = {};
+          t.fluids.fuel = tankSize;
+          t.fluids.oil = oilCap;
+          t.fluids.coolant = 100;
+          t.fluids.adBlue = 100;
+          t.fluids.transmissionOil = 100;
+          if (t.components) {
+            Object.keys(t.components).forEach(k => {
+              if (t.components[k]) t.components[k].health = 100;
+            });
+          }
+          if (typeof t.condition === 'number') t.condition = 100;
+          if (t.status === 'broken' || t.status === 'maintenance') t.status = 'idle';
+        });
+        addLog(`Healed and refueled entire fleet (${(S.fleet || []).length} trucks).`, 'success');
+      } else if (target === 'drivers') {
+        (S.drivers || []).forEach((drv: any) => {
+          drv.fatigue = 0;
+          drv.hosHours = 0;
+          drv.stress = 0;
+          drv.morale = 100;
+        });
+        addLog(`Reset fatigue, HOS hours, and stress for all ${(S.drivers || []).length} drivers.`, 'success');
+      } else {
+        addLog('Usage: heal fleet  OR  heal drivers', 'err');
+      }
+      break;
+    }
+
+    case 'max': {
+      if ((arg1 || '').toLowerCase() === 'drivers') {
+        (S.drivers || []).forEach((drv: any) => {
+          drv.skill = 5.0;
+          drv.certifications = ['HazMat', 'Heavy Haul', 'High-Value Fragile', 'Tanker', 'Double Road Train'];
+          drv.morale = 100;
+        });
+        addLog(`Upgraded all ${(S.drivers || []).length} drivers to 5.0 Rating + All Certifications.`, 'success');
+      } else {
+        addLog('Usage: max drivers', 'err');
+      }
+      break;
+    }
+
+    case 'complete': {
+      const now = Date.now();
+      const count = (S.active || []).length;
+      (S.active || []).forEach((a: any) => {
+        a.stage = 'done';
+        a.end = now - 1000;
+      });
+      DispatchExecution.completeJobs(S, now);
+      addLog(`Completed all ${count} active dispatches. Earnings recorded.`, 'success');
+      break;
+    }
+
+    case 'replenish': {
+      replenish(S);
+      addLog(`Freight contract market replenished. Available jobs: ${(S.jobs || []).length}`, 'success');
+      break;
+    }
+
+    case 'scenario': {
+      const sc = (arg1 || '').toLowerCase();
+      if (sc === 'empire') {
+        S.money = 10000000;
+        S.coins = 500;
+        addCompanyXp(S, 100000);
+        S.reputation = 100;
+        S.licenses = ['heavy_haul', 'hazmat', 'high_value', 'intermodal', 'overweight', 'refrigerated'];
+        S.depots = REGIONAL_HUBS.map(h => h.id);
+        ensureHubFacilities(S);
+        addLog('Loaded "Global Logistics Empire" Scenario ($10M cash, 500 bonds, max XP, all hubs & permits).', 'success');
+      } else if (sc === 'ev') {
+        const evModels = ['tesla_semi', 'volvo_fm_electric', 'merc_eactros_600', 'man_etgx'];
+        evModels.forEach((mId, i) => {
+          const newId = (S.nextId || 1) + i;
+          const trk = createTruck(newId, mId, `EV Unit #${newId}`, i % 2 === 0 ? 'ROTTERDAM' : 'NEW_YORK', 'box');
+          if (!S.fleet) S.fleet = [];
+          S.fleet.push(trk);
+        });
+        S.nextId = (S.nextId || 1) + evModels.length;
+        addLog(`Spawned ${evModels.length} Electric Megawatt Tractors across Rotterdam & New York.`, 'success');
+      } else if (sc === 'crisis') {
+        (S.fleet || []).slice(0, 3).forEach((t: any) => {
+          t.condition = 25;
+          if (t.components?.engine) t.components.engine.health = 30;
+          t.status = 'broken';
+        });
+        (S.drivers || []).slice(0, 3).forEach((d: any) => {
+          d.fatigue = 95;
+          d.morale = 20;
+        });
+        addLog('Loaded "Fleet Crisis" Scenario (Damaged trucks & extreme driver fatigue applied for testing).', 'err');
+      } else {
+        addLog('Usage: scenario empire  OR  scenario ev  OR  scenario crisis', 'err');
+      }
+      break;
+    }
+
+    default:
+      addLog(`Unknown command "${cmd}". Type "help" for a list of dev commands.`, 'err');
+      break;
+  }
+}
+
+// Register UI Action Handlers
+action('dev-set-tab', d => {
+  const tab = (d as any).tab as DevTab;
+  if (tab) activeDevTab = tab;
+  refresh();
+});
+
+action('dev-cli-input', d => {
+  cliInputText = (d as any).value || '';
+});
+
+action('dev-cli-run', () => {
+  if (!cliInputText.trim()) return;
+  const cmd = cliInputText;
+  cliInputText = '';
+  set(S => {
+    parseAndRunCommand(S, cmd);
+  });
+});
+
+action('dev-cli-chip', d => {
+  const cmd = (d as any).cmd;
+  if (!cmd) return;
+  set(S => {
+    parseAndRunCommand(S, cmd);
+  });
+});
+
+action('dev-state-search', d => {
+  stateSearchQuery = (d as any).value || '';
+  refresh();
+});
 
 action('dev-add-cash', d => {
   const amount = Number((d as any).amount || 0);
   if (!Number.isFinite(amount) || amount === 0) return;
   set(S => {
-    S.money = Math.max(0, Math.round((S.money || 0) + amount));
+    parseAndRunCommand(S, `cash ${amount}`);
   });
-  toast(`Dev: Added $${amount.toLocaleString()}`, 'success');
-});
-
-action('dev-reset-cash', () => {
-  set(S => {
-    S.money = 165000;
-  });
-  toast('Dev: Cash reset to $165,000', 'info');
 });
 
 action('dev-add-coins', d => {
   const amount = Number((d as any).amount || 0);
   if (!Number.isFinite(amount) || amount === 0) return;
   set(S => {
-    S.coins = Math.max(0, Math.round((S.coins || 0) + amount));
+    parseAndRunCommand(S, `bonds ${amount}`);
   });
-  toast(`Dev: Added ${amount} Fleet Bonds`, 'success');
 });
 
 action('dev-add-xp', d => {
   const amount = Number((d as any).amount || 0);
   if (!Number.isFinite(amount) || amount <= 0) return;
   set(S => {
-    addCompanyXp(S, amount);
+    parseAndRunCommand(S, `xp ${amount}`);
   });
-  toast(`Dev: Added ${amount.toLocaleString()} XP`, 'success');
-});
-
-action('dev-max-rep', () => {
-  set(S => {
-    S.reputation = 100;
-  });
-  toast('Dev: Reputation set to 100', 'success');
-});
-
-action('dev-refuel-all', () => {
-  set(S => {
-    (S.fleet || []).forEach((t: any) => {
-      const model = TRUCK_MODELS[t.modelId];
-      const tankSize = model?.tankSize || 800;
-      const oilCap = model?.oilCapacity || 40;
-      if (!t.fluids) t.fluids = {};
-      t.fluids.fuel = tankSize;
-      t.fluids.oil = oilCap;
-      t.fluids.coolant = 100;
-      t.fluids.adBlue = 100;
-      t.fluids.transmissionOil = 100;
-    });
-  });
-  toast('Dev: Refueled & topped up fluids for entire fleet', 'success');
-});
-
-action('dev-repair-all', () => {
-  set(S => {
-    (S.fleet || []).forEach((t: any) => {
-      if (t.components) {
-        Object.keys(t.components).forEach(k => {
-          if (t.components[k]) t.components[k].health = 100;
-        });
-      }
-      if (typeof t.condition === 'number') t.condition = 100;
-      if (t.status === 'broken' || t.status === 'maintenance') t.status = 'idle';
-    });
-  });
-  toast('Dev: Repaired all fleet components to 100%', 'success');
-});
-
-action('dev-rest-drivers', () => {
-  set(S => {
-    (S.drivers || []).forEach((drv: any) => {
-      drv.fatigue = 0;
-      drv.hosHours = 0;
-      drv.stress = 0;
-      drv.morale = Math.max(drv.morale ?? 80, 95);
-    });
-  });
-  toast('Dev: Reset fatigue & HOS for all drivers', 'success');
-});
-
-action('dev-replenish-jobs', () => {
-  set(S => {
-    replenish(S);
-  });
-  toast('Dev: Freight market replenished', 'success');
-});
-
-action('dev-complete-active', () => {
-  set(S => {
-    const now = Date.now();
-    (S.active || []).forEach((a: any) => {
-      a.stage = 'done';
-      a.end = now - 1000;
-    });
-    DispatchExecution.completeJobs(S, now);
-  });
-  toast('Dev: Completed all active dispatches', 'success');
-});
-
-action('dev-toggle-json', () => {
-  showStateJson = !showStateJson;
-  refresh();
 });
 
 action('dev-copy-json', async () => {
@@ -199,13 +403,7 @@ action('dev-hard-reset', async () => {
   if (typeof window !== 'undefined' && !window.confirm('Erase all local save data (IndexedDB + localStorage) and reload?')) {
     return;
   }
-  try {
-    await (db as any).state.clear();
-  } catch {}
-  try {
-    localStorage.clear();
-  } catch {}
-  window.location.reload();
+  await hardResetAndReload();
 });
 
 export default {
@@ -216,96 +414,210 @@ export default {
   render: (S: any) => {
     const rawJson = JSON.stringify(S);
     const saveKb = (new Blob([rawJson]).size / 1024).toFixed(1);
-    const prettyJson = showStateJson
-      ? JSON.stringify(S, null, 2).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-      : '';
+
+    // Build filtered JSON for state inspector
+    let displayObj: any = S;
+    if (stateSearchQuery.trim()) {
+      const q = stateSearchQuery.trim().toLowerCase();
+      displayObj = {};
+      Object.keys(S).forEach(k => {
+        if (k.toLowerCase().includes(q) || JSON.stringify(S[k]).toLowerCase().includes(q)) {
+          displayObj[k] = S[k];
+        }
+      });
+    }
+
+    const filteredJson = JSON.stringify(displayObj, null, 2)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
 
     return `
-      <div style="padding:14px 14px 88px; display:flex; flex-direction:column; gap:12px;">
-        <!-- Header -->
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; background:#0b101d; border:1px solid #1f293d; border-radius:10px; padding:12px 14px;">
-          <div style="display:flex; align-items:center; gap:10px;">
-            <button type="button" class="btn alt" style="padding:6px 10px; font-size:10px;" data-act="tab" data-id="company">← HQ</button>
+      <div style="padding:14px 14px 88px; display:flex; flex-direction:column; gap:12px; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
+        
+        <!-- Header Console Banner -->
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; background:#0a0f1d; border:1px solid #1e293b; border-radius:12px; padding:12px 14px;">
+          <div style="display:flex; align-items:center; gap:12px;">
+            <button type="button" class="btn alt" style="padding:6px 12px; font-size:10px; font-weight:800;" data-act="tab" data-id="company">← HQ</button>
             <div>
-              <div style="font-size:13px; font-weight:900; color:var(--gold); letter-spacing:0.6px; font-family:monospace;">DEVELOPER CONSOLE</div>
-              <div style="font-size:9px; color:var(--mu); font-family:monospace;">DIRECT STATE &amp; CACHE DIAGNOSTICS</div>
+              <div style="font-size:13px; font-weight:900; color:var(--gold); letter-spacing:0.8px; font-family:monospace; display:flex; align-items:center; gap:6px;">
+                <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#22c55e; box-shadow:0 0 8px #22c55e;"></span>
+                DEVELOPER CONSOLE &amp; DIAGNOSTICS
+              </div>
+              <div style="font-size:9px; color:var(--mu); font-family:monospace; margin-top:2px;">REAL-TIME SIMULATION ENGINE CONTROLLER</div>
             </div>
           </div>
-          <span style="font-size:9px; font-family:monospace; color:var(--grn); background:rgba(34,197,94,0.1); border:1px solid rgba(34,197,94,0.3); padding:3px 7px; border-radius:4px;">
+          <span style="font-size:10px; font-family:monospace; color:#38bdf8; background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.3); padding:4px 8px; border-radius:6px; font-weight:700;">
             ${saveKb} KB
           </span>
         </div>
 
-        <!-- Telemetry Snapshot -->
-        <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px;">
-          <div style="background:#080c16; border:1px solid #1f293d; border-radius:8px; padding:9px;">
-            <div style="font-size:9px; color:var(--mu); font-family:monospace;">CASH</div>
-            <div style="font-size:12px; font-weight:900; color:var(--grn); font-family:monospace;">$${Math.round(S.money || 0).toLocaleString()}</div>
+        <!-- Telemetry Snapshot Cards -->
+        <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:8px;">
+          <div style="background:#080c16; border:1px solid #1e293b; border-radius:8px; padding:8px 10px;">
+            <div style="font-size:8px; color:var(--mu); font-family:monospace; font-weight:700;">CASH BALANCE</div>
+            <div style="font-size:12px; font-weight:900; color:#22c55e; font-family:monospace; margin-top:2px;">$${Math.round(S.money || 0).toLocaleString()}</div>
           </div>
-          <div style="background:#080c16; border:1px solid #1f293d; border-radius:8px; padding:9px;">
-            <div style="font-size:9px; color:var(--mu); font-family:monospace;">BONDS / XP</div>
-            <div style="font-size:12px; font-weight:900; color:var(--gold); font-family:monospace;">${S.coins || 0} / ${(S.xp || 0).toLocaleString()}</div>
+          <div style="background:#080c16; border:1px solid #1e293b; border-radius:8px; padding:8px 10px;">
+            <div style="font-size:8px; color:var(--mu); font-family:monospace; font-weight:700;">BONDS / XP</div>
+            <div style="font-size:12px; font-weight:900; color:var(--gold); font-family:monospace; margin-top:2px;">${S.coins || 0} / ${(S.xp || 0).toLocaleString()}</div>
           </div>
-          <div style="background:#080c16; border:1px solid #1f293d; border-radius:8px; padding:9px;">
-            <div style="font-size:9px; color:var(--mu); font-family:monospace;">FLEET / ACTIVE</div>
-            <div style="font-size:12px; font-weight:900; color:var(--tx); font-family:monospace;">${(S.fleet || []).length} / ${(S.active || []).length}</div>
+          <div style="background:#080c16; border:1px solid #1e293b; border-radius:8px; padding:8px 10px;">
+            <div style="font-size:8px; color:var(--mu); font-family:monospace; font-weight:700;">FLEET / DISPATCH</div>
+            <div style="font-size:12px; font-weight:900; color:#38bdf8; font-family:monospace; margin-top:2px;">${(S.fleet || []).length} / ${(S.active || []).length}</div>
           </div>
-        </div>
-
-        <!-- Economy & Progression -->
-        <div class="card" style="background:#0b101d; border:1px solid #1f293d; border-radius:10px; padding:12px;">
-          <div style="font-size:10px; font-weight:800; color:var(--gold); font-family:monospace; margin-bottom:10px; letter-spacing:0.5px;">ECONOMY &amp; PROGRESSION</div>
-          <div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:8px;">
-            <button type="button" class="btn alt" style="font-size:10px; padding:8px;" data-act="dev-add-cash" data-amount="100000">+$100,000 Cash</button>
-            <button type="button" class="btn alt" style="font-size:10px; padding:8px;" data-act="dev-add-cash" data-amount="1000000">+$1,000,000 Cash</button>
-            <button type="button" class="btn alt" style="font-size:10px; padding:8px;" data-act="dev-add-coins" data-amount="50">+50 Fleet Bonds</button>
-            <button type="button" class="btn alt" style="font-size:10px; padding:8px;" data-act="dev-add-coins" data-amount="500">+500 Fleet Bonds</button>
-            <button type="button" class="btn alt" style="font-size:10px; padding:8px;" data-act="dev-add-xp" data-amount="1000">+1,000 XP</button>
-            <button type="button" class="btn alt" style="font-size:10px; padding:8px;" data-act="dev-add-xp" data-amount="10000">+10,000 XP</button>
-            <button type="button" class="btn alt" style="font-size:10px; padding:8px;" data-act="dev-max-rep">Set Rep = 100</button>
-            <button type="button" class="btn alt" style="font-size:10px; padding:8px;" data-act="dev-reset-cash">Reset Cash ($165k)</button>
+          <div style="background:#080c16; border:1px solid #1e293b; border-radius:8px; padding:8px 10px;">
+            <div style="font-size:8px; color:var(--mu); font-family:monospace; font-weight:700;">HUBS / DRIVERS</div>
+            <div style="font-size:12px; font-weight:900; color:var(--tx); font-family:monospace; margin-top:2px;">${(S.depots || []).length} / ${(S.drivers || []).length}</div>
           </div>
         </div>
 
-        <!-- Fleet, Drivers & Dispatch -->
-        <div class="card" style="background:#0b101d; border:1px solid #1f293d; border-radius:10px; padding:12px;">
-          <div style="font-size:10px; font-weight:800; color:var(--gold); font-family:monospace; margin-bottom:10px; letter-spacing:0.5px;">FLEET, DRIVERS &amp; DISPATCH</div>
-          <div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:8px;">
-            <button type="button" class="btn alt" style="font-size:10px; padding:8px;" data-act="dev-refuel-all">Refuel All Trucks</button>
-            <button type="button" class="btn alt" style="font-size:10px; padding:8px;" data-act="dev-repair-all">Repair All Trucks</button>
-            <button type="button" class="btn alt" style="font-size:10px; padding:8px;" data-act="dev-rest-drivers">Rest All Drivers</button>
-            <button type="button" class="btn alt" style="font-size:10px; padding:8px;" data-act="dev-replenish-jobs">Replenish Market</button>
-            <button type="button" class="btn" style="grid-column:1 / -1; font-size:10px; padding:9px;" data-act="dev-complete-active">Complete Active Dispatches (${(S.active || []).length})</button>
-          </div>
+        <!-- Developer Sub-Tabs -->
+        <div style="display:flex; border-bottom:1px solid #1e293b; gap:4px; margin-top:4px;">
+          <button type="button" class="btn ${activeDevTab === 'terminal' ? '' : 'alt'}" style="font-size:10px; font-weight:800; padding:8px 14px; font-family:monospace;" data-act="dev-set-tab" data-tab="terminal">
+            >_ CLI Terminal
+          </button>
+          <button type="button" class="btn ${activeDevTab === 'cheats' ? '' : 'alt'}" style="font-size:10px; font-weight:800; padding:8px 14px; font-family:monospace;" data-act="dev-set-tab" data-tab="cheats">
+            ⚡ Quick Cheats
+          </button>
+          <button type="button" class="btn ${activeDevTab === 'inspector' ? '' : 'alt'}" style="font-size:10px; font-weight:800; padding:8px 14px; font-family:monospace;" data-act="dev-set-tab" data-tab="inspector">
+            🔍 State Inspector
+          </button>
+          <button type="button" class="btn ${activeDevTab === 'save' ? '' : 'alt'}" style="font-size:10px; font-weight:800; padding:8px 14px; font-family:monospace;" data-act="dev-set-tab" data-tab="save">
+            💾 Save &amp; PWA
+          </button>
         </div>
 
-        <!-- Save State & Offline Cache -->
-        <div class="card" style="background:#0b101d; border:1px solid #1f293d; border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:8px;">
-          <div style="font-size:10px; font-weight:800; color:var(--gold); font-family:monospace; letter-spacing:0.5px;">SAVE DATA &amp; PWA CACHE</div>
-          <div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:8px;">
-            <button type="button" class="btn alt" style="font-size:10px; padding:8px;" data-act="dev-toggle-json">${showStateJson ? 'Hide State JSON' : 'Inspect State JSON'}</button>
-            <button type="button" class="btn alt" style="font-size:10px; padding:8px;" data-act="dev-copy-json">Copy State JSON</button>
-            <button type="button" class="btn alt" style="font-size:10px; padding:8px;" data-act="dev-export-save">Export Save (.json)</button>
-            <button type="button" class="btn alt" style="font-size:10px; padding:8px;" data-act="dev-clear-sw-cache">Clear SW Cache</button>
-          </div>
+        <!-- TAB 1: CLI TERMINAL -->
+        ${activeDevTab === 'terminal' ? `
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            <!-- Command Input Field -->
+            <form style="display:flex; gap:6px;" onsubmit="event.preventDefault();">
+              <input
+                type="text"
+                placeholder="Enter command (e.g. 'cash 500000', 'unlock hubs', 'spawn tesla_semi ROTTERDAM curtain')..."
+                value="${cliInputText.replace(/"/g, '&quot;')}"
+                data-act="dev-cli-input"
+                style="flex:1; background:#000000; border:1px solid #334155; border-radius:8px; padding:10px 12px; font-size:11px; font-family:monospace; color:#38bdf8; outline:none;"
+              />
+              <button type="button" class="btn" style="padding:0 16px; font-size:11px; font-family:monospace; font-weight:800;" data-act="dev-cli-run">EXECUTE</button>
+            </form>
 
-          ${showStateJson ? `
-            <pre style="margin:4px 0 0; max-height:240px; overflow:auto; background:#000000; border:1px solid #1f293d; border-radius:8px; padding:10px; font-size:10px; color:#cbd5e1; font-family:monospace; white-space:pre-wrap; word-break:break-word;">${prettyJson}</pre>
-          ` : ''}
+            <!-- Quick Command Shortcut Chips -->
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <span style="font-size:9px; font-family:monospace; color:var(--mu); align-self:center;">QUICK RUN:</span>
+              <button type="button" class="btn alt" style="padding:3px 8px; font-size:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="cash 1000000">+$1M Cash</button>
+              <button type="button" class="btn alt" style="padding:3px 8px; font-size:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="bonds 100">+100 Bonds</button>
+              <button type="button" class="btn alt" style="padding:3px 8px; font-size:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="unlock hubs">Unlock All Hubs</button>
+              <button type="button" class="btn alt" style="padding:3px 8px; font-size:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="unlock permits">Unlock All Permits</button>
+              <button type="button" class="btn alt" style="padding:3px 8px; font-size:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="heal fleet">Heal Fleet</button>
+              <button type="button" class="btn alt" style="padding:3px 8px; font-size:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="complete jobs">Finish All Dispatches</button>
+              <button type="button" class="btn alt" style="padding:3px 8px; font-size:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="scenario empire">Scenario: Empire</button>
+              <button type="button" class="btn alt" style="padding:3px 8px; font-size:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="clear">Clear Output</button>
+            </div>
 
-          <div style="margin-top:4px; display:flex; flex-direction:column; gap:6px;">
-            <textarea
-              rows="3"
-              placeholder="Paste exported save JSON here to import..."
-              data-act="dev-import-buffer"
-              style="width:100%; background:#000000; color:var(--tx); border:1px solid #1f293d; border-radius:8px; padding:8px; font-size:10px; font-family:monospace; box-sizing:border-box; outline:none; resize:vertical;"
-            >${importBuffer.replace(/</g, '&lt;')}</textarea>
-            <div style="display:flex; gap:8px;">
-              <button type="button" class="btn alt" style="flex:1; font-size:10px; padding:8px;" data-act="dev-import-save">Import Save JSON</button>
-              <button type="button" class="btn alt" style="font-size:10px; padding:8px; border-color:rgba(239,68,68,0.5); color:#ef4444;" data-act="dev-hard-reset">Hard Reset Save</button>
+            <!-- Terminal Output Log -->
+            <div style="background:#020617; border:1px solid #1e293b; border-radius:10px; padding:12px; height:280px; overflow-y:auto; display:flex; flex-direction:column-reverse; gap:6px; font-family:monospace; font-size:10px;">
+              ${logHistory.map(entry => {
+                const color =
+                  entry.type === 'cmd' ? '#38bdf8' :
+                  entry.type === 'success' ? '#22c55e' :
+                  entry.type === 'err' ? '#ef4444' : '#cbd5e1';
+                return `
+                  <div style="display:flex; gap:8px; line-height:1.4;">
+                    <span style="color:#64748b; font-size:9px; shrink:0;">[${entry.ts}]</span>
+                    <span style="color:${color}; word-break:break-word;">${entry.text.replace(/</g, '&lt;')}</span>
+                  </div>
+                `;
+              }).join('')}
             </div>
           </div>
-        </div>
+        ` : ''}
+
+        <!-- TAB 2: QUICK CHEATS & PRESETS -->
+        ${activeDevTab === 'cheats' ? `
+          <div style="display:flex; flex-direction:column; gap:12px;">
+            <!-- Economy & Progression -->
+            <div class="card" style="background:#0b101d; border:1px solid #1e293b; border-radius:10px; padding:12px;">
+              <div style="font-size:10px; font-weight:800; color:var(--gold); font-family:monospace; margin-bottom:10px; letter-spacing:0.5px;">ECONOMY &amp; REPUTATION</div>
+              <div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:8px;">
+                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="cash 100000">+$100,000 Cash</button>
+                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="cash 1000000">+$1,000,000 Cash</button>
+                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="bonds 50">+50 Fleet Bonds</button>
+                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="bonds 500">+500 Fleet Bonds</button>
+                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="xp 2000">+2,000 XP</button>
+                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="rep 100">Set Max Reputation (100)</button>
+              </div>
+            </div>
+
+            <!-- Fleet, Drivers & World -->
+            <div class="card" style="background:#0b101d; border:1px solid #1e293b; border-radius:10px; padding:12px;">
+              <div style="font-size:10px; font-weight:800; color:var(--gold); font-family:monospace; margin-bottom:10px; letter-spacing:0.5px;">FLEET, DRIVERS &amp; HUBS</div>
+              <div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:8px;">
+                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="heal fleet">Heal &amp; Refuel All Trucks</button>
+                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="heal drivers">Reset Drivers Fatigue &amp; Stress</button>
+                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="max drivers">Upgrade All Drivers to 5.0 Rating</button>
+                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="unlock hubs">Unlock All 25 Regional Hubs</button>
+                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="unlock permits">Unlock All Transport Permits</button>
+                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="replenish">Replenish Freight Contracts</button>
+                <button type="button" class="btn" style="grid-column:1 / -1; font-size:10px; padding:10px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="complete jobs">Complete All Active Dispatches (${(S.active || []).length})</button>
+              </div>
+            </div>
+
+            <!-- Preset Scenarios -->
+            <div class="card" style="background:#0b101d; border:1px solid #1e293b; border-radius:10px; padding:12px;">
+              <div style="font-size:10px; font-weight:800; color:var(--gold); font-family:monospace; margin-bottom:10px; letter-spacing:0.5px;">PRESET SCENARIOS</div>
+              <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px;">
+                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="scenario empire">👑 Logistics Empire</button>
+                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="scenario ev">⚡ EV Megawatt Fleet</button>
+                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:monospace; border-color:rgba(239,68,68,0.4); color:#ef4444;" data-act="dev-cli-chip" data-cmd="scenario crisis">⚠️ Fleet Crisis Test</button>
+              </div>
+            </div>
+          </div>
+        ` : ''}
+
+        <!-- TAB 3: SEARCHABLE STATE INSPECTOR -->
+        ${activeDevTab === 'inspector' ? `
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            <div style="display:flex; gap:8px;">
+              <input
+                type="text"
+                placeholder="Filter state keys or values (e.g. 'fleet', 'depots', 'crypto', 'insurance')..."
+                value="${stateSearchQuery.replace(/"/g, '&quot;')}"
+                data-act="dev-state-search"
+                style="flex:1; background:#000000; border:1px solid #334155; border-radius:8px; padding:8px 12px; font-size:11px; font-family:monospace; color:var(--tx); outline:none;"
+              />
+              <button type="button" class="btn alt" style="font-size:10px; padding:0 12px; font-family:monospace;" data-act="dev-copy-json">Copy JSON</button>
+            </div>
+            <pre style="margin:0; max-height:420px; overflow:auto; background:#020617; border:1px solid #1e293b; border-radius:10px; padding:12px; font-size:10px; color:#cbd5e1; font-family:monospace; white-space:pre-wrap; word-break:break-word;">${filteredJson}</pre>
+          </div>
+        ` : ''}
+
+        <!-- TAB 4: SAVE DATA & PWA -->
+        ${activeDevTab === 'save' ? `
+          <div class="card" style="background:#0b101d; border:1px solid #1e293b; border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:10px;">
+            <div style="font-size:10px; font-weight:800; color:var(--gold); font-family:monospace; letter-spacing:0.5px;">SAVE DATA &amp; PWA STORAGE</div>
+            <div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:8px;">
+              <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:monospace;" data-act="dev-export-save">Export Save (.json)</button>
+              <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:monospace;" data-act="dev-clear-sw-cache">Clear SW &amp; PWA Cache</button>
+            </div>
+
+            <div style="margin-top:4px; display:flex; flex-direction:column; gap:6px;">
+              <div style="font-size:9px; color:var(--mu); font-family:monospace;">IMPORT SAVE STATE JSON</div>
+              <textarea
+                rows="4"
+                placeholder="Paste exported save JSON here..."
+                data-act="dev-import-buffer"
+                style="width:100%; background:#000000; color:var(--tx); border:1px solid #334155; border-radius:8px; padding:8px; font-size:10px; font-family:monospace; box-sizing:border-box; outline:none; resize:vertical;"
+              >${importBuffer.replace(/</g, '&lt;')}</textarea>
+              <div style="display:flex; gap:8px; margin-top:2px;">
+                <button type="button" class="btn alt" style="flex:1; font-size:10px; padding:9px; font-family:monospace;" data-act="dev-import-save">Import Save JSON</button>
+                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:monospace; border-color:rgba(239,68,68,0.5); color:#ef4444;" data-act="dev-hard-reset">Hard Reset Save</button>
+              </div>
+            </div>
+          </div>
+        ` : ''}
+
       </div>
     `;
   }

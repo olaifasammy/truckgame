@@ -8,7 +8,8 @@ import { slots } from '../systems/offices';
 import { CITIES } from '../data/world';
 import { getTruckSilhouetteSvg, getTrailerSilhouetteSvg } from '../domain/trucks/trucks.visuals';
 import { getManufacturerLogoSvg } from '../domain/trucks/trucks.logos';
-import { isRegionUnlocked, getOwnedHubs, getOwnedHubsInRegion, RegionName } from '../domain/logistics/network';
+import { isRegionUnlocked, getOwnedHubs, getOwnedHubsInRegion, RegionName, REGIONAL_HUBS } from '../domain/logistics/network';
+import { getHubFacility } from '../domain/hubs/hub-facility';
 
 // State for manufacturer showroom, trailer depot and truck configurator
 let dealershipSection: 'tractors' | 'trailers' = 'tractors';
@@ -19,6 +20,7 @@ let configQuantity = 1;
 let configTrailer: TrailerType | 'none' = 'none';
 let configRegion: RegionName | null = null;
 let configDestination = 'LAGOS';
+let selectedTrailerHubId: string | null = null;
 let buyConfirm = false;
 let buyConfirmTimeout: any = null;
 
@@ -157,8 +159,15 @@ action('open-trailer-depot', () => {
   refresh();
 });
 
+action('select-trailer-hub', d => {
+  selectedTrailerHubId = (d as any).value || (d as any).hubId || null;
+  refresh();
+});
+
 action('buy-depot-trailer', d => {
-  buyTrailerToYard((d as any).trailer as TrailerType);
+  const S = (window as any).__getStore?.();
+  const hubId = selectedTrailerHubId || S?.depots?.[0] || 'hub_lagos';
+  buyTrailerToYard((d as any).trailer as TrailerType, hubId);
   refresh();
 });
 
@@ -677,22 +686,42 @@ function renderTrailerDepot(S: any) {
       </div>
     </div>
 
-    <!-- Storage Facility Status Bar -->
-    <div style="background:#070a12; border:1px solid #161e2e; border-radius:8px; padding:10px 14px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; font-size:10px; font-family:monospace;">
-      <div>
-        <span style="color:var(--mu);">CENTRAL STORAGE YARD:</span>
-        <b style="color:var(--gold); margin-left:4px;">${(S.trailers || []).length} TRAILERS STAGED AT HQ</b>
+    <!-- Destination Hub & Storage Yard Status Bar -->
+    ${(() => {
+      const ownedIds: string[] = S.depots || ['hub_lagos'];
+      const targetHubId = (selectedTrailerHubId && ownedIds.includes(selectedTrailerHubId)) ? selectedTrailerHubId : ownedIds[0];
+      const targetHub = REGIONAL_HUBS.find(h => h.id === targetHubId);
+      const targetFac = getHubFacility(S, targetHubId);
+      const yardCount = (targetFac.trailers || []).length;
+      const yardCap = targetFac.trailerYardCapacity || (targetFac.level || 1) * 4;
+      return `
+    <div style="background:#070a12; border:1px solid #161e2e; border-radius:8px; padding:10px 14px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; font-size:10px; font-family:monospace;">
+      <div style="display:flex; align-items:center; gap:8px;">
+        <span style="color:var(--mu);">DELIVER TO HUB:</span>
+        <select data-act="select-trailer-hub" style="background:#0e1320; color:var(--gold); border:1px solid var(--gold); border-radius:4px; padding:3px 8px; font-size:10px; font-weight:800; font-family:monospace;">
+          ${ownedIds.map(id => {
+            const h = REGIONAL_HUBS.find(x => x.id === id);
+            return `<option value="${id}" ${id === targetHubId ? 'selected' : ''}>${h ? h.city : id}</option>`;
+          }).join('')}
+        </select>
+        <span style="color:${yardCount >= yardCap ? '#ef4444' : 'var(--gold)'}; font-weight:800;">
+          Yard: ${yardCount} / ${yardCap}
+        </span>
       </div>
       <div>
         <span style="color:var(--mu);">OPERATING CAPITAL:</span>
         <b style="color:var(--grn); margin-left:4px;">${fmt(S.money)}</b>
       </div>
-    </div>
+    </div>`;
+    })()}
 
     <!-- Trailer Cards List -->
     <div style="display:flex; flex-direction:column; gap:10px;">
       ${trailerCatalog.map(t => {
-        const ownedCount = (S.trailers || []).filter((x: string) => x === t.type).length;
+        const ownedIds: string[] = S.depots || ['hub_lagos'];
+        const targetHubId = (selectedTrailerHubId && ownedIds.includes(selectedTrailerHubId)) ? selectedTrailerHubId : ownedIds[0];
+        const targetFac = getHubFacility(S, targetHubId);
+        const ownedCount = (targetFac.trailers || []).filter((x: string) => x === t.type).length;
         const canAfford = S.money >= t.price;
 
         return `

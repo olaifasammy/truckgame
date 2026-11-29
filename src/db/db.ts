@@ -11,7 +11,7 @@ const DEF = () => ({
   company: 'NexHaul Logistics',
   isAuthenticated: false,
   money: 165000,
-  coins: 10,
+  coins: 0,
   vip: 1,
   xp: 0,
   reputation: 100,

@@ -114,4 +114,24 @@ describe('Corporate Accounting, Depreciation & Overdraft Interest (Phase 6)', ()
     const lagosCost = refuelCost(truck, state);
     assert.equal(lagosCost, 0, 'Truck at homeCity LAGOS may draw from homeCity fuelBunker');
   });
+
+  it('denies commercial loan eligibility to new users (companyTier 0 / Newbie)', () => {
+    const newCompanyState: any = {
+      money: 165000,
+      companyTier: 0,
+      loads: 0,
+      fleet: [createTruck(1, 'scania_s730', 'Starter', 'LAGOS')],
+      depots: [],
+      loans: [],
+      violations: []
+    };
+
+    const newbieRes = checkLoanEligibility(newCompanyState, 25000, 14);
+    assert.equal(newbieRes.eligible, false);
+    assert.ok(newbieRes.error?.includes('Newbie'));
+
+    newCompanyState.companyTier = 1;
+    const proRes = checkLoanEligibility(newCompanyState, 25000, 14);
+    assert.equal(proRes.eligible, true);
+  });
 });

@@ -31,6 +31,7 @@ export interface AiFilterConfig {
   enabled: boolean;
   profile: AiDispatchProfile;
   intensity: 'conservative' | 'balanced' | 'aggressive';
+  cashReserveGoalUsd?: number;
   minPayoutUsd: number;
   minYieldUsdPerKm: number;
   maxDistanceKm: number;

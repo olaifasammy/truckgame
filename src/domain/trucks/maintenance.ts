@@ -2,6 +2,7 @@ import { Truck } from './trucks.types';
 import { GameState } from '../../types/state';
 import { pushNote } from '../../systems/notify';
 import { REGIONAL_HUBS } from '../logistics/network';
+import { getHubFacilityForCity } from '../hubs/hub-facility';
 import { TRUCK_MODELS } from './trucks.data';
 import { recordTransaction } from '../../core/ledger';
 
@@ -178,7 +179,9 @@ export const VehicleMaintenance = {
    */
   getPartEffectiveCost(state: GameState, truck: Truck, part: string): { cost: number; retailCost: number; fromInventory: boolean } {
     const facility = this.getRepairFacilityInfo(state, truck);
-    const stock = facility.canUseInventory ? ((state as any).partsInventory?.[part] || 0) : 0;
+    const hubFac = getHubFacilityForCity(state as any, truck.loc);
+    const inv = hubFac?.partsInventory || (state as any).partsInventory || {};
+    const stock = facility.canUseInventory ? (inv[part] || 0) : 0;
     let retailCost = 0;
 
     if (['oil', 'coolant', 'adBlue'].includes(part)) {
@@ -214,6 +217,8 @@ export const VehicleMaintenance = {
     if (!selectedParts || selectedParts.length === 0) return 'Select at least one part to service.';
 
     if (!S.partsInventory) S.partsInventory = {};
+    const hubFac = getHubFacilityForCity(S, truck.loc);
+    const targetInv = hubFac ? (hubFac.partsInventory || (hubFac.partsInventory = {})) : S.partsInventory;
 
     const facility = this.getRepairFacilityInfo(state, truck);
     let totalCost = 0;
@@ -226,12 +231,12 @@ export const VehicleMaintenance = {
       retailTotal += eff.retailCost;
       if (eff.fromInventory) {
         partsUsedFromStock.push(part);
-        S.partsInventory[part] = Math.max(0, S.partsInventory[part] - 1);
+        targetInv[part] = Math.max(0, (targetInv[part] || 0) - 1);
       }
     });
 
     if (state.money < totalCost) {
-      partsUsedFromStock.forEach(part => { S.partsInventory[part] = (S.partsInventory[part] || 0) + 1; });
+      partsUsedFromStock.forEach(part => { targetInv[part] = (targetInv[part] || 0) + 1; });
       return `Insufficient funds ($${totalCost.toLocaleString()})`;
     }
 

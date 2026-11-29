@@ -1,7 +1,7 @@
 import { ic } from '../core/icons';
 import { recordTransaction } from '../core/ledger';
 import { action, fmt, dur, toast } from '../core/ui';
-import { set, refresh } from '../core/store';
+import { set, refresh, hardResetAndReload } from '../core/store';
 import { fillPool } from '../systems/drivers';
 import { getCompanyProgression, renderProgressLogoRing, getBondRewardForTier } from '../domain/company/progression';
 import { CARGO_TYPES } from '../domain/freight/cargo/registry';
@@ -81,11 +81,10 @@ action('reset-game', () => {
     return;
   }
   
-  toast('Wiping all carrier data...', 'info');
+  toast('Wiping all carrier data & database...', 'info');
   setTimeout(() => {
-    localStorage.clear();
-    location.reload();
-  }, 1000);
+    hardResetAndReload();
+  }, 500);
 });
 
 action('buy-regional-hub', d => {
@@ -416,70 +415,6 @@ export default {
             </div>
             <div style="display:flex; align-items:center; gap:6px; color:var(--gold); font-size:10px; font-weight:900; flex-shrink:0;">
               <span>MANAGE CREW</span>
-              ${ic('chev')}
-            </div>
-          </div>
-
-          <!-- 2. Dedicated Link: Central Storage & Logistics Depot -->
-          <div class="card" style="padding:14px 16px; background:linear-gradient(135deg, #111827 0%, #1e293b 100%); border:1px solid #1f293d; border-radius:10px; cursor:pointer; display:flex; justify-content:space-between; align-items:center; transition:all 0.2s;" data-act="tab" data-id="storage">
-            <div style="display:flex; align-items:center; gap:14px;">
-              <div style="width:44px; height:44px; background:rgba(56,189,248,0.12); border:1px solid #38bdf8; border-radius:8px; display:grid; place-items:center; color:#38bdf8; font-size:20px; flex-shrink:0;">
-                📦
-              </div>
-              <div>
-                <div style="font-size:13px; font-weight:900; color:var(--tx); letter-spacing:0.3px;">
-                  Central Storage & Logistics Depot
-                </div>
-                <div style="font-size:10px; color:var(--mu); margin-top:2px; font-family:monospace;">
-                  <b style="color:var(--gold);">${totalYardTrailers}</b> Unhitched Trailers · <b style="color:var(--tx);">${Object.values(S.partsInventory || {}).reduce((a: number, b: any) => a + Number(b), 0)}</b> Spares in Stock
-                  ${pendingTrailersCount > 0 ? `<br><span style="color:var(--gold); font-size:8px;">🚢 ${pendingTrailersCount} TRAILERS IN LOGISTICS TRANSIT</span>` : ''}
-                </div>
-              </div>
-            </div>
-            <div style="display:flex; align-items:center; gap:6px; color:var(--gold); font-size:10px; font-weight:900; flex-shrink:0;">
-              <span>OPEN STORAGE</span>
-              ${ic('chev')}
-            </div>
-          </div>
-
-          <!-- 3. Dedicated Link: OEM Commercial Trailer Equipment Depot -->
-          <div class="card" style="padding:14px 16px; background:linear-gradient(135deg, #111827 0%, #1e293b 100%); border:1px solid var(--gold); border-radius:10px; cursor:pointer; display:flex; justify-content:space-between; align-items:center; transition:all 0.2s;" data-act="open-trailer-depot">
-            <div style="display:flex; align-items:center; gap:14px;">
-              <div style="width:44px; height:44px; background:rgba(193,154,91,0.15); border:1px solid var(--gold); border-radius:8px; display:grid; place-items:center; color:var(--gold); font-size:20px; flex-shrink:0;">
-                🏗️
-              </div>
-              <div>
-                <div style="font-size:13px; font-weight:900; color:var(--gold); letter-spacing:0.3px;">
-                  Commercial Trailer Equipment Depot
-                </div>
-                <div style="font-size:10px; color:var(--mu); margin-top:2px; font-family:monospace;">
-                  Order Lowboys, Reefers, Tippers, LCV Doubles & Tankers
-                </div>
-              </div>
-            </div>
-            <div style="display:flex; align-items:center; gap:6px; color:var(--gold); font-size:10px; font-weight:900; flex-shrink:0;">
-              <span>TRAILER DEPOT</span>
-              ${ic('chev')}
-            </div>
-          </div>
-
-          <!-- 4. Dedicated Link: Commercial Freight Licenses & Operating Authorities -->
-          <div class="card" style="padding:14px 16px; background:linear-gradient(135deg, #111827 0%, #1e293b 100%); border:1px solid #1f293d; border-radius:10px; cursor:pointer; display:flex; justify-content:space-between; align-items:center; transition:all 0.2s;" data-act="open-storage-subtab" data-subtab="licenses">
-            <div style="display:flex; align-items:center; gap:14px;">
-              <div style="width:44px; height:44px; background:rgba(34,197,94,0.12); border:1px solid var(--grn); border-radius:8px; display:grid; place-items:center; color:var(--grn); font-size:20px; flex-shrink:0;">
-                📜
-              </div>
-              <div>
-                <div style="font-size:13px; font-weight:900; color:var(--tx); letter-spacing:0.3px;">
-                  Freight Licenses & Regulatory Compliance
-                </div>
-                <div style="font-size:10px; color:var(--mu); margin-top:2px; font-family:monospace;">
-                  <b style="color:var(--grn);">${(S.licenses || ['standard']).length}</b> Active Permits · ADR Hazmat, Cold Chain & Heavy Haul
-                </div>
-              </div>
-            </div>
-            <div style="display:flex; align-items:center; gap:6px; color:var(--gold); font-size:10px; font-weight:900; flex-shrink:0;">
-              <span>VIEW PERMITS</span>
               ${ic('chev')}
             </div>
           </div>

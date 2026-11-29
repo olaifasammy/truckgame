@@ -1,3 +1,4 @@
+import { DynamicFreightMarket } from '../../economy/market-rates';
 import { tenderWonTemplate } from '../../notifications/templates';
 import { JobAuction, BidHistoryItem, Region } from './types';
 import { COMPETITORS, getRandomCompetitor } from './competitors';
@@ -24,22 +25,36 @@ export class BiddingEngine {
   /**
    * Converts a standard high-value job into an active auction
    */
-  static createAuction(job: any, durationMs = 120000): JobAuction {
-    const startingBid = Math.round(job.pay * 1.15); 
+  static createAuction(stateOrJob: any, jobOrDuration?: any, durationMs = 120000): JobAuction {
+    let S = stateOrJob;
+    let job = jobOrDuration;
+    let dur = durationMs;
+    if (stateOrJob && (!jobOrDuration || typeof jobOrDuration === 'number')) {
+      job = stateOrJob;
+      S = {};
+      if (typeof jobOrDuration === 'number') dur = jobOrDuration;
+    }
+    const regCode = resolveAuctionRegion(job?.from) || 'EU';
+    const regName = regCode === 'NA' ? 'America' : regCode === 'AF' ? 'Africa' : regCode === 'AS' ? 'Asia' : 'Europe';
+    const mkt = DynamicFreightMarket.getRegionalMarketRate(S || {}, regName);
+    
+    // Dynamic starting bid reflects regional demand surge & fuel surcharges
+    const basePay = (job?.pay) || ((job?.km || 500) * mkt.effectiveBaseRatePerKm);
+    const startingBid = Math.round(basePay * (1.10 + mkt.demandIndex * 0.10)); 
     
     return {
-      id: job.id,
-      companyId: job.companyId,
-      cargoId: job.cargoId,
-      from: job.from,
-      to: job.to,
-      km: job.km,
-      weight: job.weight,
+      id: job?.id || Date.now(),
+      companyId: job?.companyId || 'comp_1',
+      cargoId: job?.cargoId || 'general_freight',
+      from: job?.from || 'ROTTERDAM',
+      to: job?.to || 'AMSTERDAM',
+      km: job?.km || 100,
+      weight: job?.weight || 10,
       startingBid,
       currentBid: startingBid,
       currentWinner: 'none',
       currentWinnerName: 'Awaiting tenders',
-      expiresAt: Date.now() + durationMs,
+      expiresAt: Date.now() + dur,
       durationMs,
       bidHistory: [],
       requirements: job.requirements,

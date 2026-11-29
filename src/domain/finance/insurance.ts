@@ -156,3 +156,69 @@ export function calculateUnderwritingProfile(S: any): UnderwritingProfile {
     annualizedPremiumUsd: dailyPremiumUsd * 365
   };
 }
+
+export interface ClaimResult {
+  policyActive: boolean;
+  totalLossUsd: number;
+  deductiblePaidUsd: number;
+  payoutUsd: number;
+  outOfPocketUsd: number;
+  message: string;
+}
+
+export const InsuranceEngine = {
+  processClaim(
+    S: any,
+    claimType: 'liability' | 'collision' | 'cargo',
+    lossAmountUsd: number,
+    description: string,
+    creditToBalance: boolean = true
+  ): ClaimResult {
+    const profile = calculateUnderwritingProfile(S);
+    const ins = S?.insurance || { liability: true, collision: true, cargo: false };
+    const isActive = !!ins[claimType];
+
+    if (!isActive) {
+      return {
+        policyActive: false,
+        totalLossUsd: lossAmountUsd,
+        deductiblePaidUsd: 0,
+        payoutUsd: 0,
+        outOfPocketUsd: lossAmountUsd,
+        message: `🚨 UNINSURED LOSS! No active ${claimType.toUpperCase()} insurance policy. Paid 100% out-of-pocket (-$${lossAmountUsd.toLocaleString()}).`
+      };
+    }
+
+    const basePolicy = INSURANCE_POLICIES[claimType];
+    const deductible = basePolicy ? Math.round(basePolicy.deductible * profile.tier.deductibleMult) : 1000;
+
+    const deductiblePaidUsd = Math.min(lossAmountUsd, deductible);
+    const payoutUsd = Math.max(0, lossAmountUsd - deductiblePaidUsd);
+
+    if (payoutUsd > 0) {
+      if (creditToBalance) {
+        S.money = (S.money || 0) + payoutUsd;
+      }
+      if (!Array.isArray(S.insuranceClaims)) S.insuranceClaims = [];
+      S.insuranceClaims.unshift({
+        id: `clm_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`,
+        date: Date.now(),
+        type: claimType,
+        lossUsd: lossAmountUsd,
+        deductiblePaidUsd,
+        payoutUsd,
+        description
+      });
+      if (S.insuranceClaims.length > 50) S.insuranceClaims.pop();
+    }
+
+    return {
+      policyActive: true,
+      totalLossUsd: lossAmountUsd,
+      deductiblePaidUsd,
+      payoutUsd,
+      outOfPocketUsd: deductiblePaidUsd,
+      message: `🛡️ INSURANCE CLAIM APPROVED (${claimType.toUpperCase()}): Reimbursed +$${payoutUsd.toLocaleString()} after $${deductiblePaidUsd.toLocaleString()} deductible.`
+    };
+  }
+};

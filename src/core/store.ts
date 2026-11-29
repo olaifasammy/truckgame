@@ -11,7 +11,7 @@ const DEF = () => ({
   company: 'NexHaul Logistics',
   isAuthenticated: false,
   money: 165000, 
-  coins: 10,
+  coins: 0,
   companyTier: 0, // 0 = Newbie, 1 = Professional, 2 = Expert, 3..132 = VIP 1..130
   vip: 1,
   xp: 0,
@@ -40,21 +40,11 @@ const DEF = () => ({
   repairs: [] as any[],
   repairTruckId: null as number | null,
   licenses: ['standard'] as string[],
-  trailers: ['curtain', 'flatbed', 'reefer'] as string[],
+  trailers: ['curtain'] as string[],
   pendingTrailers: [] as { type: string, availableAt: number }[],
   partsInventory: {
-    tires: 4,
-    brakes: 2,
-    oilFilter: 6,
-    fuelFilter: 4,
-    airFilter: 4,
-    oil: 12,
-    coolant: 8,
-    adBlue: 10,
-    suspension: 1,
-    windshield: 1,
-    engine: 0,
-    transmission: 0
+    oil: 5,
+    adBlue: 5
   } as Record<string, number>,
   fleet: [createTruck(1, 'scania_s730', 'Flagship S730 #1', REGIONAL_HUBS[0].city)],
   loans: [] as any[],
@@ -97,7 +87,7 @@ function fix(state: any) {
     state.xp = 0;
   }
   if (!state.licenses) state.licenses = ['standard'];
-  if (!state.trailers) state.trailers = ['curtain', 'flatbed', 'reefer'];
+  if (!state.trailers) state.trailers = ['curtain'];
   
   // Fix initial state if legacy or empty
   if ((!state.depots || state.depots.length === 0) && state.isAuthenticated) {
@@ -366,6 +356,19 @@ function fix(state: any) {
 
 export function load() {
   try {
+    const isReset = localStorage.getItem('nexhaul_reset_performed') === 'true';
+    if (isReset) {
+      localStorage.removeItem('nexhaul_reset_performed');
+      try { localStorage.removeItem(KEY); } catch {}
+      if (typeof indexedDB !== 'undefined') {
+        try { (db as any).state?.clear().catch(() => {}); } catch {}
+      }
+      S = DEF();
+      fix(S);
+      save();
+      return S;
+    }
+
     const raw = localStorage.getItem(KEY);
     S = { ...DEF(), ...JSON.parse(raw || '{}') };
     fix(S);
@@ -419,6 +422,46 @@ export const subscribe = (f: (state: any) => void) => {
   subs.add(f);
   return () => { subs.delete(f); };
 };
-export const reset = () => {
-  try { localStorage.removeItem(KEY); } catch (e) {}
+export const reset = async () => {
+  S = DEF();
+  fix(S);
+  try {
+    localStorage.removeItem(KEY);
+    localStorage.setItem(KEY, JSON.stringify(S));
+  } catch (e) {}
+  if (typeof indexedDB !== 'undefined') {
+    try {
+      if ((db as any)?.state) {
+        await (db as any).state.clear().catch(() => {});
+        await (db as any).state.put({ id: 'current', ...S }).catch(() => {});
+      }
+    } catch (e) {}
+  }
+  subs.forEach(f => f(S));
 };
+
+export async function hardResetAndReload() {
+  try {
+    localStorage.clear();
+    sessionStorage.clear();
+    localStorage.setItem('nexhaul_reset_performed', 'true');
+  } catch (e) {}
+
+  if (typeof indexedDB !== 'undefined') {
+    try {
+      if ((db as any)?.state) {
+        await (db as any).state.clear().catch(() => {});
+      }
+      if ((db as any)?.delete) {
+        await (db as any).delete().catch(() => {});
+      }
+      if (indexedDB.deleteDatabase) {
+        indexedDB.deleteDatabase('SamLogisticsDB');
+      }
+    } catch (e) {}
+  }
+
+  setTimeout(() => {
+    window.location.reload();
+  }, 100);
+}

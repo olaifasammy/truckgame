@@ -14,6 +14,7 @@ import { pushNote } from '../../../systems/notify';
 import { getHubCharacteristics, getHubSectorBonus, getHubNetworkSynergyBonus } from '../../hubs/characteristics';
 import { isCityUnlockedHub, getHubFacilityYieldBonus } from '../../hubs/hub-facility';
 import { SIM_HOUR_MS } from '../../trucks/trucks.journey';
+import { isRoadReachable, getShortSeaCrossing } from '../../logistics/landmass';
 
 // Internal constants for simulation
 const INSURANCE_POLICIES: any = {
@@ -245,10 +246,12 @@ export class FreightEngine {
       }
     }
 
-    // Strict Region Landmass Boundary: Trucks operate strictly within the same geographical region
+    // Strict Landmass & Short-Sea Ro-Ro Boundary:
+    // Trucks only take jobs on the same connected landmass or via explicit Ro-Ro Ferry / Eurotunnel links.
     const fromRegion = LOCATIONS[from]?.region || targetRegion || 'Africa';
-    const sameRegionCities = allCityKeys.filter(c => c !== from && LOCATIONS[c]?.region === fromRegion);
-    const destinationPool = sameRegionCities.length > 0 ? sameRegionCities : validRegionCities.filter(c => c !== from);
+    const sameRegionCities = allCityKeys.filter(c => c !== from && isRoadReachable(from, c));
+    const fallbackSameRegion = allCityKeys.filter(c => c !== from && LOCATIONS[c]?.region === fromRegion);
+    const destinationPool = sameRegionCities.length > 0 ? sameRegionCities : fallbackSameRegion;
 
     // Realistic Strategy 1 Distance Cap:
     // Non-hub feeder destinations: 50 km to 1,500 km max
@@ -509,6 +512,10 @@ export class FreightEngine {
     if (isCrossCountry) requiredSkills.push('Cross-Border Transit');
     if (routeEnv.weather === 'snow' || (routeEnv.roadGrade || 0) > 5.0) requiredSkills.push('Mountain & Alpine');
 
+    const ferryCrossing = getShortSeaCrossing(from, to);
+    const ferryTollUsd = ferryCrossing ? ferryCrossing.tollUsd : 0;
+    const ferryHours = ferryCrossing ? ferryCrossing.crossingHours : 0;
+
     const job = {
       id: S.nextId++,
       companyId: tender ? tender.id : company.id,
@@ -519,11 +526,11 @@ export class FreightEngine {
       from,
       to,
       km: totalKm,
-      pay: finalPay,
+      pay: finalPay + ferryTollUsd,
       leg1Pay,
       leg2Pay,
       baseKm, // original one-way distance
-      deadline: Date.now() + Math.round(((totalKm / 55) + (kind === 'Emergency' ? 2.0 : options.vip ? 3.5 : 6.0)) * SIM_HOUR_MS),
+      deadline: Date.now() + Math.round(((totalKm / 55) + ferryHours + (kind === 'Emergency' ? 2.0 : options.vip ? 3.5 : 6.0)) * SIM_HOUR_MS),
       env: routeEnv,
       requirements: {
         requiredSkills,
@@ -538,6 +545,7 @@ export class FreightEngine {
       activeSurcharges,
       turnaroundBonus: 0,
       isNetworkCorridor: corridorSynergy.isNetworkCorridor,
+      ferryCrossing,
       weightTonnes: Math.round(weight)
     };
 

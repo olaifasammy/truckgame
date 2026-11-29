@@ -1,5 +1,6 @@
 import { fmt, action, toast, $ } from '../core/ui';
 import { set, refresh } from '../core/store';
+import { FREIGHT_LICENSES, buyLicense } from '../domain/freight/licenses';
 import {
   getTruckCode,
   getTruckRegistrationStatus,
@@ -18,7 +19,7 @@ import {
 import { TRUCK_MODELS } from '../domain/trucks/trucks.data';
 import { getOwnedHubs, REGIONAL_HUBS } from '../domain/logistics/network';
 
-type GovDept = 'dmv' | 'customs' | 'compliance';
+type GovDept = 'dmv' | 'customs' | 'compliance' | 'licenses';
 type GovFilter = 'registered' | 'unregistered' | 'tax_expired' | 'inspection_expired';
 
 const GOV_PAGE_SIZE = 6;
@@ -32,6 +33,19 @@ let dmvPage = 1;
 action('set-gov-dept', d => {
   activeDept = ((d as any).dept as GovDept) || 'dmv';
   refresh();
+});
+
+action('open-gov-licenses', () => {
+  activeDept = 'licenses';
+  set(S => { S.tab = 'government'; });
+  refresh();
+});
+
+action('buy-gov-license', d => {
+  const licId = (d as any).id;
+  if (buyLicense(licId)) {
+    refresh();
+  }
 });
 
 action('set-gov-filter', d => {
@@ -252,6 +266,9 @@ export default {
           </button>
           <button class="btn ${activeDept === 'compliance' ? 'gold' : 'alt'}" style="padding:8px 4px; font-size:9px; font-weight:900;" data-act="set-gov-dept" data-dept="compliance">
             ⚖️ AUDIT & COMPLIANCE BOARD
+          </button>
+          <button class="btn ${activeDept === 'licenses' ? 'gold' : 'alt'}" style="padding:8px 4px; font-size:9px; font-weight:900;" data-act="set-gov-dept" data-dept="licenses">
+            📜 FREIGHT LICENSES
           </button>
         </div>
 
@@ -558,6 +575,53 @@ export default {
                 </button>
               </div>
 
+            </div>
+          </div>
+        ` : ''}
+
+        ${activeDept === 'licenses' ? `
+          <!-- 4. COMMERCIAL FREIGHT LICENSES & OPERATING AUTHORITIES -->
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            <div style="background:#0a0f1d; border:1px solid #1e2638; border-radius:10px; padding:12px;">
+              <div style="font-size:11px; font-weight:900; color:var(--gold); text-transform:uppercase; letter-spacing:0.5px;">
+                COMMERCIAL FREIGHT OPERATING AUTHORITIES
+              </div>
+              <div style="font-size:10px; color:var(--mu); margin-top:2px;">
+                Acquire specialized carrier authorities to unlock cold-chain, heavy-haul, double-trailer, and ADR hazmat freight contracts.
+              </div>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              ${Object.values(FREIGHT_LICENSES).map(lic => {
+                const owned = (S.licenses || ['standard']).includes(lic.id);
+                const canAfford = (S.money || 0) >= lic.price;
+                return `
+                  <div style="background:#0e1320; border:1px solid ${owned ? 'rgba(34,197,94,0.35)' : '#1e2638'}; border-radius:10px; padding:12px 14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                    <div style="display:flex; align-items:flex-start; gap:10px; flex:1; min-width:220px;">
+                      <div style="font-size:22px; line-height:1;">${lic.icon}</div>
+                      <div>
+                        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                          <span style="font-size:12px; font-weight:900; color:var(--tx);">${lic.name}</span>
+                          <span style="font-size:8.5px; font-family:monospace; color:var(--gold); background:rgba(193,154,91,0.12); border:1px solid rgba(193,154,91,0.3); padding:1px 6px; border-radius:4px;">${lic.code}</span>
+                        </div>
+                        <div style="font-size:10px; color:var(--mu); margin-top:3px; line-height:1.4;">${lic.description}</div>
+                        <div style="font-size:9px; color:#94a3b8; font-family:monospace; margin-top:4px;">Unlocks: <b style="color:var(--tx);">${lic.requiredFor}</b></div>
+                      </div>
+                    </div>
+                    <div style="flex-shrink:0;">
+                      ${owned ? `
+                        <span style="background:rgba(34,197,94,0.14); border:1px solid #22c55e; color:#22c55e; padding:5px 10px; border-radius:6px; font-size:9px; font-weight:900; font-family:monospace;">
+                          ✓ ACTIVE
+                        </span>
+                      ` : `
+                        <button class="btn gold" style="padding:7px 14px; font-size:9.5px; font-weight:900;" data-act="buy-gov-license" data-id="${lic.id}" ${canAfford ? '' : 'disabled'}>
+                          ACQUIRE (${fmt(lic.price)})
+                        </button>
+                      `}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
             </div>
           </div>
         ` : ''}

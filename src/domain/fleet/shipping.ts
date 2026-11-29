@@ -1,5 +1,9 @@
 import { LOCATIONS, RegionName } from '../../data/world';
 import { isRegionUnlocked } from '../logistics/network';
+import { isRoadReachable } from '../logistics/landmass';
+import { isCityUnlockedHub } from '../hubs/hub-facility';
+import { distKm } from '../jobs/jobs.math';
+import { recordTransaction } from '../../core/ledger';
 import { pushNote } from '../../systems/notify';
 import { toast } from '../../core/ui';
 
@@ -74,12 +78,28 @@ const CAR_CARRIER_VESSELS = [
   'MV Orient Transporter (Deepwater Ro-Ro)'
 ];
 
+export function resolveMaritimePort(cityKey: string): MaritimePort | null {
+  if (DEEPWATER_PORTS[cityKey]) return DEEPWATER_PORTS[cityKey];
+  const loc = LOCATIONS[cityKey];
+  if (!loc) return null;
+  return {
+    cityKey,
+    portName: `${loc.name} Intermodal Port Gate`,
+    terminal: `${loc.name} Ro-Ro & Container Terminal`,
+    region: loc.region,
+    harborDepthM: 12.5
+  };
+}
+
 export function getMaritimeShippingQuote(fromCity: string, toPortCity: string): ShippingQuote | null {
-  const originPort = DEEPWATER_PORTS[fromCity];
-  const destPort = DEEPWATER_PORTS[toPortCity];
+  if (fromCity === toPortCity) return null;
+  const originPort = resolveMaritimePort(fromCity);
+  const destPort = resolveMaritimePort(toPortCity);
 
   if (!originPort || !destPort) return null;
-  if (originPort.region === destPort.region) return null; // Maritime Ro-Ro is exclusively inter-continental
+  if (originPort.region === destPort.region && isRoadReachable(fromCity, toPortCity)) {
+    return null; // Road-reachable within same region; use highway relocation
+  }
 
   const key = `${originPort.region}_${destPort.region}`;
   const seaDistances: Record<string, number> = {
@@ -97,12 +117,15 @@ export function getMaritimeShippingQuote(fromCity: string, toPortCity: string): 
     'Asia_Africa': 6400
   };
 
-  const seaMiles = seaDistances[key] || 4500;
+  const seaMiles = originPort.region !== destPort.region
+    ? (seaDistances[key] || 4500)
+    : Math.max(180, Math.round(distKm(fromCity, toPortCity) * 0.62));
   const oceanFreightCost = Math.round(seaMiles * 0.95);
-  const customsFee = 650;
+  const drayageFee = (DEEPWATER_PORTS[fromCity] ? 0 : 450) + (DEEPWATER_PORTS[toPortCity] ? 0 : 450);
+  const customsFee = 650 + drayageFee;
   const totalCost = oceanFreightCost + customsFee;
-  // 3 minutes (180s) real-time transit
-  const transitDurationMs = 180000;
+  // 90s for short-sea island crossings, 3 minutes (180s) for intercontinental
+  const transitDurationMs = seaMiles < 500 ? 90000 : 180000;
 
   const vesselIndex = Math.abs((fromCity.charCodeAt(0) + toPortCity.charCodeAt(0)) % CAR_CARRIER_VESSELS.length);
   const vesselName = CAR_CARRIER_VESSELS[vesselIndex];
@@ -124,32 +147,33 @@ export function bookMaritimeShipping(S: any, truckId: number, toPortCity: string
   if (!t) return { success: false, reason: 'Tractor not found' };
   if (t.status !== 'idle') return { success: false, reason: 'Tractor is currently busy or in transit' };
 
-  const destPort = DEEPWATER_PORTS[toPortCity];
-  if (!destPort) return { success: false, reason: 'Destination is not an international deepwater port' };
+  const destPort = resolveMaritimePort(toPortCity);
+  if (!destPort) return { success: false, reason: 'Destination city is not recognized' };
 
-  if (!isRegionUnlocked(S, destPort.region)) {
-    return { success: false, reason: `Destination continent (${destPort.region}) is not unlocked. Acquire operating authority first.` };
+  const destIsOwnedHub = isCityUnlockedHub(S, toPortCity);
+  const destIsDeepwater = Boolean(DEEPWATER_PORTS[toPortCity]);
+  if (!destIsOwnedHub && (!destIsDeepwater || !isRegionUnlocked(S, destPort.region))) {
+    return { success: false, reason: `Destination hub (${destPort.region}) is not owned or unlocked. Purchase a hub there first.` };
   }
 
-  // Check if truck is at a deepwater port
-  const originPort = DEEPWATER_PORTS[t.loc];
+  const originPort = resolveMaritimePort(t.loc);
   if (!originPort) {
-    return { success: false, reason: `Tractor is stationed in ${t.loc}, which is inland. Relocate to an ocean port (e.g. Lagos, Rotterdam, Los Angeles, Tokyo) first.` };
+    return { success: false, reason: `Tractor location (${t.loc}) is not recognized.` };
   }
 
-  if (originPort.region === destPort.region) {
-    return { success: false, reason: 'Maritime Ro-Ro shipping is exclusively for inter-continental ocean transit.' };
+  if (originPort.region === destPort.region && isRoadReachable(t.loc, toPortCity)) {
+    return { success: false, reason: 'Destination is reachable by highway. Use intra-regional relocation instead.' };
   }
 
   const quote = getMaritimeShippingQuote(t.loc, toPortCity);
-  if (!quote) return { success: false, reason: 'No vessel sailing route available between these ports' };
+  if (!quote) return { success: false, reason: 'No vessel sailing route available between these hubs' };
 
   if (S.money < quote.totalCost) {
     return { success: false, reason: `Insufficient funds. Maritime ocean freight requires $${quote.totalCost.toLocaleString()}.` };
   }
 
-  // Deduct ocean freight
-  S.money -= quote.totalCost;
+  // Deduct ocean freight via enterprise ledger
+  recordTransaction(S, 'expense_toll', -quote.totalCost, `Maritime Ro-Ro Shipping (${t.name}): ${originPort.portName} → ${destPort.portName}`);
   const now = Date.now();
 
   t.status = 'delivering';

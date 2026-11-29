@@ -36,6 +36,11 @@ export const DriverCertifications = {
     if (!d.certifications) d.certifications = [];
     d.certifications.push(certId);
     
+    // Company sponsored training creates a 60-day loyalty bond
+    d.bondDaysRemaining = Math.max(d.bondDaysRemaining || 0, 60);
+    d.morale = 100;
+    d.wageDemandPending = false;
+    
     return null;
   }
 };

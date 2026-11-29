@@ -178,9 +178,19 @@ action('ai-set-intensity', d => {
   }
 });
 
+action('ai-set-cash-goal', d => {
+  const inputEl = (d as any).inputId ? (document.getElementById((d as any).inputId) as HTMLInputElement | null) : null;
+  const raw = inputEl ? inputEl.value : (d as any).goal;
+  const goal = Math.max(0, Math.round(Number(raw) || 0));
+  updateAiFiltersSystem({ cashReserveGoalUsd: goal });
+  toast(goal > 0 ? `HQ AI Savings Goal set to ${fmt(goal)}` : 'HQ AI Savings Goal set to Auto (Profile Default)', 'success');
+  refresh();
+});
+
 action('ai-update-filter', d => {
   const field = (d as any).field;
   const val = (d as any).val;
+  if (field === 'cashReserveGoalUsd') updateAiFiltersSystem({ cashReserveGoalUsd: Math.max(0, Math.round(+val || 0)) });
   if (field === 'minPayoutUsd') updateAiFiltersSystem({ minPayoutUsd: Math.max(0, +val || 0) });
   if (field === 'minYieldUsdPerKm') updateAiFiltersSystem({ minYieldUsdPerKm: Math.max(0, +val || 0) });
   if (field === 'maxDistanceKm') updateAiFiltersSystem({ maxDistanceKm: Math.max(100, +val || 10000) });
@@ -765,6 +775,45 @@ export default {
                   </div>
                 `;
               }).join('')}
+            </div>
+          </div>
+
+          <div class="ai-card" style="border-color:rgba(56,189,248,0.4);">
+            <div class="ai-card-title">
+              <span>🏦 Corporate HQ Cash Reserve Goal</span>
+              <span style="font-size:10px; font-weight:800; color:${(filters.cashReserveGoalUsd || 0) > 0 && S.money < (filters.cashReserveGoalUsd || 0) ? '#f59e0b' : 'var(--grn)'};">
+                ${(filters.cashReserveGoalUsd || 0) > 0
+                  ? (S.money < (filters.cashReserveGoalUsd || 0) ? `SAVING (${fmt(S.money)} / ${fmt(filters.cashReserveGoalUsd || 0)})` : `GOAL MET (${fmt(filters.cashReserveGoalUsd || 0)})`)
+                  : 'AUTO RESERVE'}
+              </span>
+            </div>
+            <p style="font-size:10.5px; color:var(--mu); margin:0 0 10px 0; line-height:1.4;">
+              Tell HQ AI to hold back discretionary spending (new trucks, trailers, hubs, licenses & bulk parts) until company cash stays above your target reserve.
+            </p>
+            ${(filters.cashReserveGoalUsd || 0) > 0 ? `
+              <div style="height:5px; background:rgba(255,255,255,0.08); border-radius:3px; overflow:hidden; margin-bottom:10px;">
+                <div style="width:${Math.min(100, Math.round((S.money / Math.max(1, filters.cashReserveGoalUsd || 1)) * 100))}%; height:100%; background:${S.money >= (filters.cashReserveGoalUsd || 0) ? 'var(--grn)' : '#f59e0b'};"></div>
+              </div>
+            ` : ''}
+            <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
+              ${[
+                { label: 'Auto', val: 0 },
+                { label: '$250k', val: 250000 },
+                { label: '$1M', val: 1000000 },
+                { label: '$3M', val: 3000000 },
+                { label: '$5M', val: 5000000 },
+                { label: '$10M', val: 10000000 }
+              ].map(p => `
+                <button class="btn ${(filters.cashReserveGoalUsd || 0) === p.val ? 'gold' : 'alt'}" style="padding:4px 9px; font-size:9px; font-weight:800;" data-act="ai-set-cash-goal" data-goal="${p.val}">
+                  ${p.label}
+                </button>
+              `).join('')}
+            </div>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <input id="ai-cash-goal-input" type="number" min="0" step="50000" value="${filters.cashReserveGoalUsd || 0}" class="ai-input" style="flex:1; min-width:0;" placeholder="Custom goal e.g. 3000000" />
+              <button class="btn gold" style="padding:7px 12px; font-size:9px; font-weight:900; flex-shrink:0;" data-act="ai-set-cash-goal" data-input-id="ai-cash-goal-input">
+                SET GOAL
+              </button>
             </div>
           </div>
 

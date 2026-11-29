@@ -1,6 +1,16 @@
 import { pushNote } from '../../../systems/notify';
 import { toast } from '../../../core/ui';
 import { recordTransaction } from '../../../core/ledger';
+import {
+  getActiveEmergingCoins,
+  findEmergingCoinById
+} from './crypto-watchlist';
+import { getWhaleImpactMultiplier } from './crypto-automation';
+
+let activeCryptoStoreRef: any = null;
+export function setActiveCryptoStoreRef(S: any): void {
+  activeCryptoStoreRef = S;
+}
 
 export interface CryptoAsset {
   id: string;
@@ -10,6 +20,9 @@ export interface CryptoAsset {
   basePrice: number;
   volatility: number;
   color: string;
+  isEmerging?: boolean;
+  narrative?: string;
+  hypeTier?: string;
 }
 
 export type Timeframe = '15m' | '1h' | '4h' | '1d';
@@ -118,12 +131,60 @@ function seededPRNG(seed: number): number {
   return ((t ^ (t >>> 16)) >>> 0) / 4294967296;
 }
 
+export function resolveCryptoAsset(assetId: string): CryptoAsset | null {
+  const core = CRYPTO_ASSETS.find(a => a.id === assetId);
+  if (core) return core;
+  const emerging = findEmergingCoinById(assetId);
+  if (emerging) {
+    return {
+      id: emerging.id,
+      symbol: emerging.symbol,
+      name: emerging.name,
+      icon: emerging.icon,
+      basePrice: emerging.launchPrice,
+      volatility: emerging.baseVolatility,
+      color: emerging.color,
+      isEmerging: true,
+      narrative: emerging.narrative,
+      hypeTier: emerging.hypeTier
+    };
+  }
+  return null;
+}
+
+export function getAllTradableCryptoAssets(S?: any): CryptoAsset[] {
+  const activeEmerging = getActiveEmergingCoins().map(e => ({
+    id: e.id,
+    symbol: e.symbol,
+    name: e.name,
+    icon: e.icon,
+    basePrice: e.launchPrice,
+    volatility: e.baseVolatility,
+    color: e.color,
+    isEmerging: true,
+    narrative: e.narrative,
+    hypeTier: e.hypeTier
+  }));
+
+  const heldIds = S?.cryptoHoldings ? Object.keys(S.cryptoHoldings).filter(k => (S.cryptoHoldings[k] || 0) > 0) : [];
+  const extraHeld: CryptoAsset[] = [];
+  for (const id of heldIds) {
+    if (!CRYPTO_ASSETS.some(c => c.id === id) && !activeEmerging.some(e => e.id === id)) {
+      const resolved = resolveCryptoAsset(id);
+      if (resolved) extraHeld.push(resolved);
+    }
+  }
+
+  return [...CRYPTO_ASSETS, ...activeEmerging, ...extraHeld];
+}
+
 export function getCryptoMarketData(assetId: string, timeframe: Timeframe = '15m') {
-  const asset = CRYPTO_ASSETS.find(a => a.id === assetId) || CRYPTO_ASSETS[0];
+  const asset = resolveCryptoAsset(assetId) || CRYPTO_ASSETS[0];
   const regime = getCurrentMarketRegime();
+  const nowMs = Date.now();
 
   const intervalMinutes = timeframe === '15m' ? 15 : timeframe === '1h' ? 60 : timeframe === '4h' ? 240 : 1440;
-  const timeBlock = Math.floor(Date.now() / (1000 * 60 * intervalMinutes));
+  const timeBlock = Math.floor(nowMs / (1000 * 60 * intervalMinutes));
   const assetSeed = asset.id.split('').reduce((acc, char) => (acc * 31 + char.charCodeAt(0)) | 0, 0);
 
   // For stablecoins (e.g. USDC), enforce tight $1.00 peg with micro-fluctuations
@@ -137,7 +198,7 @@ export function getCryptoMarketData(assetId: string, timeframe: Timeframe = '15m
       const cPrice = 1.00 + (seededPRNG(assetSeed + s) - 0.5) * 0.0012;
       history.push(cPrice);
       candles.push({
-        time: Date.now() - i * intervalMinutes * 60 * 1000,
+        time: nowMs - i * intervalMinutes * 60 * 1000,
         open: cPrice,
         high: cPrice + 0.0005,
         low: cPrice - 0.0005,
@@ -152,6 +213,10 @@ export function getCryptoMarketData(assetId: string, timeframe: Timeframe = '15m
       change24h: 0.01,
       high24h: 1.001,
       low24h: 0.999,
+      ath: 1.002,
+      atl: 0.998,
+      dynamicVolatilityPct: 0.1,
+      catalyst: '🛡️ Pegged Stablecoin',
       history,
       candles,
       spread: 0.0002,
@@ -159,49 +224,88 @@ export function getCryptoMarketData(assetId: string, timeframe: Timeframe = '15m
       sellPrice: usdcPrice * 0.9999
     };
   }
-  
-  // Historical points for central chart (24 periods)
+
+  // 1. CONTINUOUS MULTI-EPOCH COMPOUNDING MACRO WALK
+  // Prices evolve across 96 rolling 30-minute macro epochs with momentum & dynamic GARCH volatility.
+  // A $1 coin can genuinely compound to $15, $25, $30, or $100+ during adoption supercycles, or crash in bear cycles.
+  const MACRO_EPOCH_MS = 30 * 60 * 1000;
+  const currentMacroEpoch = Math.floor(nowMs / MACRO_EPOCH_MS);
+  const MACRO_LOOKBACK = 96;
+
+  let macroLogPrice = Math.log(asset.basePrice);
+  let momentum = 0;
+  let dynamicVol = asset.volatility;
+  let ath = asset.basePrice;
+  let atl = asset.basePrice;
+
+  for (let e = currentMacroEpoch - MACRO_LOOKBACK; e <= currentMacroEpoch; e++) {
+    const rA = seededPRNG(assetSeed + e * 19 + 3);
+    const rB = seededPRNG(assetSeed + e * 41 + 17);
+    const rC = seededPRNG(assetSeed + e * 67 + 89);
+
+    const isBreakout = rB > 0.91;
+    const isSelloff = rB < 0.07;
+    const cycleBias = Math.sin(e * 0.09 + (assetSeed % 17)) * 0.018;
+
+    let shock = (rA - 0.485) * 0.14 * dynamicVol;
+    if (isBreakout) shock += (0.08 + rC * 0.22) * (asset.isEmerging ? 1.45 : 1.0);
+    if (isSelloff) shock -= (0.06 + rC * 0.16);
+
+    const logRatioFromBase = macroLogPrice - Math.log(asset.basePrice);
+    const softGravity = Math.abs(logRatioFromBase) > 4.2 ? -Math.sign(logRatioFromBase) * 0.025 : 0;
+
+    momentum = momentum * 0.55 + (shock + cycleBias) * 0.45;
+    const macroReturn = momentum + softGravity;
+    macroLogPrice = Math.max(Math.log(0.01), Math.min(Math.log(250000), macroLogPrice + macroReturn));
+
+    // Dynamic GARCH-like volatility clustering (volatility reacts to recent big moves, never static)
+    const realizedAbsMove = Math.abs(macroReturn);
+    dynamicVol = Math.max(0.15, Math.min(1.65, dynamicVol * 0.84 + realizedAbsMove * 3.8 + asset.volatility * 0.12));
+
+    const p = Math.exp(macroLogPrice);
+    if (p > ath) ath = p;
+    if (p < atl) atl = p;
+  }
+
+  // 2. MICRO 24-CANDLE INTRADAY WALK ANCHORED TO CURRENT MACRO COMPOUNDED PRICE
   const history: number[] = [];
   const candles: Candle[] = [];
 
-  // Cumulative Stochastic Random Walk (Geometric Brownian Motion + Regime Drift)
-  // Calculate a baseline start price 24 periods ago using macro regime shift
-  let currentLogPrice = Math.log(asset.basePrice);
-  const driftRate = (regime.biasMultiplier - 1.0) * 0.01;
-  const volScale = asset.volatility * regime.volatilityScale * 0.03;
+  const driftRate = (regime.biasMultiplier - 1.0) * 0.01 + momentum * 0.25;
+  const volScale = dynamicVol * regime.volatilityScale * 0.032;
 
-  // Pre-roll a deterministic random walk up to the start of our 24-candle window
-  let walkState = currentLogPrice;
+  let walkState = macroLogPrice;
   const historyWindow = 24;
-  
+
   for (let i = historyWindow; i >= 0; i--) {
     const s = timeBlock - i;
-    
-    // Deterministic pseudo-random shocks derived from asset seed & block index
+
     const r1 = seededPRNG(assetSeed + s * 7);
     const r2 = seededPRNG(assetSeed + s * 13 + 101);
     const r3 = seededPRNG(assetSeed + s * 17 + 503);
-    
-    // Multi-frequency deterministic stochastic noise (combining PRNG shock and non-linear market harmonics)
-    const shock = (r1 - 0.5) * 2.0 + Math.sin(s * 0.17 + assetSeed) * 0.3;
-    const fatTailEvent = r2 > 0.95 ? (r3 - 0.5) * 2.5 : 0;
-    
+
+    const shock = (r1 - 0.5) * 2.0 + Math.sin(s * 0.17 + assetSeed) * 0.35;
+    const fatTailEvent = r2 > 0.94 ? (r3 - 0.46) * 2.8 : 0;
+
     const stepReturn = driftRate + volScale * (shock + fatTailEvent);
     walkState += stepReturn;
-    
+
     const close = Math.max(0.0001, Math.exp(walkState));
     const prevClose = history.length > 0 ? history[history.length - 1] : close * (1 - (r1 - 0.5) * 0.01);
     const open = prevClose;
-    
+
     const maxVal = Math.max(open, close);
     const minVal = Math.min(open, close);
-    const wickHigh = maxVal * (1 + (r2 * 0.015) * regime.volatilityScale);
-    const wickLow = minVal * (1 - (r3 * 0.015) * regime.volatilityScale);
-    const volume = Math.round((75000 + r1 * 425000) * regime.volatilityScale);
+    const wickHigh = maxVal * (1 + (r2 * 0.016) * regime.volatilityScale);
+    const wickLow = minVal * (1 - (r3 * 0.016) * regime.volatilityScale);
+    const volume = Math.round((85000 + r1 * 525000) * Math.max(0.7, dynamicVol) * regime.volatilityScale);
+
+    if (wickHigh > ath) ath = wickHigh;
+    if (wickLow < atl) atl = wickLow;
 
     history.push(close);
     candles.push({
-      time: Date.now() - i * intervalMinutes * 60 * 1000,
+      time: nowMs - i * intervalMinutes * 60 * 1000,
       open,
       high: wickHigh,
       low: wickLow,
@@ -210,14 +314,17 @@ export function getCryptoMarketData(assetId: string, timeframe: Timeframe = '15m
     });
   }
 
-  // Real-time second-by-second micro-volatility (Deterministic per 4-second tick window)
-  const secBlock = Math.floor(Date.now() / 4000);
+  // Real-time 4-second micro-tick
+  const secBlock = Math.floor(nowMs / 4000);
   const secPRNG = seededPRNG(assetSeed + secBlock * 37);
-  const secNoise = (secPRNG - 0.5) * 0.008 * regime.volatilityScale;
+  const secNoise = (secPRNG - 0.5) * 0.009 * Math.max(0.6, dynamicVol) * regime.volatilityScale;
 
   const baseLatestPrice = history[history.length - 1];
-  const livePrice = Math.max(0.0001, baseLatestPrice * (1 + secNoise));
+  const whaleMult = activeCryptoStoreRef ? getWhaleImpactMultiplier(activeCryptoStoreRef, asset.id, nowMs) : 1;
+  const livePrice = Math.max(0.0001, baseLatestPrice * (1 + secNoise) * whaleMult);
   history[history.length - 1] = livePrice;
+  if (livePrice > ath) ath = livePrice;
+  if (livePrice < atl) atl = livePrice;
 
   if (candles.length > 0) {
     const lastCandle = candles[candles.length - 1];
@@ -226,14 +333,21 @@ export function getCryptoMarketData(assetId: string, timeframe: Timeframe = '15m
     lastCandle.low = Math.min(lastCandle.low, livePrice);
   }
 
-
   const price = livePrice;
   const startPrice = history[0];
   const change24h = ((price - startPrice) / startPrice) * 100;
   const high24h = Math.max(...history);
   const low24h = Math.min(...history);
 
-  const spread = 0.005; // 0.5% exchange fee
+  const dynamicVolatilityPct = Math.round(dynamicVol * regime.volatilityScale * 100);
+  const catalyst =
+    change24h >= 8 ? '🔥 Breakout Surge' :
+    momentum > 0.02 ? '💎 Whale Accumulation' :
+    dynamicVolatilityPct >= 85 ? '⚡ High-Vol Squeeze' :
+    change24h <= -8 ? '⚠️ Capitulation Dip' :
+    '🌊 Consolidation';
+
+  const spread = 0.005;
   const buyPrice = price * (1 + spread / 2);
   const sellPrice = price * (1 - spread / 2);
 
@@ -244,6 +358,10 @@ export function getCryptoMarketData(assetId: string, timeframe: Timeframe = '15m
     change24h,
     high24h,
     low24h,
+    ath,
+    atl,
+    dynamicVolatilityPct,
+    catalyst,
     history,
     candles,
     spread,
@@ -314,10 +432,10 @@ export function getOrderBookDepth(assetId: string): { bids: OrderBookEntry[]; as
 
 export function getTotalCryptoValue(S: any): number {
   let total = 0;
-  for (const asset of CRYPTO_ASSETS) {
+  for (const asset of getAllTradableCryptoAssets(S)) {
     const qty = asset.id === 'flb' 
       ? (S.coins || 0) + ((S.stakedBonds) || 0)
-      : ((S.cryptoHoldings && S.cryptoHoldings[asset.id]) || 0);
+      : ((S.cryptoHoldings && S.cryptoHoldings[asset.id]) || 0) + ((S.cryptoStaked && S.cryptoStaked[asset.id]) || 0);
     if (qty > 0) {
       const data = getCryptoMarketData(asset.id);
       total += qty * (data?.sellPrice || asset.basePrice);

@@ -9,10 +9,12 @@ import { TRUCK_MODELS } from '../trucks/trucks.data';
 
 export interface PhysicsContext {
   cargoWeightKg: number;
-  gradientPct: number; // 0 is flat, 5 is steep hill
+  gradientPct: number; // 0 is flat, 5 is steep hill, -5 is steep downhill
   weatherCoeff: number; // 1.0 is perfect, 0.5 is blizzard
   trailerType?: string; // e.g. 'curtain', 'reefer', 'double_trailer', or undefined for bobtail
-  roadType?: string; // Phase 2: asphalt, gravel, dirt, etc.
+  roadType?: string; // asphalt, gravel, dirt, etc.
+  brakeTempC?: number; // Brake thermal accumulation (°C)
+  engineTempC?: number; // Engine coolant & block temperature (°C)
 }
 
 const TRAILER_TARE_KG: Record<string, number> = {
@@ -251,6 +253,21 @@ export function calculateMechanicalLimits(
   // Dirty air/fuel filters starve engine at high load
   if (airFilterHealth < 50 || fuelFilterHealth < 50) {
     mechanicalMod *= 0.94;
+  }
+
+  // Thermal Overheating ECU Derate (>105°C)
+  const engineTemp = context.engineTempC ?? 85;
+  if (engineTemp > 105) {
+    isLimpMode = true;
+    const overheatSeverity = Math.min(1.0, (engineTemp - 105) / 25);
+    mechanicalMod *= (1.0 - overheatSeverity * 0.35); // up to 35% thermal derate
+  }
+
+  // Thermal Brake Fade (>200°C) reduces braking & forces speed cap on steep downhill descents
+  const brakeTemp = context.brakeTempC ?? 60;
+  if (brakeTemp > 200 && context.gradientPct < -2.0) {
+    const fadeFactor = Math.min(1.0, (brakeTemp - 200) / 250);
+    mechanicalMod *= (1.0 - fadeFactor * 0.25); // safe descent speed cap due to thermal brake fade
   }
 
   // Tires & Brakes: Safety speed cap when severely worn

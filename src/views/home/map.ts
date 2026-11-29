@@ -84,19 +84,22 @@ let leafletMarkersGroup: any = null;
 let leafletLinesGroup: any = null;
 let lastContainer: HTMLElement | null = null;
 let lastRegion = '';
-
 let lastTileUrl = '';
+let latestStoreRef: any = null;
+
+const DARK_BASEMAP_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+const TOPO_BASEMAP_URL = 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png';
 
 /**
  * Sync Leaflet Map state with Game Store synchronously and reliably
  */
 export function syncLeafletMap(S: any) {
+  latestStoreRef = S;
   const container = document.getElementById('leaflet-map-container');
   if (!container || typeof L === 'undefined') return;
 
   if (lastContainer !== container) {
     if (leafletMapInstance) {
-      console.log('Map: Container changed, cleaning up');
       try {
         leafletMapInstance.off();
         leafletMapInstance.remove();
@@ -114,22 +117,23 @@ export function syncLeafletMap(S: any) {
 
   const currentRegion = homeState.selectedRegion;
   const activeLayer = homeState.mapLayer || 'all';
+  const mapStyle = homeState.mapStyle || 'dark';
   const openId = homeState.openJobId;
   const oj = (S.jobs || []).find((j: any) => j.id === openId);
   const ends = oj ? [oj.from, oj.to] : [];
   const ownedHubIds = S.depots || ['hub_lagos'];
 
-  const targetTileUrl = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+  const targetTileUrl = mapStyle === 'satellite' ? TOPO_BASEMAP_URL : DARK_BASEMAP_URL;
 
   if (!leafletMapInstance) {
-    console.log('Map: Initializing Leaflet');
     leafletMapInstance = L.map(container, {
-      center: [25.0, 15.0],
+      center: [22.0, 12.0],
       zoom: 2,
       minZoom: 2,
-      maxZoom: 14,
+      maxZoom: 15,
       zoomControl: false,
-      fadeAnimation: false,
+      attributionControl: false,
+      fadeAnimation: true,
       markerZoomAnimation: false,
       trackResize: true,
       preferCanvas: true
@@ -138,8 +142,11 @@ export function syncLeafletMap(S: any) {
     L.control.zoom({ position: 'topright' }).addTo(leafletMapInstance);
     leafletLinesGroup = L.layerGroup().addTo(leafletMapInstance);
     leafletMarkersGroup = L.layerGroup().addTo(leafletMapInstance);
-    
-    // Safety size invalidation
+
+    leafletMapInstance.on('zoomend', () => {
+      if (latestStoreRef) syncLeafletMap(latestStoreRef);
+    });
+
     setTimeout(() => {
       if (leafletMapInstance) {
         try {
@@ -150,7 +157,6 @@ export function syncLeafletMap(S: any) {
   }
 
   if (lastTileUrl !== targetTileUrl) {
-    // Remove old tile layers
     leafletMapInstance.eachLayer((layer: any) => {
       if (layer instanceof L.TileLayer) {
         leafletMapInstance.removeLayer(layer);
@@ -158,29 +164,29 @@ export function syncLeafletMap(S: any) {
     });
 
     L.tileLayer(targetTileUrl, {
-      attribution: '&copy; OpenStreetMap contributors',
       subdomains: 'abc',
-      maxZoom: 14,
-      className: 'dark-map-tiles' // Allows CSS filtering for Dark Theme without API keys
+      maxZoom: 15,
+      className: mapStyle === 'satellite' ? 'sat-map-tiles' : 'tactical-dark-tiles'
     }).addTo(leafletMapInstance);
     lastTileUrl = targetTileUrl;
   }
 
   if (currentRegion !== lastRegion && currentRegion !== 'All') {
     if (currentRegion === 'Africa') leafletMapInstance.flyTo([9.0, 8.0], 5, { animate: true });
-    else if (currentRegion === 'Europe') leafletMapInstance.flyTo([51.0, 10.0], 5, { animate: true });
+    else if (currentRegion === 'Europe') leafletMapInstance.flyTo([50.5, 10.0], 5, { animate: true });
     else if (currentRegion === 'America') leafletMapInstance.flyTo([38.0, -96.0], 4, { animate: true });
     else if (currentRegion === 'Asia') leafletMapInstance.flyTo([35.0, 105.0], 4, { animate: true });
     lastRegion = currentRegion;
   } else if (currentRegion !== lastRegion && currentRegion === 'All' && !homeState.inspectCity) {
-    leafletMapInstance.flyTo([25.0, 15.0], 2, { animate: true });
+    leafletMapInstance.flyTo([22.0, 12.0], 2, { animate: true });
     lastRegion = currentRegion;
   } else if (leafletMapInstance) {
-    // Normal update: refresh size to keep internal positioning accurate
     try {
       leafletMapInstance.invalidateSize();
     } catch (e) {}
   }
+
+  const currentZoom = leafletMapInstance.getZoom ? leafletMapInstance.getZoom() : 2;
 
   const visibleEntries = Object.entries(LOCATIONS).filter(([_, loc]) => {
     if (currentRegion === 'All') return true;
@@ -256,25 +262,21 @@ export function syncLeafletMap(S: any) {
   leafletLinesGroup.clearLayers();
   leafletMarkersGroup.clearLayers();
 
-  // 1. Draw Network Freight Highway Corridors (Base Network Lines)
+  // 1. Draw Network Freight Highway Corridors (Clean, realistic highway casing)
   visibleCorridors.forEach(c => {
     const pts = getRouteWaypoints(c.from, c.to);
     if (pts.length < 2) return;
-    
-    // Background "Halo" for visibility
+
     L.polyline(pts, {
-      color: '#1e293b',
-      weight: 6,
-      opacity: 0.4
+      color: '#0f172a',
+      weight: 3.5,
+      opacity: 0.45
     }).addTo(leafletLinesGroup);
 
-    // Main Network Line
     L.polyline(pts, {
-      color: '#3b82f6',
-      weight: 2,
-      opacity: 0.8,
-      dashArray: '10, 10',
-      className: 'map-dash-flow'
+      color: '#38bdf8',
+      weight: 1.4,
+      opacity: 0.32
     }).addTo(leafletLinesGroup);
   });
 
@@ -284,28 +286,27 @@ export function syncLeafletMap(S: any) {
     const pts = getRouteWaypoints(j.from, j.to);
     if (pts.length < 2) return;
     L.polyline(pts, {
+      color: '#0f172a',
+      weight: 7,
+      opacity: 0.65
+    }).addTo(leafletLinesGroup);
+    L.polyline(pts, {
       color: '#f59e0b',
-      weight: 6,
-      opacity: 1.0,
-      dashArray: '12, 8',
+      weight: 3.5,
+      opacity: 0.95,
+      dashArray: '10, 6',
       className: 'map-dash-flow'
     }).addTo(leafletLinesGroup);
   });
 
-  // 3. Render Active Transit Lines & Moving Trucks
+  // 3. Render Active Transit Lines (Completed vs Remaining) & Moving Trucks
   const now = Date.now();
+  const activeRouteCities = new Set<string>();
   drawActive.forEach((j: any) => {
+    activeRouteCities.add(j.from);
+    activeRouteCities.add(j.to);
     const pts = getRouteWaypoints(j.from, j.to);
     if (pts.length < 2) return;
-
-    // Glowing green active transit polyline
-    L.polyline(pts, {
-      color: '#10b981',
-      weight: 5,
-      opacity: 0.9,
-      dashArray: '10, 8',
-      className: 'map-dash-flow'
-    }).addTo(leafletLinesGroup);
 
     // Interpolate truck position along waypoints
     const startMs = j.start || j.startTime || (now - 60000);
@@ -323,6 +324,26 @@ export function syncLeafletMap(S: any) {
     const curLat = p1[0] + (p2[0] - p1[0]) * segmentPct;
     const curLng = p1[1] + (p2[1] - p1[1]) * segmentPct;
 
+    // Split route into completed (solid emerald) and remaining (subtle dashed)
+    const completedPts: [number, number][] = [...pts.slice(0, targetIndex + 1), [curLat, curLng]];
+    const remainingPts: [number, number][] = [[curLat, curLng], ...pts.slice(nextIndex)];
+
+    if (completedPts.length >= 2) {
+      L.polyline(completedPts, {
+        color: '#10b981',
+        weight: 3.5,
+        opacity: 0.9
+      }).addTo(leafletLinesGroup);
+    }
+    if (remainingPts.length >= 2) {
+      L.polyline(remainingPts, {
+        color: '#34d399',
+        weight: 2,
+        opacity: 0.55,
+        dashArray: '6, 6'
+      }).addTo(leafletLinesGroup);
+    }
+
     // Bearing angle for directional arrow
     const dLng = (p2[1] - p1[1]) * Math.PI / 180;
     const lat1 = p1[0] * Math.PI / 180, lat2 = p2[0] * Math.PI / 180;
@@ -338,21 +359,14 @@ export function syncLeafletMap(S: any) {
 
     const truckIcon = L.divIcon({
       html: `
-        <div style="position:relative; width:36px; height:36px; display:grid; place-items:center; cursor:pointer;" data-act="open-telematics" data-id="${truckId}">
-          <div style="width:26px; height:26px; border-radius:50%; background:#09131d; border:2px solid #334155; display:grid; place-items:center; transform:rotate(${bearing}deg); transition:transform 0.4s linear;">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" style="filter:drop-shadow(0 1px 2px rgba(0,0,0,0.9));">
-              <rect x="3" y="6" width="2" height="4" rx="0.5" fill="#fbbf24"/>
-              <rect x="19" y="6" width="2" height="4" rx="0.5" fill="#fbbf24"/>
-              <rect x="6" y="2" width="12" height="9" rx="2" fill="#f59e0b"/>
-              <rect x="8" y="4" width="8" height="3.5" rx="1" fill="#451a03"/>
-              <rect x="7" y="12" width="10" height="10" rx="1.5" fill="#fbbf24"/>
-              <rect x="9" y="10" width="6" height="3" fill="#d97706"/>
-            </svg>
-          </div>
+        <div style="width:22px; height:22px; display:grid; place-items:center; cursor:pointer; transform:rotate(${bearing}deg); transition:transform 0.4s linear;" data-act="open-telematics" data-id="${truckId}">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" style="filter:drop-shadow(0 0 6px rgba(245,158,11,0.9));">
+            <path d="M12 2L19 20L12 16L5 20L12 2Z" fill="#f59e0b" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/>
+          </svg>
         </div>`,
       className: 'custom-truck-marker',
-      iconSize: [36, 36],
-      iconAnchor: [18, 18]
+      iconSize: [22, 22],
+      iconAnchor: [11, 11]
     });
 
     const popupHtml = `
@@ -386,67 +400,153 @@ export function syncLeafletMap(S: any) {
     });
   });
 
-  // 4. Render City & Hub Markers
+  // 4. Render City & Hub Markers (Zoom-aware smart labels to prevent screen clutter)
   visibleEntries.forEach(([c, loc]) => {
     const isSelectedEnd = ends.includes(c);
+    const isInspected = homeState.inspectCity === c;
+    const isActiveEnd = activeRouteCities.has(c);
     const matchingHub = REGIONAL_HUBS.find(h => h.city === c);
-    const isOwnedHub = matchingHub && ownedHubIds.includes(matchingHub.id);
+    const isOwnedHub = !!(matchingHub && ownedHubIds.includes(matchingHub.id));
     const weatherIcon = loc.typicalWeather === 'snow' ? '❄️' : loc.typicalWeather === 'rain' ? '🌧️' : loc.typicalWeather === 'heatwave' ? '🔥' : loc.typicalWeather === 'fog' ? '🌫️' : '☀️';
 
+    // Show permanent pill label only for priority nodes when zoomed out, or all cities when zoomed in (>= 6)
+    const showLabel = isOwnedHub || isSelectedEnd || isInspected || (isActiveEnd && currentZoom >= 4) || currentZoom >= 6 || activeLayer === 'weather';
+
+    const dotHtml = isOwnedHub
+      ? `<div style="width:16px; height:16px; margin:auto; border-radius:50%; background:#f59e0b; border:2px solid #fff; box-shadow:0 0 10px rgba(245,158,11,0.85); display:grid; place-items:center; font-size:9px;">${matchingHub.icon}</div>`
+      : isSelectedEnd || isInspected
+        ? `<div style="width:11px; height:11px; margin:auto; border-radius:50%; background:#f59e0b; border:2px solid #fff; box-shadow:0 0 8px rgba(245,158,11,0.75);"></div>`
+        : `<div style="width:7px; height:7px; margin:auto; border-radius:50%; background:${isActiveEnd ? '#10b981' : '#60a5fa'}; border:1.5px solid rgba(255,255,255,0.85); box-shadow:0 1px 4px rgba(0,0,0,0.7);"></div>`;
+
+    const labelHtml = showLabel
+      ? `<div style="display:inline-block; font-size:8.5px; font-weight:800; letter-spacing:0.2px; color:${isOwnedHub ? '#fbbf24' : isSelectedEnd ? '#fde68a' : '#e2e8f0'}; background:rgba(8,13,26,0.78); border:1px solid ${isOwnedHub ? 'rgba(245,158,11,0.45)' : 'rgba(148,163,184,0.22)'}; padding:1px 5px; border-radius:4px; font-family:monospace; margin-top:2px; white-space:nowrap; pointer-events:none;">${loc.name}${activeLayer === 'weather' ? ` ${weatherIcon}` : ''}</div>`
+      : '';
+
     const markerIcon = L.divIcon({
-      html: `
-        <div style="position:relative; text-align:center; cursor:pointer;">
-          ${isOwnedHub ? `<div style="width:18px; height:18px; margin:auto; border-radius:50%; background:#f59e0b; border:2px solid #fff; box-shadow:0 0 10px #f59e0b; display:grid; place-items:center; font-size:10px;">${matchingHub.icon}</div>` 
-                       : `<div style="width:10px; height:10px; margin:auto; border-radius:50%; background:${isSelectedEnd ? '#f59e0b' : '#3b82f6'}; border:2px solid #fff; box-shadow:0 2px 6px rgba(0,0,0,0.5);"></div>`}
-          <div style="font-size:9px; font-weight:800; color:${isOwnedHub ? '#f59e0b' : isSelectedEnd ? '#f1f5f9' : '#cbd5e1'}; font-family:monospace; margin-top:2px; text-shadow:0 1px 4px #000; white-space:nowrap;">
-            ${loc.name} ${activeLayer === 'weather' ? weatherIcon : ''}
-          </div>
-        </div>`,
+      html: `<div style="display:flex; flex-direction:column; align-items:center; cursor:pointer;">${dotHtml}${labelHtml}</div>`,
       className: 'custom-city-marker',
-      iconSize: [40, 30],
-      iconAnchor: [20, 10]
+      iconSize: [16, 16],
+      iconAnchor: [8, 8]
     });
 
-    L.marker(loc.latLng, { icon: markerIcon })
-      .addTo(leafletMarkersGroup)
-      .on('click', (e: any) => {
-        L.DomEvent.stopPropagation(e);
-        homeState.inspectCity = homeState.inspectCity === c ? null : c;
-        refresh();
+    const cityMarker = L.marker(loc.latLng, { icon: markerIcon }).addTo(leafletMarkersGroup);
+    if (!showLabel) {
+      cityMarker.bindTooltip(`${loc.name}${matchingHub ? ' (Hub)' : ''}`, {
+        direction: 'top',
+        offset: [0, -6],
+        className: 'map-city-tooltip'
       });
+    }
+    cityMarker.on('click', (e: any) => {
+      L.DomEvent.stopPropagation(e);
+      homeState.inspectCity = homeState.inspectCity === c ? null : c;
+      refresh();
+    });
   });
 }
 
 export function renderMap(S: any) {
-  const currentRegion = homeState.selectedRegion;
   const oj = S.jobs.find((j: any) => j.id === homeState.openJobId);
   const activeLayer = homeState.mapLayer || 'all';
+  const mapStyle = homeState.mapStyle || 'dark';
+  const mapHeight = homeState.mapExpanded ? '400px' : '270px';
 
   // Trigger map sync
   setTimeout(() => syncLeafletMap(S), 50);
 
   return `
     <div class="mapc" style="background:#080d1a; border:1px solid #1e293b; border-radius:12px; margin-bottom:14px; overflow:hidden; box-shadow:0 12px 36px rgba(0,0,0,0.5);">
-      <div class="maph" style="padding:10px 14px; background:linear-gradient(180deg, #111827 0%, #0b1120 100%); border-bottom:1px solid #1e293b; display:flex; justify-content:space-between; align-items:center;">
+      <div class="maph" style="padding:9px 12px; background:linear-gradient(180deg, #111827 0%, #0b1120 100%); border-bottom:1px solid #1e293b; display:flex; justify-content:space-between; align-items:center; gap:8px;">
         <div style="display:flex; align-items:center; gap:8px;">
           <span style="width:8px; height:8px; border-radius:50%; background:#10b981; display:inline-block;" class="map-pulse"></span>
           <span style="font-size:10px; font-weight:900; color:var(--gold); letter-spacing:1px; text-transform:uppercase;">
-            TELEMATICS GPS GRID
+            LIVE TELEMATICS
           </span>
         </div>
-        <div style="font-size:10px; color:var(--tx); font-family:monospace;">
-          ${oj ? `${oj.from} → ${oj.to}` : `${(S.active || []).length} TRUCKS EN ROUTE`}
+        <div style="display:flex; align-items:center; gap:6px;">
+          <span style="font-size:9px; color:#cbd5e1; font-family:monospace; background:rgba(15,23,42,0.8); padding:2px 6px; border-radius:4px; border:1px solid #1e293b;">
+            ${oj ? `${oj.from} → ${oj.to}` : `${(S.active || []).length} EN ROUTE`}
+          </span>
+          <button class="btn alt" style="padding:2px 7px; font-size:9px; border-radius:4px;" data-act="toggle-map-expand" title="Expand / Collapse Map">${homeState.mapExpanded ? '⤢ COMPACT' : '⤢ EXPAND'}</button>
         </div>
       </div>
 
-      <div style="display:flex; gap:4px; padding:6px 12px; background:#0b1120; border-bottom:1px solid #1e293b; overflow-x:auto;">
-        <button class="btn ${activeLayer === 'all' ? 'gold' : 'alt'}" style="padding:3px 8px; font-size:9px; border-radius:4px;" data-act="set-map-layer" data-layer="all">🌐 ALL</button>
-        <button class="btn ${activeLayer === 'active' ? 'gold' : 'alt'}" style="padding:3px 8px; font-size:9px; border-radius:4px;" data-act="set-map-layer" data-layer="active">🚚 FLEET</button>
-        <button class="btn ${activeLayer === 'hubs' ? 'gold' : 'alt'}" style="padding:3px 8px; font-size:9px; border-radius:4px;" data-act="set-map-layer" data-layer="hubs">🏛️ HUBS</button>
-        <button class="btn ${activeLayer === 'weather' ? 'gold' : 'alt'}" style="padding:3px 8px; font-size:9px; border-radius:4px;" data-act="set-map-layer" data-layer="weather">❄️ WEATHER</button>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; padding:6px 10px; background:#0b1120; border-bottom:1px solid #1e293b; overflow-x:auto;">
+        <div style="display:flex; gap:4px;">
+          <button class="btn ${activeLayer === 'all' ? 'gold' : 'alt'}" style="padding:3px 7px; font-size:9px; border-radius:4px;" data-act="set-map-layer" data-layer="all">🌐 ALL</button>
+          <button class="btn ${activeLayer === 'active' ? 'gold' : 'alt'}" style="padding:3px 7px; font-size:9px; border-radius:4px;" data-act="set-map-layer" data-layer="active">🚚 FLEET</button>
+          <button class="btn ${activeLayer === 'hubs' ? 'gold' : 'alt'}" style="padding:3px 7px; font-size:9px; border-radius:4px;" data-act="set-map-layer" data-layer="hubs">🏛️ HUBS</button>
+          <button class="btn ${activeLayer === 'weather' ? 'gold' : 'alt'}" style="padding:3px 7px; font-size:9px; border-radius:4px;" data-act="set-map-layer" data-layer="weather">❄️ WEATHER</button>
+        </div>
+        <div style="display:flex; gap:4px; flex-shrink:0;">
+          <button class="btn ${mapStyle === 'dark' ? 'gold' : 'alt'}" style="padding:3px 7px; font-size:9px; border-radius:4px;" data-act="set-map-style" data-style="dark">🗺️ DARK</button>
+          <button class="btn ${mapStyle === 'satellite' ? 'gold' : 'alt'}" style="padding:3px 7px; font-size:9px; border-radius:4px;" data-act="set-map-style" data-style="satellite">⛰️ TOPO</button>
+        </div>
       </div>
 
-      <div id="leaflet-map-container" style="width: 100%; height: 260px; background: #080d1a;"></div>
+      <div style="position:relative;">
+        <div id="leaflet-map-container" style="width: 100%; height: ${mapHeight}; background: #080d1a; transition: height 0.2s ease;"></div>
+        <div style="position:absolute; bottom:8px; left:8px; z-index:450; pointer-events:none; background:rgba(8,13,26,0.78); backdrop-filter:blur(4px); border:1px solid rgba(148,163,184,0.2); border-radius:6px; padding:3px 8px; font-size:8.5px; color:#94a3b8; font-family:monospace;">
+          Zoom in for city names · Tap any node to inspect
+        </div>
+      </div>
+
+      ${renderCityInspectPanel(S)}
+    </div>
+  `;
+}
+
+function renderCityInspectPanel(S: any): string {
+  const cityKey = homeState.inspectCity;
+  if (!cityKey) return '';
+  const loc = LOCATIONS[cityKey];
+  if (!loc) return '';
+
+  const ownedHubIds: string[] = S.depots || ['hub_lagos'];
+  const matchingHub = REGIONAL_HUBS.find(h => h.city === cityKey);
+  const isOwnedHub = !!(matchingHub && ownedHubIds.includes(matchingHub.id));
+
+  const weatherIcon = loc.typicalWeather === 'snow' ? '❄️' : loc.typicalWeather === 'rain' ? '🌧️' : loc.typicalWeather === 'heatwave' ? '🔥' : loc.typicalWeather === 'fog' ? '🌫️' : '☀️';
+  const trucksHere = (S.fleet || []).filter((t: any) => t.loc === cityKey && t.status === 'idle').length;
+  const activeToOrFrom = (S.active || []).filter((j: any) => j.from === cityKey || j.to === cityKey).length;
+  const jobsHere = (S.jobs || []).filter((j: any) => j.from === cityKey || j.to === cityKey).length;
+
+  return `
+    <div style="padding:10px 12px; background:#0f172a; border-top:1px solid #1e293b;">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+        <div>
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            <span style="font-size:13px; font-weight:900; color:#f8fafc;">${loc.name}</span>
+            <span style="font-size:10px; color:#94a3b8;">${loc.country} · ${loc.region}</span>
+            ${isOwnedHub
+              ? `<span style="font-size:8.5px; font-weight:800; color:#0a0f1d; background:#f59e0b; padding:1px 6px; border-radius:4px;">${matchingHub?.icon || '🏛️'} OWNED HUB</span>`
+              : matchingHub
+                ? `<span style="font-size:8.5px; font-weight:800; color:#fbbf24; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.35); padding:1px 6px; border-radius:4px;">${matchingHub.icon} REGIONAL HUB</span>`
+                : ''}
+          </div>
+          ${loc.description ? `<div style="font-size:10px; color:#cbd5e1; margin-top:4px; line-height:1.4;">${loc.description}</div>` : ''}
+        </div>
+        <button class="btn alt" style="padding:2px 7px; font-size:10px; border-radius:4px; flex-shrink:0;" data-act="close-city-inspect">✕</button>
+      </div>
+
+      <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin-top:8px;">
+        <div style="background:#080d1a; border:1px solid #1e293b; border-radius:6px; padding:5px 7px;">
+          <div style="font-size:8px; color:#64748b; text-transform:uppercase;">Weather</div>
+          <div style="font-size:10px; font-weight:800; color:#e2e8f0; margin-top:1px;">${weatherIcon} ${loc.avgTemp ?? 22}°C</div>
+        </div>
+        <div style="background:#080d1a; border:1px solid #1e293b; border-radius:6px; padding:5px 7px;">
+          <div style="font-size:8px; color:#64748b; text-transform:uppercase;">Terrain</div>
+          <div style="font-size:10px; font-weight:800; color:#e2e8f0; margin-top:1px;">${loc.elevation ?? 0}m · ${loc.roadGrade ?? 1}%</div>
+        </div>
+        <div style="background:#080d1a; border:1px solid #1e293b; border-radius:6px; padding:5px 7px;">
+          <div style="font-size:8px; color:#64748b; text-transform:uppercase;">Idle Rigs</div>
+          <div style="font-size:10px; font-weight:800; color:#38bdf8; margin-top:1px;">${trucksHere} unit(s)</div>
+        </div>
+        <div style="background:#080d1a; border:1px solid #1e293b; border-radius:6px; padding:5px 7px;">
+          <div style="font-size:8px; color:#64748b; text-transform:uppercase;">Traffic</div>
+          <div style="font-size:10px; font-weight:800; color:#10b981; margin-top:1px;">${activeToOrFrom} active · ${jobsHere} jobs</div>
+        </div>
+      </div>
     </div>
   `;
 }

@@ -8,6 +8,7 @@ import { FreightJob } from '../freight/types';
 import { LOCATIONS } from '../../data/world';
 
 import { isCityUnlockedHub } from '../hubs/hub-facility';
+import { evaluateEvRoutePlan } from '../trucks/ev-charging';
 import { isHubDailyLimitReached } from '../hubs/characteristics';
 
 /**
@@ -172,6 +173,12 @@ export function getDispatchEligibilityError(
   if (cargo?.isFragile && (cargo.baseValue || 0) > 30) {
     if (!hasLicense(state, 'high_value')) return 'Missing Company Permit: High-Value Goods Authority (Buy in HQ)';
     if (!driverCerts.includes('High-Value Fragile')) return `Driver ${driver.name} lacks High-Value Fragile certification`;
+  }
+
+  // Electric Truck Range & Megawatt Charging Station (MCS) Feasibility
+  const evPlan = evaluateEvRoutePlan(truck, job.from, job.to, job.km || 0, job.weight || 15, state);
+  if (!evPlan.canComplete && evPlan.reason) {
+    return evPlan.reason;
   }
 
   return null;

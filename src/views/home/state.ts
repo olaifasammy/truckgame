@@ -5,6 +5,8 @@ export const homeState = {
   selectedRegion: 'All' as RegionName | 'All',
   inspectCity: null as string | null,
   mapLayer: 'all' as 'all' | 'active' | 'hubs' | 'weather',
+  mapStyle: 'dark' as 'dark' | 'satellite',
+  mapExpanded: false as boolean,
   zoomLevel: 1 as number,
   panX: 0 as number,
   panY: 0 as number

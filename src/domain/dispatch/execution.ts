@@ -14,11 +14,13 @@ import { getDispatchEligibilityError } from './validation';
 import { FreightEngine } from '../freight/engine/generator';
 import { LOCATIONS, resolveTruckRegion } from '../../data/world';
 import { recordHubJobDispatched } from '../hubs/characteristics';
-import { isCityUnlockedHub, getHubForCity, getHubFacilityForCity } from '../hubs/hub-facility';
+import { isCityUnlockedHub, getHubForCity, getHubFacilityForCity, getHubFacility } from '../hubs/hub-facility';
 import { REGIONAL_HUBS } from '../logistics/network';
 import { calculateTripToll } from '../economy/tolls';
 import { getRegionalRetailFuelPrice } from '../economy/fuel-market';
+import { InsuranceEngine } from '../finance/insurance';
 import { getDriverPerKmRate, evaluateDriverProgression } from '../drivers/drivers.engine';
+import { recordDriverIncident, recordDriverTripCompletion, isFaultIncidentType } from '../drivers/drivers.record';
 import { GOV_FEES, getTruckCode, recordViolation } from '../trucks/registration';
 
 import { getDispatchNeuralNetwork } from '../ai/neuralNetwork';
@@ -263,8 +265,15 @@ export const DispatchExecution = {
     if (arrivedTrailers.length > 0) {
       if (!S.trailers) S.trailers = [];
       for (const p of arrivedTrailers) {
-        S.trailers.push(p.type);
-        pushNote(S, `${TRAILERS[p.type as keyof typeof TRAILERS] || p.type} delivered to HQ Yard.`, { title: 'TRAILER DELIVERED', type: 'ops' });
+        const hubId = p.hubId || 'hub_lagos';
+        const facility = getHubFacility(S, hubId);
+        if (!Array.isArray(facility.trailers)) facility.trailers = [];
+        facility.trailers.push(p.type);
+        if (S.trailers !== facility.trailers) {
+          S.trailers.push(p.type);
+        }
+        const label = TRAILERS[p.type as keyof typeof TRAILERS] || p.type;
+        pushNote(S, `${label} delivered to ${hubId.replace('hub_', '').toUpperCase()} Yard.`, { title: 'TRAILER DELIVERED', type: 'ops' });
       }
       S.pendingTrailers = S.pendingTrailers.filter((p: any) => p.availableAt > now);
     }
@@ -347,11 +356,37 @@ export const DispatchExecution = {
         }
         evaluateDriverProgression(drv, S);
         
+        // Log real fault-based road incidents / accidents from this trip onto the driver's permanent record
+        // (External events like construction zones, weather hazards, and routine audits are excluded.)
+        const tripRouteLabel = `${a.from} → ${a.to}`;
+        const tripIncidents: any[] = Array.isArray(a.incidents) ? a.incidents : [];
+        const faultIncidents = tripIncidents.filter(inc => isFaultIncidentType(inc.kind || inc.type || ''));
+        for (const inc of faultIncidents) {
+          recordDriverIncident(drv, {
+            ts: inc.at || now,
+            type: inc.kind || inc.type || 'road_incident',
+            severity: inc.severity === 'critical' ? 'critical' : inc.severity === 'major' ? 'major' : 'minor',
+            title: inc.title || 'En-Route Incident',
+            detail: inc.detail || inc.message || `Occurred on ${tripRouteLabel}`,
+            truckName: t.name || `Unit #${t.id}`,
+            route: tripRouteLabel,
+            costUsd: inc.costUsd || inc.fineUsd || 0
+          });
+        }
+
         // HOS Enforcement (only if driver somehow exceeded 11h without resting)
         if ((drv.hosHours || 0) > 11.2) {
           const fine = 1800;
-          const covered = Boolean(S.insurance?.liability);
-          if (!covered) S.money = S.money - fine;
+          const liabClaim = InsuranceEngine.processClaim(
+            S,
+            'liability',
+            fine,
+            `DOT HOS 11h Citation (${drv.name} on ${tripRouteLabel})`,
+            false
+          );
+          if (liabClaim.outOfPocketUsd > 0) {
+            S.money = S.money - liabClaim.outOfPocketUsd;
+          }
           recordViolation(S, {
             type: 'hos',
             truckId: t.id,
@@ -361,8 +396,51 @@ export const DispatchExecution = {
             reason: `HOS 11h limit exceeded (${(drv.hosHours || 0).toFixed(1)}h)`,
             paid: true
           });
-          pushNote(S, `${drv.name} HOS violation fine: $${fine.toLocaleString()}${covered ? ' (covered by liability insurance)' : ''}`, { title: 'DOT CITATION', type: 'compliance' });
+          recordDriverIncident(drv, {
+            ts: now,
+            type: 'hos_violation',
+            severity: 'major',
+            title: 'DOT HOS 11h Limit Exceeded',
+            detail: `Logged ${(drv.hosHours || 0).toFixed(1)}h driving without mandatory 10h rest.`,
+            truckName: t.name || `Unit #${t.id}`,
+            route: tripRouteLabel,
+            costUsd: liabClaim.outOfPocketUsd
+          });
+          pushNote(
+            S,
+            liabClaim.payoutUsd > 0
+              ? `${drv.name} HOS fine: $${fine.toLocaleString()} ($${liabClaim.payoutUsd.toLocaleString()} covered by Liability Insurance; $${liabClaim.deductiblePaidUsd.toLocaleString()} deductible).`
+              : `${drv.name} HOS violation fine: $${fine.toLocaleString()}`,
+            { title: 'DOT CITATION', type: 'compliance' }
+          );
         }
+
+        // Record real trip telemetry (fuel economy, on-time status, truck condition after trip)
+        const comp = t.components || {};
+        const compVals = ['engine', 'brakes', 'tires', 'suspension', 'transmission']
+          .map(k => comp[k]?.health)
+          .filter((v): v is number => typeof v === 'number');
+        const truckHealthAfter = compVals.length > 0
+          ? Math.round(compVals.reduce((s, v) => s + v, 0) / compVals.length)
+          : Math.round(t.cond ?? 100);
+        const fuelBurned = Math.round(a.fuelBurned || (km * 0.34));
+        const avgFuelLPer100km = km > 0 ? Number(((fuelBurned / km) * 100).toFixed(1)) : 0;
+
+        const wasEarly = !wasLate && typeof a.deadline === 'number' && (a.deadline - now) >= 15 * 60 * 1000;
+
+        recordDriverTripCompletion(drv, {
+          ts: now,
+          route: tripRouteLabel,
+          km: Math.round(km),
+          truckName: t.name || `Unit #${t.id}`,
+          early: wasEarly,
+          onTime: !wasLate,
+          hadIncident: faultIncidents.length > 0,
+          fuelLiters: fuelBurned,
+          avgFuelLPer100km,
+          truckHealthAfter,
+          payoutUsd: a.pay || 0
+        });
       }
 
       // Unregistered Commercial Operation Enforcement
@@ -495,7 +573,20 @@ export const DispatchExecution = {
       const unitCode = getTruckCode(t);
       for (const inc of a.incidents) {
         if (inc.fine && inc.fine > 0) {
-          incidentFees += inc.fine;
+          const liabClaim = InsuranceEngine.processClaim(
+            S,
+            'liability',
+            inc.fine,
+            `${inc.title || inc.type} at ${inc.km} km (${a.from} → ${a.to})`,
+            false
+          );
+          incidentFees += liabClaim.outOfPocketUsd;
+          if (liabClaim.payoutUsd > 0) {
+            pushNote(S, `🛡️ Liability Insurance covered $${liabClaim.payoutUsd.toLocaleString()} of ${inc.title || 'DOT'} citation on ${unitCode} ($${liabClaim.deductiblePaidUsd.toLocaleString()} deductible).`, {
+              title: 'LIABILITY CLAIM COVERED',
+              type: 'finance'
+            });
+          }
           const vType =
             inc.type === 'speeding_ticket' ? 'speeding' :
             inc.type === 'hos_audit' ? 'hos' :
@@ -511,12 +602,22 @@ export const DispatchExecution = {
           });
         }
         if (inc.cost && inc.cost > 0) {
-          if (inc.category === 'accident' && S.insurance?.collision && inc.cost > 1000) {
-            incidentFees += 1000; // Collision insurance deductible
-            pushNote(S, `🛡️ Collision Insurance covered $${(inc.cost - 1000).toLocaleString()} recovery/tow costs on ${unitCode} ($1,000 deductible paid).`, {
-              title: 'COLLISION CLAIM COVERED',
-              type: 'finance'
-            });
+          const isCollision = inc.category === 'accident' || inc.type === 'accident';
+          if (isCollision && S.insurance?.collision) {
+            const colClaim = InsuranceEngine.processClaim(
+              S,
+              'collision',
+              inc.cost,
+              `Accident recovery & damage on ${unitCode} (${a.from} → ${a.to})`,
+              false
+            );
+            incidentFees += colClaim.outOfPocketUsd;
+            if (colClaim.payoutUsd > 0) {
+              pushNote(S, `🛡️ Collision Insurance covered $${colClaim.payoutUsd.toLocaleString()} recovery/tow costs on ${unitCode} ($${colClaim.deductiblePaidUsd.toLocaleString()} deductible paid).`, {
+                title: 'COLLISION CLAIM COVERED',
+                type: 'finance'
+              });
+            }
           } else {
             incidentFees += inc.cost;
           }
@@ -555,15 +656,26 @@ export const DispatchExecution = {
 
     if ((a.cargoDamagePct || 0) > 0) {
       const damagePct = Math.min(30, a.cargoDamagePct);
-      if (S.insurance?.cargo) {
-        pushNote(S, `🛡️ Cargo Insurance covered ${damagePct}% freight damage claim on ${a.from} → ${a.to}.`, {
-          title: 'INSURANCE CLAIM COVERED',
-          type: 'finance'
-        });
+      const grossLoss = Math.round(finalPay * (damagePct / 100));
+      const cargoClaim = InsuranceEngine.processClaim(
+        S,
+        'cargo',
+        grossLoss,
+        `Freight damage claim (${damagePct}%) on ${a.from} → ${a.to}`,
+        false
+      );
+      if (cargoClaim.policyActive) {
+        finalPay = Math.max(0, finalPay - cargoClaim.outOfPocketUsd);
+        pushNote(
+          S,
+          cargoClaim.payoutUsd > 0
+            ? `🛡️ Cargo Insurance covered $${cargoClaim.payoutUsd.toLocaleString()} of ${damagePct}% freight damage on ${a.from} → ${a.to} ($${cargoClaim.deductiblePaidUsd.toLocaleString()} deductible).`
+            : `🛡️ Cargo Claim (${damagePct}%): $${cargoClaim.outOfPocketUsd.toLocaleString()} within deductible.`,
+          { title: 'INSURANCE CLAIM COVERED', type: 'finance' }
+        );
       } else {
-        const penalty = Math.round(finalPay * (damagePct / 100));
-        finalPay = Math.max(0, finalPay - penalty);
-        pushNote(S, `📉 Freight claim (${damagePct}% cargo damage): -$${penalty.toLocaleString()} deducted from payout.`, {
+        finalPay = Math.max(0, finalPay - grossLoss);
+        pushNote(S, `📉 Freight claim (${damagePct}% cargo damage): -$${grossLoss.toLocaleString()} deducted from payout.`, {
           title: 'CARGO DAMAGE DEDUCTION',
           type: 'finance'
         });

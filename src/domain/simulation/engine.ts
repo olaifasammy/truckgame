@@ -9,9 +9,39 @@
 import { completeJobs, processEconomics, replenish } from '../../systems/jobs';
 import { fillDriverPool } from '../drivers/drivers.engine';
 import { completeRepairs } from '../../systems/maintenance';
-import { processLimitOrders } from '../finance/markets/crypto';
+import { processLimitOrders, setActiveCryptoStoreRef } from '../finance/markets/crypto';
+import { tickCryptoAutomation } from '../finance/markets/crypto-automation';
 import { processCryptoLoansTick } from '../finance/markets/loans';
-import { processPendingFuelDeliveries } from '../hubs/hub-facility';
+import { processPendingFuelDeliveries, getHubFacility } from '../hubs/hub-facility';
+import { TRAILERS } from '../trucks/trucks.data';
+
+export function processPendingTrailerDeliveries(S: any, now: number = Date.now()): void {
+  if (!S.pendingTrailers || !S.pendingTrailers.length) return;
+  if (!S.trailers) S.trailers = [];
+
+  const remaining: any[] = [];
+  for (const item of S.pendingTrailers) {
+    if (now >= item.availableAt) {
+      const hubId = item.hubId || 'hub_lagos';
+      const facility = getHubFacility(S, hubId);
+      if (!Array.isArray(facility.trailers)) facility.trailers = [];
+      facility.trailers.push(item.type);
+      if (S.trailers !== facility.trailers) {
+        S.trailers.push(item.type);
+      }
+
+      const name = TRAILERS[item.type as keyof typeof TRAILERS] || item.type;
+      pushNote(S, `🚢 TRAILER ARRIVAL: Purchased ${name} has arrived at ${hubId.toUpperCase()} Storage Yard.`, {
+        title: 'TRAILER DELIVERED',
+        type: 'ops'
+      });
+      toast(`Purchased ${name} arrived at Hub Storage Yard!`, 'success');
+    } else {
+      remaining.push(item);
+    }
+  }
+  S.pendingTrailers = remaining;
+}
 import { advanceJourney } from '../trucks/trucks.journey';
 import { settleExpiredTenders, tenderLoadsDue } from '../contracts/tenders';
 import { onTruckArrival } from '../../systems/fleet';
@@ -102,7 +132,9 @@ export function executeSimulationStep(st: any, now: number): SimulationTickResul
 
   // 2. Spot Exchange Limit Orders Processing
   try {
+    setActiveCryptoStoreRef(st);
     processLimitOrders(st);
+    tickCryptoAutomation(st);
   } catch (e) {
     console.error('Simulation: Limit orders error', e);
   }
@@ -239,6 +271,13 @@ export function executeSimulationStep(st: any, now: number): SimulationTickResul
     processPendingFuelDeliveries(st, now);
   } catch (e) {
     console.error('Simulation: Pending fuel deliveries error', e);
+  }
+
+  // Process pending trailer equipment deliveries
+  try {
+    processPendingTrailerDeliveries(st, now);
+  } catch (e) {
+    console.error('Simulation: Pending trailer deliveries error', e);
   }
 
   // 5. Driver fatigue & HOS rests are simulated inside advanceJourney (step 2.5).

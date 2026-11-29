@@ -389,6 +389,25 @@ function processLocalIntent(S: any, prompt: string): LocalIntentResult {
   };
 }
 
+const GEMINI_MODELS = ['gemini-3.5-flash-lite'] as const;
+
+export function buildGeminiFunctionDeclarations() {
+  return COPILOT_TOOLS.map(t => {
+    const props = t.parameters?.properties || {};
+    if (Object.keys(props).length === 0) {
+      return {
+        name: t.name,
+        description: t.description
+      };
+    }
+    return {
+      name: t.name,
+      description: t.description,
+      parameters: t.parameters
+    };
+  });
+}
+
 /**
  * Sends a prompt to Gemini (if API key provided) or executes locally via the full-game intent engine.
  * Supports optional `mutateFn` (e.g. store `set`) so all state mutations are safely persisted.
@@ -415,11 +434,7 @@ export async function processCopilotMessage(
     const systemPrompt = `You are the NexHaul Logistics AI Co-Pilot. You manage the player's entire trucking & hub empire: hubs, hub freight boards, dispatch, live auctions, 30-day tenders, trucks, trailers, drivers, licenses, maintenance, loans, and finance.
 When the user gives a multi-step command (e.g. buy trucks, hire drivers, and dispatch them), execute EVERY step sequentially using your tools before giving your final reply. Use get_dealership_catalog / list_hubs to check models and owned hubs if needed, buy_truck with quantity for batch purchases, staff_idle_trucks to hire & assign drivers, and auto_dispatch_hub to dispatch trucks. Be concise and report actual results from the tool outputs.`;
 
-    const functionDeclarations = COPILOT_TOOLS.map(t => ({
-      name: t.name,
-      description: t.description,
-      parameters: t.parameters
-    }));
+    const functionDeclarations = buildGeminiFunctionDeclarations();
 
     const contents: any[] = [{ role: 'user', parts: [{ text: prompt }] }];
     const executedTools: { name: string; args: Record<string, any>; result: any }[] = [];
@@ -427,29 +442,40 @@ When the user gives a multi-step command (e.g. buy trucks, hire drivers, and dis
     const MAX_TOOL_TURNS = 10;
 
     for (let turn = 0; turn < MAX_TOOL_TURNS; turn++) {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 25000);
-      let response: Response;
-      try {
-        response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          signal: controller.signal,
-          body: JSON.stringify({
-            system_instruction: { parts: [{ text: systemPrompt }] },
-            contents,
-            tools: [{ function_declarations: functionDeclarations }]
-          })
-        });
-      } finally {
-        clearTimeout(timeoutId);
+      let data: any = null;
+      let lastErrMsg = '';
+      for (const modelId of GEMINI_MODELS) {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 25000);
+        try {
+          const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent?key=${encodeURIComponent(apiKey.trim())}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: controller.signal,
+            body: JSON.stringify({
+              system_instruction: { parts: [{ text: systemPrompt }] },
+              contents,
+              tools: [{ function_declarations: functionDeclarations }]
+            })
+          });
+          if (!response.ok) {
+            const errJson = await response.json().catch(() => null);
+            const detail = errJson?.error?.message ? `: ${errJson.error.message}` : '';
+            lastErrMsg = `API HTTP ${response.status}${detail}`;
+            if (response.status === 404 || (response.status === 400 && /model/i.test(detail))) {
+              continue; // try next Gemini model
+            }
+            throw new Error(lastErrMsg);
+          }
+          data = await response.json();
+          break;
+        } finally {
+          clearTimeout(timeoutId);
+        }
       }
-
-      if (!response.ok) {
-        throw new Error(`API HTTP ${response.status}`);
+      if (!data) {
+        throw new Error(lastErrMsg || 'API request failed');
       }
-
-      const data = await response.json();
       const modelContent = data.candidates?.[0]?.content;
       const parts: any[] = modelContent?.parts || [];
       if (parts.length === 0) throw new Error('Empty AI response');
@@ -492,9 +518,9 @@ When the user gives a multi-step command (e.g. buy trucks, hire drivers, and dis
           functionResponse: {
             name,
             response: {
-              success: execResult.success,
-              message: execResult.message,
-              data: execResult.data
+              success: Boolean(execResult.success),
+              message: String(execResult.message || ''),
+              data: execResult.data ?? null
             }
           }
         });

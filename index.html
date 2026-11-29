@@ -55,8 +55,11 @@
             if (installingWorker) {
               installingWorker.onstatechange = function() {
                 if (installingWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                  console.log('New content available; reloading...');
-                  window.location.reload();
+                  if (!sessionStorage.getItem('nexhaul_sw_reloaded')) {
+                    sessionStorage.setItem('nexhaul_sw_reloaded', '1');
+                    console.log('New content available; reloading once...');
+                    window.location.reload();
+                  }
                 }
               };
             }
@@ -78,7 +81,7 @@
           '<p style="margin:4px 0;color:#94a3b8;"><b>Source:</b> ' + (event.filename || 'module') + ':' + (event.lineno || 0) + '</p>' +
           '<pre style="white-space:pre-wrap;background:#141b2d;padding:10px;border-radius:6px;border:1px solid #2d3e50;color:#f1f5f9;margin-top:10px;">' + (event.error ? event.error.stack : 'No detailed stack trace') + '</pre>' +
           '<button onclick="location.reload();" style="margin-top:16px;padding:10px 20px;background:#c19a5b;color:#0a0f1d;border:none;border-radius:6px;font-weight:900;cursor:pointer;font-family:monospace;font-size:12px;">Reload Game (Keep Save)</button>' +
-          '<button onclick="if(confirm(\'Erase all saved game progress and login accounts?\')){localStorage.clear();location.reload();}" style="margin-top:16px;margin-left:8px;padding:10px 14px;background:#141b2d;color:#ef4444;border:1px solid rgba(239,68,68,0.45);border-radius:6px;font-weight:800;cursor:pointer;font-family:monospace;font-size:11px;">Wipe Save &amp; Reboot</button>' +
+          '<button onclick="if(confirm(\'Erase all saved game progress and login accounts?\')){try{localStorage.clear();sessionStorage.clear();localStorage.setItem(\'nexhaul_reset_performed\',\'true\');if(window.indexedDB)window.indexedDB.deleteDatabase(\'SamLogisticsDB\');}catch(e){}location.reload();}" style="margin-top:16px;margin-left:8px;padding:10px 14px;background:#141b2d;color:#ef4444;border:1px solid rgba(239,68,68,0.45);border-radius:6px;font-weight:800;cursor:pointer;font-family:monospace;font-size:11px;">Wipe Save &amp; Reboot</button>' +
           '</div>';
       }
     }, true);
@@ -90,7 +93,7 @@
           '<h3 style="margin:0 0 10px 0;color:#ef4444;font-size:15px;">ASYNC INITIALIZATION NOTICE</h3>' +
           '<pre style="white-space:pre-wrap;background:#141b2d;padding:10px;border-radius:6px;border:1px solid #2d3e50;color:#f1f5f9;margin-top:10px;">' + (event.reason ? (event.reason.stack || event.reason) : 'Unknown rejection') + '</pre>' +
           '<button onclick="location.reload();" style="margin-top:16px;padding:10px 20px;background:#c19a5b;color:#0a0f1d;border:none;border-radius:6px;font-weight:900;cursor:pointer;font-family:monospace;font-size:12px;">Reload Game (Keep Save)</button>' +
-          '<button onclick="if(confirm(\'Erase all saved game progress and login accounts?\')){localStorage.clear();location.reload();}" style="margin-top:16px;margin-left:8px;padding:10px 14px;background:#141b2d;color:#ef4444;border:1px solid rgba(239,68,68,0.45);border-radius:6px;font-weight:800;cursor:pointer;font-family:monospace;font-size:11px;">Wipe Save &amp; Reboot</button>' +
+          '<button onclick="if(confirm(\'Erase all saved game progress and login accounts?\')){try{localStorage.clear();sessionStorage.clear();localStorage.setItem(\'nexhaul_reset_performed\',\'true\');if(window.indexedDB)window.indexedDB.deleteDatabase(\'SamLogisticsDB\');}catch(e){}location.reload();}" style="margin-top:16px;margin-left:8px;padding:10px 14px;background:#141b2d;color:#ef4444;border:1px solid rgba(239,68,68,0.45);border-radius:6px;font-weight:800;cursor:pointer;font-family:monospace;font-size:11px;">Wipe Save &amp; Reboot</button>' +
           '</div>';
       }
     });

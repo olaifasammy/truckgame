@@ -195,9 +195,33 @@ export function generateCorridorWeather(
 
   const elevFrom = locFrom?.elevation ?? 200;
   const elevTo = locTo?.elevation ?? 200;
-  const elevation = Math.round(elevFrom + (elevTo - elevFrom) * progress);
+  const maxElev = Math.max(elevFrom, elevTo);
+  const minElev = Math.min(elevFrom, elevTo);
+  const isMountainPass = (locFrom?.terrain === 'mountain_pass' || locTo?.terrain === 'mountain_pass' || (locFrom?.roadGrade ?? 0) >= 4.0 || (locTo?.roadGrade ?? 0) >= 4.0);
+  
+  // Topological summit calculation: if passing through mountains or between significant elevation differences
+  const summitElev = isMountainPass ? Math.max(maxElev, 1250) + 350 : maxElev;
+  const elevation = Math.round(
+    progress < 0.5
+      ? elevFrom + (summitElev - elevFrom) * (progress * 2)
+      : summitElev - (summitElev - elevTo) * ((progress - 0.5) * 2)
+  );
+
   const baseTemp = (locFrom?.avgTemp ?? 20) + ((locTo?.avgTemp ?? 20) - (locFrom?.avgTemp ?? 20)) * progress;
-  const roadGrade = Math.max(locFrom?.roadGrade ?? 1.5, locTo?.roadGrade ?? 1.5);
+  
+  // Dynamic geographical gradient along route profile (climbing to summit vs descending)
+  let roadGrade = 0.5;
+  if (isMountainPass) {
+    // Summit climb up to +8.5%, summit descent down to -8.5%
+    const gradeMagnitude = Math.min(8.5, Math.max(3.5, (locFrom?.roadGrade || locTo?.roadGrade || 5.0)));
+    roadGrade = progress < 0.45 ? gradeMagnitude : progress > 0.55 ? -gradeMagnitude : 0.8;
+  } else if (Math.abs(elevTo - elevFrom) > 300) {
+    const diffPct = ((elevTo - elevFrom) / 1000) * 2.5;
+    roadGrade = Math.max(-6.0, Math.min(6.0, diffPct));
+  } else {
+    roadGrade = Math.max(locFrom?.roadGrade ?? 0.8, locTo?.roadGrade ?? 0.8);
+  }
+
   const region = (progress < 0.5 ? locFrom?.region : locTo?.region) || locFrom?.region || locTo?.region || 'Europe';
 
   // Derive simulation day from passed simDay or deterministic epoch offset if omitted

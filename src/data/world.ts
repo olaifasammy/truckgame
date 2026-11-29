@@ -4,6 +4,8 @@ import { AFRICA_PART_1_LOCATIONS } from './regions/africa-part1';
 import { AFRICA_PART_2_LOCATIONS } from './regions/africa-part2';
 import { EUROPE_PART_1_LOCATIONS } from './regions/europe-part1';
 import { EUROPE_PART_2_LOCATIONS } from './regions/europe-part2';
+import { AMERICA_LOCATIONS } from './regions/america';
+import { ASIA_LOCATIONS } from './regions/asia';
 
 export { loc };
 export type { LocationInfo, RegionName };
@@ -28,6 +30,7 @@ export const LOCATIONS: Record<string, LocationInfo> = {
   PARIS: loc('Paris', 'France', 48.8566, 2.3522, 'Europe', {"elevation":35,"typicalWeather":"rain","avgTemp":15,"description":"Ile-de-France economic powerhouse, high-volume logistics ring and distribution depot."}),
 
   // ================= AMERICA =================
+  ...AMERICA_LOCATIONS,
   CHICAGO: loc('Chicago', 'United States', 41.8781, -87.6298, 'America', {"elevation":181,"typicalWeather":"snow","avgTemp":8,"description":"Midwest rail-to-truck intermodal hub, fierce lake-effect winter blizzards and crosswinds."}),
   DENVER: loc('Denver', 'United States', 39.7392, -104.9903, 'America', {"elevation":1609,"typicalWeather":"snow","terrain":"mountain_pass","avgTemp":10,"roadGrade":6.5,"description":"The Mile High City, thin atmospheric air, steep Rocky Mountain continental divide climbs."}),
   DALLAS: loc('Dallas', 'United States', 32.7767, -96.797, 'America', {"elevation":131,"typicalWeather":"heatwave","avgTemp":38,"roadGrade":0.9,"description":"Southwestern freight crossroads, asphalt surface heat above 55°C, high tire blowout strain."}),
@@ -35,10 +38,16 @@ export const LOCATIONS: Record<string, LocationInfo> = {
   SALT_LAKE_CITY: loc('Salt Lake City', 'United States', 40.7608, -111.891, 'America', {"elevation":1288,"terrain":"desert_corridor","avgTemp":12,"roadGrade":3.5,"description":"Great Basin mountain corridor, high altitude desert plateaus, heavy winter mountain snow."}),
 
   // ================= ASIA =================
+  ...ASIA_LOCATIONS,
   TOKYO: loc('Tokyo', 'Japan', 35.6762, 139.6503, 'Asia', {"elevation":40,"typicalWeather":"rain","avgTemp":18,"roadGrade":2,"description":"Kanto megalopolis, complex elevated Shuto expressways, Pacific monsoon downpours."}),
   NAGOYA: loc('Nagoya', 'Japan', 35.1815, 136.9066, 'Asia', {"elevation":20,"avgTemp":19,"description":"Automotive manufacturing capital of Japan, coastal industrial logistics routes."}),
   NAGANO: loc('Nagano', 'Japan', 36.6485, 138.1942, 'Asia', {"elevation":650,"typicalWeather":"snow","terrain":"mountain_pass","avgTemp":5,"roadGrade":7.2,"description":"Japanese Alps mountain gateway, steep winding hairpin turns and heavy alpine snow."}),
   SHANGHAI: loc('Shanghai', 'China', 31.2304, 121.4737, 'Asia', {"elevation":4,"typicalWeather":"rain","terrain":"wet_pavement","avgTemp":21,"roadGrade":0.8,"description":"World’s busiest container terminal, Yangtze River Delta multi-lane heavy transport corridors."}),
+  BEIJING: loc('Beijing', 'China', 39.9042, 116.4074, 'Asia', {"elevation":43,"avgTemp":14,"roadGrade":1.5,"description":"Northern Chinese logistics & industrial ring-road megahub."}),
+  GUANGZHOU: loc('Guangzhou', 'China', 23.1291, 113.2644, 'Asia', {"elevation":21,"typicalWeather":"rain","terrain":"wet_pavement","avgTemp":25,"roadGrade":1.2,"description":"Pearl River Delta manufacturing and port distribution powerhouse."}),
+  SHENZHEN: loc('Shenzhen', 'China', 22.5431, 114.0579, 'Asia', {"elevation":18,"typicalWeather":"rain","avgTemp":26,"roadGrade":1.4,"description":"High-tech electronics manufacturing & Yantian deepwater port corridor."}),
+  WUHAN: loc('Wuhan', 'China', 30.5928, 114.3055, 'Asia', {"elevation":37,"avgTemp":19,"roadGrade":1.0,"description":"Central China Yangtze River rail-and-highway crossroads."}),
+  CHENGDU: loc('Chengdu', 'China', 30.5728, 104.0668, 'Asia', {"elevation":500,"typicalWeather":"fog","terrain":"mountain_pass","avgTemp":17,"roadGrade":4.2,"description":"Western China Sichuan Basin freight gateway."}),
 };
 
 // Backwards-compatible CITIES mapping (using first item of latLng as pseudo-x for any old code)
@@ -49,8 +58,8 @@ export const CITIES: Record<string, [number, number]> = Object.fromEntries(
 export const REGIONS: Record<RegionName, { name: string; countryList: string; icon: string }> = {
   Africa: { name: 'Africa (West & Sahel)', countryList: 'Nigeria, Ghana, Niger', icon: 'route' },
   Europe: { name: 'Europe (Alpine & Atlantic)', countryList: 'United Kingdom, Germany, Netherlands, Austria, France, Sweden', icon: 'route' },
-  America: { name: 'North America (Interstate)', countryList: 'United States', icon: 'route' },
-  Asia: { name: 'Asia (Pacific & Silk Road)', countryList: 'Japan, China, Kazakhstan', icon: 'route' }
+  America: { name: 'North America (USMCA & Interstate)', countryList: 'United States, Canada, Mexico', icon: 'route' },
+  Asia: { name: 'Asia (Pacific, India, Middle East & Silk Road)', countryList: 'China, Japan, South Korea, India, Thailand, Vietnam, Malaysia, Singapore, UAE, Saudi Arabia, Kazakhstan', icon: 'route' }
 };
 
 export const resolveTruckRegion = (input: any): RegionName => {

@@ -11,7 +11,7 @@ function calcTruckPrice(modelId: string, negotiatorLvl = 0): number {
   const disc = Math.min(0.15, (negotiatorLvl || 0) * 0.03);
   return Math.round(base * (1 - disc));
 }
-import { getHubFacility } from '../../hubs/hub-facility';
+import { getHubFacility, canStoreTrailerInHub } from '../../hubs/hub-facility';
 import { getHubWholesaleFuelPrice } from '../../economy/fuel-market';
 import { REGIONAL_HUBS } from '../../logistics/network';
 import { getHubCharacteristics } from '../../hubs/characteristics';
@@ -271,13 +271,23 @@ export const FLEET_TOOLS: CopilotTool[] = [
     },
     execute: (S: any, { trailerType }: { trailerType: string }) => {
       const key = trailerType.toLowerCase().trim() as keyof typeof TRAILERS;
-      if (!TRAILERS[key]) return { success: false, message: `Unknown trailer type "${trailerType}".` };
+      if (!TRAILERS[key] || key === 'hazmat') return { success: false, message: `Invalid or shipper-supplied trailer type "${trailerType}".` };
+      const hubId = S.depots?.[0] || 'hub_lagos';
+      const capCheck = canStoreTrailerInHub(S, hubId, 1, true);
+      if (!capCheck.ok) {
+        return {
+          success: false,
+          message: `Hub Trailer Yard full (${capCheck.current}+${capCheck.pending} pending / ${capCheck.capacity}). Upgrade Hub Facility to expand yard.`
+        };
+      }
       const price = TRAILER_PRICES[key] || 15000;
       if ((S.money || 0) < price) return { success: false, message: `Need $${price.toLocaleString()} to buy ${TRAILERS[key]}.` };
       S.money -= price;
-      if (!S.trailers) S.trailers = [];
-      S.trailers.push(key);
-      return { success: true, message: `Purchased ${TRAILERS[key]} for $${price.toLocaleString()}.` };
+      const fac = getHubFacility(S, hubId);
+      if (!Array.isArray(fac.trailers)) fac.trailers = [];
+      fac.trailers.push(key);
+      if (S.trailers && S.trailers !== fac.trailers) S.trailers.push(key);
+      return { success: true, message: `Purchased ${TRAILERS[key]} for $${price.toLocaleString()} into ${hubId.replace('hub_', '').toUpperCase()} yard.` };
     }
   },
   {
@@ -344,22 +354,6 @@ export const FLEET_TOOLS: CopilotTool[] = [
       if (!t) return { success: false, message: `Truck #${truckId} not found.` };
       t.color = color;
       return { success: true, message: `Repainted ${t.name} to ${color}.` };
-    }
-  },
-  {
-    name: 'service_truck_consumables',
-    description: 'Replenish oil, coolant, and DEF for a specific truck.',
-    parameters: {
-      type: 'object',
-      properties: { truckId: { type: 'number', description: 'Truck ID' } },
-      required: ['truckId']
-    },
-    execute: (S: any, { truckId }: { truckId: number }) => {
-      const t = resolveTruck(S, truckId);
-      if (!t) return { success: false, message: `Truck #${truckId} not found.` };
-      const err = VehicleMaintenance.serviceConsumables(S, t.id);
-      if (err) return { success: false, message: err };
-      return { success: true, message: `Serviced ${t.name} consumables (oil, coolant, DEF) via hub workshop.` };
     }
   },
   {

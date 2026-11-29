@@ -15,6 +15,10 @@ export interface HubFacility {
   fuelCapacity: number;     // liters of diesel fuel storage (+10,000L per level)
   fuelLiters: number;       // current liters in tank
   fuelAvgCost: number;      // historical average purchase cost per liter
+  trailerYardCapacity: number; // Max trailers in hub storage yard (+4 per level)
+  trailers: string[];       // Trailers currently staged at this hub
+  partsRackCapacity: number;   // Max spare part units in hub warehouse (+20 per level)
+  partsInventory: Record<string, number>; // Spare parts stock stored at this hub
 }
 
 export interface PendingFuelOrder {
@@ -44,7 +48,10 @@ export function ensureHubFacilities(S: any): Record<string, HubFacility> {
   }
 
   const ownedDepots: string[] = S.depots || ['hub_lagos'];
+  const hqHubId = ownedDepots[0] || 'hub_lagos';
+
   ownedDepots.forEach(depotId => {
+    const isHq = depotId === hqHubId;
     if (!S.hubFacilities[depotId]) {
       const char = getHubCharacteristics(depotId);
       const initFuelCap = char ? char.baseFuelTankLiters : DEFAULT_FUEL_CAPACITY;
@@ -53,14 +60,52 @@ export function ensureHubFacilities(S: any): Record<string, HubFacility> {
 
       S.hubFacilities[depotId] = {
         id: depotId,
-        level: S.hubFacilities[depotId]?.level || 1,
-        extraBerths: S.hubFacilities[depotId]?.extraBerths ?? 0,
-        fuelCapacity: S.hubFacilities[depotId]?.fuelCapacity ?? initFuelCap,
-        fuelLiters: S.hubFacilities[depotId]?.fuelLiters ?? initFuelFill,
-        fuelAvgCost: S.hubFacilities[depotId]?.fuelAvgCost ?? initCost
+        level: 1,
+        extraBerths: 0,
+        fuelCapacity: initFuelCap,
+        fuelLiters: initFuelFill,
+        fuelAvgCost: initCost,
+        trailerYardCapacity: 4,
+        trailers: isHq && Array.isArray(S.trailers) ? [...S.trailers] : [],
+        partsRackCapacity: 20,
+        partsInventory: isHq && S.partsInventory ? { ...S.partsInventory } : {}
       };
+    } else {
+      const fac = S.hubFacilities[depotId];
+      if (!fac.trailerYardCapacity) fac.trailerYardCapacity = (fac.level || 1) * 4;
+      if (!Array.isArray(fac.trailers)) {
+        fac.trailers = isHq && Array.isArray(S.trailers) ? [...S.trailers] : [];
+      } else if (fac.trailers.length > 200) {
+        // Auto-heal saves affected by the prior exponential duplication bug
+        fac.trailers = Array.from(new Set(fac.trailers));
+      }
+      if (!fac.partsRackCapacity) fac.partsRackCapacity = (fac.level || 1) * 20;
+      if (!fac.partsInventory) {
+        fac.partsInventory = isHq && S.partsInventory ? { ...S.partsInventory } : {};
+      } else {
+        const totalParts = Object.values(fac.partsInventory).reduce(
+          (sum: number, q: any) => sum + (typeof q === 'number' ? q : 0),
+          0
+        );
+        if (totalParts > Math.max(1000, fac.partsRackCapacity * 10)) {
+          // Auto-heal saves affected by the prior exponential parts duplication bug
+          for (const key of Object.keys(fac.partsInventory)) {
+            const val = fac.partsInventory[key];
+            if (typeof val === 'number' && val > 20) {
+              fac.partsInventory[key] = 2;
+            }
+          }
+        }
+      }
     }
   });
+
+  // Keep legacy S.trailers / S.partsInventory references pointing to HQ Hub without duplicating
+  const hqFac = S.hubFacilities[hqHubId];
+  if (hqFac) {
+    S.trailers = hqFac.trailers;
+    S.partsInventory = hqFac.partsInventory;
+  }
 
   // Process in-transit wholesale fuel tanker deliveries
   processPendingFuelDeliveries(S, Date.now());
@@ -83,7 +128,11 @@ export function getHubFacility(S: any, hubId: string): HubFacility {
       extraBerths: 0,
       fuelCapacity: initFuelCap,
       fuelLiters: 0,
-      fuelAvgCost: getHubWholesaleFuelPrice(hubId, S)
+      fuelAvgCost: getHubWholesaleFuelPrice(hubId, S),
+      trailerYardCapacity: 4,
+      trailers: [],
+      partsRackCapacity: 20,
+      partsInventory: {}
     };
   }
   return S.hubFacilities[hubId];
@@ -256,6 +305,8 @@ export function upgradeHubFacility(S: any, hubId: string): boolean {
   facility.level = newLvl;
   facility.extraBerths = (newLvl - 1) * 2;
   facility.fuelCapacity = baseCap + (newLvl - 1) * 10000;
+  facility.trailerYardCapacity = newLvl * 4;
+  facility.partsRackCapacity = newLvl * 20;
 
   const totalBerths = getHubTotalBerths(S, hubId);
   const yieldPct = (newLvl - 1) * 4;
@@ -583,4 +634,47 @@ export function calculateFleetDailyParkingFees(S: any): {
   }
 
   return { totalDailyFee, overflowTrucks, offHubTrucks };
+}
+
+export function getHubPartsTotal(facility: HubFacility): number {
+  const inv = facility?.partsInventory || {};
+  return Object.values(inv).reduce(
+    (sum: number, q: any) => sum + (typeof q === 'number' && q > 0 ? q : 0),
+    0
+  );
+}
+
+export function canStorePartsInHub(
+  S: any,
+  hubId: string,
+  addQty: number = 1
+): { ok: boolean; current: number; capacity: number } {
+  const fac = getHubFacility(S, hubId);
+  const current = getHubPartsTotal(fac);
+  const capacity = fac.partsRackCapacity || (fac.level || 1) * 20;
+  return {
+    ok: current + addQty <= capacity,
+    current,
+    capacity
+  };
+}
+
+export function canStoreTrailerInHub(
+  S: any,
+  hubId: string,
+  addCount: number = 1,
+  includePending: boolean = true
+): { ok: boolean; current: number; pending: number; capacity: number } {
+  const fac = getHubFacility(S, hubId);
+  const current = Array.isArray(fac.trailers) ? fac.trailers.length : 0;
+  const pending = includePending
+    ? (S.pendingTrailers || []).filter((pt: any) => (pt.hubId || S.depots?.[0] || 'hub_lagos') === hubId).length
+    : 0;
+  const capacity = fac.trailerYardCapacity || (fac.level || 1) * 4;
+  return {
+    ok: current + pending + addCount <= capacity,
+    current,
+    pending,
+    capacity
+  };
 }

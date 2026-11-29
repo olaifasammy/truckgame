@@ -1,6 +1,6 @@
 import { CopilotTool } from '../copilot.types';
 import { REGIONAL_HUBS, REGION_AUTHORITIES, RegionName, isRegionUnlocked } from '../../logistics/network';
-import { upgradeHubFacility, buyHubWholesaleFuel, getHubFacility, getHubFacilityUpgradeCost } from '../../hubs/hub-facility';
+import { upgradeHubFacility, buyHubWholesaleFuel, getHubFacility, getHubFacilityUpgradeCost, canStorePartsInHub } from '../../hubs/hub-facility';
 import { FreightEngine } from '../../freight/engine/generator';
 import { PART_BASE_PRICES, getWholesalePartPrice } from '../../trucks/maintenance';
 import { PERKS } from '../../../data/shop';
@@ -305,17 +305,26 @@ export const HUB_TOOLS: CopilotTool[] = [
         return { success: false, message: `Unknown part "${part}". Valid parts: ${Object.keys(PART_BASE_PRICES).join(', ')}.` };
       }
       const qty = Math.max(1, Math.round(quantity));
+      const hubId = S.depots?.[0] || 'hub_lagos';
+      const capCheck = canStorePartsInHub(S, hubId, qty);
+      if (!capCheck.ok) {
+        return {
+          success: false,
+          message: `Hub Parts Warehouse full (${capCheck.current}/${capCheck.capacity}). Upgrade Hub Facility to expand rack capacity.`
+        };
+      }
       const unitPrice = getWholesalePartPrice(key, qty);
       const totalCost = unitPrice * qty;
       if ((S.money || 0) < totalCost) {
         return { success: false, message: `Insufficient funds. Need $${totalCost.toLocaleString()} for ${qty}x ${key}.` };
       }
       S.money -= totalCost;
-      if (!S.partsInventory) S.partsInventory = {};
-      S.partsInventory[key] = (S.partsInventory[key] || 0) + qty;
+      const fac = getHubFacility(S, hubId);
+      if (!fac.partsInventory) fac.partsInventory = {};
+      fac.partsInventory[key] = (fac.partsInventory[key] || 0) + qty;
       return {
         success: true,
-        message: `Purchased ${qty}x ${key} at wholesale ($${totalCost.toLocaleString()}) into HQ Warehouse.`
+        message: `Purchased ${qty}x ${key} at wholesale ($${totalCost.toLocaleString()}) into ${hubId.replace('hub_', '').toUpperCase()} Warehouse.`
       };
     }
   },

@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { getCryptoMarketData, CRYPTO_ASSETS } from './crypto';
+import { getCryptoMarketData, CRYPTO_ASSETS, getAllTradableCryptoAssets } from './crypto';
+import { getActiveEmergingCoins, getCoinsToWatch } from './crypto-watchlist';
 
 describe('Crypto Market Stochastic Engine Realism', () => {
   it('produces 100% deterministic outputs for a given timestamp across multiple calls', () => {
@@ -39,5 +40,29 @@ describe('Crypto Market Stochastic Engine Realism', () => {
       assert.ok(mkt.buyPrice > mkt.sellPrice, `Buy price must exceed sell price for ${asset.id}`);
       assert.ok(mkt.candles.length === 25, `Must generate 25 candles for ${asset.id}`);
     }
+  });
+
+  it('supports revolving emerging coins, 8h single-coin launch radar, and dynamic volatility', () => {
+    const t0 = 1700000000000;
+    const activeEmerging = getActiveEmergingCoins(t0);
+    const watchList = getCoinsToWatch(t0);
+    assert.equal(activeEmerging.length, 3);
+    assert.equal(watchList.length, 1);
+    assert.ok(watchList[0].countdownText.length > 0);
+
+    // Advancing 8 hours launches the watched coin into active emerging coins
+    const nextSlotActive = getActiveEmergingCoins(t0 + 8 * 60 * 60 * 1000);
+    assert.ok(nextSlotActive.some(c => c.id === watchList[0].id));
+
+    const tradable = getAllTradableCryptoAssets();
+    assert.ok(tradable.length >= CRYPTO_ASSETS.length + 3);
+
+    const emergingMkt = getCryptoMarketData(activeEmerging[0].id, '15m');
+    assert.ok(emergingMkt);
+    assert.ok(emergingMkt.price > 0);
+    assert.ok(typeof emergingMkt.dynamicVolatilityPct === 'number' && emergingMkt.dynamicVolatilityPct > 0);
+    assert.ok(typeof emergingMkt.catalyst === 'string' && emergingMkt.catalyst.length > 0);
+    assert.ok(emergingMkt.ath >= emergingMkt.price);
+    assert.ok(emergingMkt.atl <= emergingMkt.price);
   });
 });

@@ -9,6 +9,7 @@ export let activeTab: 'employed' | 'pool' = 'employed';
 export let selectedRegion: Region | 'All' = 'All';
 export let expandedDriverId: number | null = null;
 export let transferModalDriverId: number | null = null;
+export let recordModalDriverId: number | null = null;
 export let currentPage = 1;
 export let searchQuery = '';
 export const DRIVERS_PER_PAGE = 10;
@@ -35,6 +36,16 @@ action('driver-search', d => {
         const len = el.value.length;
         el.setSelectionRange(len, len);
       }
+    });
+  }
+});
+action('clear-driver-search', () => {
+  searchQuery = '';
+  currentPage = 1;
+  refresh();
+  if (typeof document !== 'undefined') {
+    requestAnimationFrame(() => {
+      document.getElementById('driver-search-input')?.focus();
     });
   }
 });
@@ -97,6 +108,16 @@ action('open-transfer-modal', d => {
 
 action('close-transfer-modal', () => {
   transferModalDriverId = null;
+  refresh();
+});
+
+action('open-driver-record', d => {
+  recordModalDriverId = +(d as any).id;
+  refresh();
+});
+
+action('close-driver-record', () => {
+  recordModalDriverId = null;
   refresh();
 });
 

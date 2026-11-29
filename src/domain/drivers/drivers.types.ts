@@ -15,6 +15,31 @@ export interface DriverTrait {
   };
 }
 
+export interface DriverIncidentEntry {
+  ts: number;
+  type: string;
+  severity: 'minor' | 'major' | 'critical';
+  title: string;
+  detail: string;
+  truckName: string;
+  route?: string;
+  costUsd?: number;
+}
+
+export interface DriverTripSummary {
+  ts: number;
+  route: string;
+  km: number;
+  truckName: string;
+  early?: boolean;
+  onTime: boolean;
+  hadIncident: boolean;
+  fuelLiters: number;
+  avgFuelLPer100km: number;
+  truckHealthAfter: number;
+  payoutUsd: number;
+}
+
 export interface Driver {
   id: number;
   name: string;
@@ -26,9 +51,30 @@ export interface Driver {
   trait: DriverTraitId;
   assignedTruckId: number | null;
   certifications?: string[];
+  bondDaysRemaining?: number; // Company sponsored training loyalty bond (days remaining)
+  wageDemandPending?: boolean;
+  eldLog?: {
+    drivingHoursToday: number;
+    dutyHoursToday: number;
+    lastRestSimTime: number;
+    isOutOfService: boolean;
+    oosRemainingHours: number;
+  };
   stats: {
     tripsCompleted: number;
     kmDriven: number;
     earned: number;
+    earlyTrips?: number;
+    onTimeTrips?: number;
+    lateTrips?: number;
+    cleanTripsStreak?: number;
+    bestCleanStreak?: number;
+    accidentsCount?: number;
+    incidentsCount?: number;
+    totalFuelLiters?: number;
+    truckCareSamples?: number;
+    truckCareSum?: number;
   };
+  incidentLog?: DriverIncidentEntry[];
+  tripHistory?: DriverTripSummary[];
 }

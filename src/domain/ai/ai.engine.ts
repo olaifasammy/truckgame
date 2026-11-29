@@ -20,10 +20,10 @@ import { FreightEngine } from '../freight/engine/generator';
 import { getCompanyProgression } from '../company/progression';
 import { isRegionUnlocked, REGIONAL_HUBS, REGION_AUTHORITIES } from '../logistics/network';
 import { LOCATIONS } from '../../data/world';
-import { TRUCK_MODELS } from '../trucks/trucks.data';
+import { TRUCK_MODELS, TRAILERS, TRAILER_PRICES } from '../trucks/trucks.data';
 import { createTruck } from '../trucks/trucks.physics';
-import { ensureHubFacilities } from '../hubs/hub-facility';
-import { getHubFacilityForCity, isCityUnlockedHub } from '../hubs/hub-facility';
+import { ensureHubFacilities, getHubFacility, getHubFacilityForCity, isCityUnlockedHub, canStorePartsInHub } from '../hubs/hub-facility';
+import { FREIGHT_LICENSES } from '../freight/licenses';
 import { getDispatchEligibilityError } from '../dispatch/validation';
 import { getCompanySafetyRating } from '../trucks/registration';
 import { getRegionalRetailFuelPrice } from '../economy/fuel-market';
@@ -126,39 +126,45 @@ export function scoreJobForTruck(S: any, truck: any, job: any, filters: AiFilter
   const eligibilityErr = getDispatchEligibilityError(S, truck, job, assignedDriver);
   if (eligibilityErr) return -Infinity;
 
-  // 4. Deadhead and Total Km Economics Check (Prevent dispatching money-losing contracts)
+  // 4. Deadhead and Total Km Economics Check (Intensity Aware)
+  const intensity = filters.intensity || 'balanced';
+  const marginThreshold = intensity === 'conservative' ? 0.25 : intensity === 'aggressive' ? 0.03 : 0.12;
+  const maxDeadhead = intensity === 'conservative' ? 150 : intensity === 'aggressive' ? 650 : 350;
+
   const deadheadKm = distKm(truck.loc, job.from);
   const payout = job.pay || 0;
   const km = Math.max(1, job.km || 1);
   const totalKm = km + deadheadKm;
 
-  // Real operating costs per total km (~$0.90/km fuel + wear + driver compensation)
-  const estimatedTotalCost = totalKm * 0.90;
-  const netProfitEst = payout - estimatedTotalCost;
-  
-  // NEVER DISPATCH A CONTRACT THAT LOSES MONEY
-  if (netProfitEst <= 0) return -Infinity;
-
-  // Penalize long deadheads relative to job distance
-  if (deadheadKm > 300 && deadheadKm > km * 1.5 && netProfitEst < 250) {
+  if (deadheadKm > maxDeadhead && deadheadKm > km * 1.5) {
     return -Infinity;
   }
+
+  // Real physics-based operating costs
+  const cargoKg = Math.max(1000, (job.weight || 10) * 1000);
+  const estL100 = fuelPer100km(truck, { cargoWeightKg: cargoKg, gradientPct: 1.5, weatherCoeff: 0.9, roadType: 'asphalt', hasTrailer: true }, 82);
+  const fuelPrice = getRegionalRetailFuelPrice(typeof job.from === 'string' ? job.from : 'ROTTERDAM', S) || 1.55;
+  const fuelCost = (totalKm / 100) * estL100 * fuelPrice;
+  const wearAndWageCost = totalKm * 0.48;
+  const estimatedTotalCost = fuelCost + wearAndWageCost;
+  const netProfitEst = payout - estimatedTotalCost;
+  const netMargin = netProfitEst / Math.max(1, payout);
+
+  if (netProfitEst <= 0 || netMargin < marginThreshold) return -Infinity;
 
   const effectiveYieldPerKm = payout / totalKm;
 
   const minPayout = filters.minPayoutUsd ?? 0;
   const minYpk = filters.minYieldUsdPerKm ?? 0;
   const maxDist = filters.maxDistanceKm ?? 50000;
-  const minHealth = filters.minTruckHealthPct ?? 0;
 
-  // 6. Truck health check
-  if (minHealth > 0) {
-    const comp = truck.components || {};
-    const healthValues = Object.values(comp).map((c: any) => typeof c === 'number' ? c : c?.health ?? 100);
-    const avgHealth = healthValues.length > 0 ? (healthValues.reduce((a, b) => a + b, 0) / healthValues.length) : 100;
-    if (avgHealth < minHealth) {
-      return -Infinity;
-    }
+  // 6. Intensity-based truck health requirement
+  const minHealth = filters.minTruckHealthPct ?? (intensity === 'conservative' ? 80 : intensity === 'aggressive' ? 35 : 55);
+  const comp = truck.components || {};
+  const healthValues = Object.values(comp).map((c: any) => typeof c === 'number' ? c : c?.health ?? 100);
+  const avgHealth = healthValues.length > 0 ? (healthValues.reduce((a, b) => a + b, 0) / healthValues.length) : 100;
+  if (avgHealth < minHealth) {
+    return -Infinity;
   }
 
   // 7. Job pay and distance filters based on TOTAL trip distance
@@ -566,10 +572,9 @@ export function runAiFleetMaintenance(S: any): number {
 
     // Renew expired DMV registration or road tax on idle trucks
     const regStatus = getTruckRegistrationStatus(truck);
-    if (!regStatus.registered && S.money > 3000) {
+    if (regStatus.status === 'unregistered' && (S.money || 0) > 25000) {
       registerTruckAtCity(S, truck.id, truck.loc || 'ROTTERDAM');
-    }
-    if (!regStatus.taxPaid && S.money > 3000) {
+    } else if (regStatus.status === 'tax_expired' && (S.money || 0) > 25000) {
       renewVehicleRoadTax(S, truck.id);
     }
 
@@ -632,6 +637,10 @@ export function runAiExecutiveStrategy(S: any): { actions: string[] } {
   const now = Date.now();
   if (now >= S.aiState.executiveExpiresTimestamp) return { actions: [] };
 
+  const intensity = S.aiState?.filters?.intensity || 'balanced';
+  const baseReserve = intensity === 'conservative' ? 250000 : intensity === 'aggressive' ? 40000 : 100000;
+  const userGoal = Math.max(0, Number(S.aiState?.filters?.cashReserveGoalUsd) || 0);
+  const minCashReserve = Math.max(baseReserve, userGoal);
   const actions: string[] = [];
   const logAction = (msg: string) => {
     actions.push(msg);
@@ -678,28 +687,123 @@ export function runAiExecutiveStrategy(S: any): { actions: string[] } {
     }
   }
 
-  // 2. AUTONOMOUS FLEET EXPANSION: Buy trucks when profitable and space available
+  // 1B. AUTONOMOUS TRAILER COUPLING & PROCUREMENT: Ensure no idle truck sits without a compatible trailer (without over-buying)
+  const countTotalTrailers = () => {
+    const coupled = (S.fleet || []).filter((t: any) => !!t.trailer).length;
+    const hubYard = Object.values(S.hubFacilities || {}).reduce(
+      (sum: number, fac: any) => sum + (Array.isArray(fac?.trailers) ? fac.trailers.length : 0),
+      0
+    );
+    const pending = (S.pendingTrailers || []).length;
+    return coupled + hubYard + pending;
+  };
+
+  const bobtailIdleTrucks = (S.fleet || []).filter((t: any) => t.status === 'idle' && !t.trailer);
+  for (const truck of bobtailIdleTrucks) {
+    const model = TRUCK_MODELS[truck.modelId];
+    if (!model || !model.haul || model.haul.length === 0) continue;
+
+    const hubFac = getHubFacilityForCity(S, truck.loc) || getHubFacility(S, S.depots?.[0] || 'hub_lagos');
+    const yard = hubFac?.trailers || [];
+    const compatibleIdx = yard.findIndex((tr: string) => model.haul.includes(tr as any));
+
+    if (compatibleIdx !== -1) {
+      const matched = yard.splice(compatibleIdx, 1)[0];
+      if (S.trailers && S.trailers !== yard) {
+        const gIdx = S.trailers.indexOf(matched);
+        if (gIdx !== -1) S.trailers.splice(gIdx, 1);
+      }
+      truck.trailer = matched;
+      logAction(`Coupled staged ${TRAILERS[matched as keyof typeof TRAILERS] || matched} from hub yard to ${truck.name}.`);
+      continue;
+    }
+
+    // Only purchase a new trailer if total company trailers < total trucks and truck has a driver (or is sole truck)
+    if (countTotalTrailers() >= (S.fleet || []).length) continue;
+    if (!truck.driverId && (S.fleet || []).length > 1) continue;
+
+    const purchasable = model.haul.filter(h => h !== 'hazmat' && (TRAILER_PRICES[h] || 0) > 0);
+    if (purchasable.length > 0) {
+      const chosen = purchasable.includes('reefer') && (S.licenses || []).includes('cold_chain')
+        ? 'reefer'
+        : purchasable.includes('curtain')
+          ? 'curtain'
+          : purchasable[0];
+      const tPrice = TRAILER_PRICES[chosen] || 15000;
+      if (S.money >= tPrice + minCashReserve) {
+        S.money -= tPrice;
+        truck.trailer = chosen;
+        recordTransaction(S, 'expense_purchase', -tPrice, `AI Executive: ${TRAILERS[chosen]} for ${truck.name}`);
+        logAction(`Procured & coupled ${TRAILERS[chosen]} to ${truck.name} (-$${tPrice.toLocaleString()}).`);
+        break; // Max 1 trailer purchase per tick
+      }
+    }
+  }
+
+  // 2. AUTONOMOUS FLEET EXPANSION: Distribute new trucks + compatible trailers across ALL owned hubs
   const idleTrucksWithDrivers = (S.fleet || []).filter((t: any) => t.status === 'idle' && t.driverId).length;
-  const hasSpace = S.fleet.length < 100; // Arbitrary soft cap for AI expansion
-  if (S.money > 450000 && idleTrucksWithDrivers < 2 && hasSpace) {
+  const hasSpace = S.fleet.length < 100;
+  if (S.money > minCashReserve + 200000 && idleTrucksWithDrivers < 2 && hasSpace) {
     const models = Object.values(TRUCK_MODELS).filter(m => m.price > 100000 && m.price < 250000);
     const model = models[Math.floor(Math.random() * models.length)];
-    if (model && S.money >= model.price + 100000) {
-      const spawnLoc = S.depots?.[0] ? REGIONAL_HUBS.find(h => h.id === S.depots[0])?.city : 'ROTTERDAM';
-      const newId = S.nextId++;
-      const truck = createTruck(newId, model.id, `${model.brand} ${model.name} (AI Unit #${newId})`, spawnLoc || 'ROTTERDAM', null);
-      S.fleet.push(truck);
-      S.money -= model.price;
-      logAction(`Acquired ${model.brand} ${model.name} to expand fleet capacity.`);
+    if (model) {
+      // Pick the least-populated owned hub across all unlocked regions
+      const ownedDepotIds: string[] = (S.depots && S.depots.length > 0) ? S.depots : ['hub_lagos'];
+      const ownedHubs = ownedDepotIds
+        .map(id => REGIONAL_HUBS.find(h => h.id === id))
+        .filter((h): h is NonNullable<typeof h> => !!h);
+
+      let targetHub = ownedHubs[0];
+      if (ownedHubs.length > 1) {
+        targetHub = [...ownedHubs].sort((a, b) => {
+          const countA = (S.fleet || []).filter((t: any) => t.loc === a.city || t.homeCity === a.city).length;
+          const countB = (S.fleet || []).filter((t: any) => t.loc === b.city || t.homeCity === b.city).length;
+          return countA - countB;
+        })[0];
+      }
+
+      const spawnLoc = targetHub ? targetHub.city : 'ROTTERDAM';
+      const targetHubFac = targetHub ? getHubFacility(S, targetHub.id) : null;
+      const targetYard = targetHubFac?.trailers || [];
+      const existingYardIdx = targetYard.findIndex((tr: string) => (model.haul || []).includes(tr as any));
+
+      let chosenTrailer: string | null = null;
+      let trailerCost = 0;
+
+      if (existingYardIdx !== -1) {
+        // Reuse an already-owned staged trailer from this hub's yard
+        chosenTrailer = targetYard[existingYardIdx];
+        trailerCost = 0;
+      } else if (countTotalTrailers() <= (S.fleet || []).length) {
+        const purchasable = (model.haul || []).filter(h => h !== 'hazmat' && (TRAILER_PRICES[h] || 0) > 0);
+        chosenTrailer = purchasable.includes('curtain') ? 'curtain' : (purchasable[0] || null);
+        trailerCost = chosenTrailer ? (TRAILER_PRICES[chosenTrailer as keyof typeof TRAILER_PRICES] || 15000) : 0;
+      }
+
+      if (S.money >= model.price + trailerCost + minCashReserve) {
+        if (existingYardIdx !== -1 && chosenTrailer) {
+          targetYard.splice(existingYardIdx, 1);
+          if (S.trailers && S.trailers !== targetYard) {
+            const gIdx = S.trailers.indexOf(chosenTrailer);
+            if (gIdx !== -1) S.trailers.splice(gIdx, 1);
+          }
+        }
+        const newId = S.nextId++;
+        const truck = createTruck(newId, model.id, `${model.brand} ${model.name} (AI Unit #${newId})`, spawnLoc, chosenTrailer);
+        S.fleet.push(truck);
+        S.money -= (model.price + trailerCost);
+        recordTransaction(S, 'expense_purchase', -(model.price + trailerCost), `AI Executive: ${model.brand} ${model.name} @ ${spawnLoc}`);
+        logAction(`Acquired ${model.brand} ${model.name}${chosenTrailer ? ` + ${TRAILERS[chosenTrailer as keyof typeof TRAILERS] || chosenTrailer}` : ''} at ${spawnLoc}.`);
+      }
     }
   }
 
   // 3. AUTONOMOUS NETWORK GROWTH: Acquire new hubs in current or new regions
-  if (S.money > 850000 && S.fleet.length > (S.depots?.length || 0) * 6) {
+  if (S.money > Math.max(850000, minCashReserve + 200000) && S.fleet.length > (S.depots?.length || 0) * 6) {
     const targetHub = REGIONAL_HUBS.find(h => 
       isRegionUnlocked(S, h.region) && 
       !(S.depots || []).includes(h.id) && 
-      S.money >= h.cost + 200000
+      S.money >= h.cost + Math.max(200000, minCashReserve)
     );
 
     if (targetHub) {
@@ -711,26 +815,30 @@ export function runAiExecutiveStrategy(S: any): { actions: string[] } {
   }
 
   // 4. COMPLIANCE & DOT FINES: Clear unpaid citations to keep safety rating high
-  if ((S.violations || []).length > 0 && S.money > 15000) {
+  if ((S.violations || []).length > 0 && S.money > minCashReserve) {
     const count = S.violations.length;
     if (payAllViolations(S)) {
       logAction(`Cleared ${count} DOT violation(s).`);
     }
   }
 
-  // 5. WAREHOUSE WHOLESALE RESTOCK: Keep critical spare parts stocked at -55% bulk discount
-  if (S.money > 120000 && (S.depots || []).length > 0) {
-    if (!S.partsInventory) S.partsInventory = {};
-    for (const partKey of Object.keys(PART_BASE_PRICES)) {
-      const currentQty = S.partsInventory[partKey] || 0;
-      if (currentQty < 2) {
-        const bulkCost = getWholesalePartPrice(partKey, 4);
-        if (S.money >= bulkCost + 50000) {
-          S.money -= bulkCost;
-          S.partsInventory[partKey] = currentQty + 4;
-          recordTransaction(S, 'maintenance', -bulkCost, `AI Executive: Bulk OEM ${partKey} x4`);
-          logAction(`Restocked HQ Warehouse: +4 ${partKey.toUpperCase()} at wholesale (-$${bulkCost.toLocaleString()}).`);
-          break; // Max 1 bulk restock per tick
+  // 5. WAREHOUSE WHOLESALE RESTOCK: Keep critical spare parts stocked at -55% bulk discount (respecting hub rack capacity)
+  if (S.money > minCashReserve + 40000 && (S.depots || []).length > 0) {
+    const hqHubId = S.depots[0] || 'hub_lagos';
+    const hqFac = getHubFacility(S, hqHubId);
+    if (!hqFac.partsInventory) hqFac.partsInventory = {};
+    if (canStorePartsInHub(S, hqHubId, 4).ok) {
+      for (const partKey of Object.keys(PART_BASE_PRICES)) {
+        const currentQty = hqFac.partsInventory[partKey] || 0;
+        if (currentQty < 2) {
+          const bulkCost = getWholesalePartPrice(partKey, 4);
+          if (S.money >= bulkCost + minCashReserve) {
+            S.money -= bulkCost;
+            hqFac.partsInventory[partKey] = currentQty + 4;
+            recordTransaction(S, 'maintenance', -bulkCost, `AI Executive: Bulk OEM ${partKey} x4`);
+            logAction(`Restocked ${hqHubId.replace('hub_', '').toUpperCase()} Warehouse: +4 ${partKey.toUpperCase()} at wholesale (-$${bulkCost.toLocaleString()}).`);
+            break; // Max 1 bulk restock per tick
+          }
         }
       }
     }
@@ -749,10 +857,38 @@ export function runAiExecutiveStrategy(S: any): { actions: string[] } {
   }
 
   // 7. E-ZPASS TOLL AUTOMATION: Equip company with E-ZPass transponder if missing
-  if (S.money > 60000 && !S.tollPasses?.ezPass) {
-    if (buyEzPass(S)) {
+  if (S.money > 60000 && !S.ezPass) {
+    if (buyEzPass(S, true)) {
       logAction('Purchased company-wide E-ZPass Transponder.');
     }
+  }
+
+  // 8. AUTONOMOUS LICENSES & REGIONAL PERMITS: Unlock higher-yield freight & new continents when funded
+  if (!Array.isArray(S.licenses)) S.licenses = ['standard'];
+  const missingLicense = Object.values(FREIGHT_LICENSES).find(
+    lic => lic.price > 0 && !S.licenses.includes(lic.id) && S.money >= lic.price + minCashReserve + 30000
+  );
+  if (missingLicense) {
+    S.money -= missingLicense.price;
+    S.licenses.push(missingLicense.id);
+    recordTransaction(S, 'expense', -missingLicense.price, `AI Executive: Freight License (${missingLicense.code})`);
+    logAction(`Acquired ${missingLicense.name} (${missingLicense.code}) for -$${missingLicense.price.toLocaleString()}.`);
+  }
+
+  if (!Array.isArray(S.unlockedRegions)) S.unlockedRegions = ['Africa'];
+  const currentTier = S.tier || 0;
+  const nextRegionAuth = Object.values(REGION_AUTHORITIES).find(
+    auth =>
+      auth.cost > 0 &&
+      !S.unlockedRegions.includes(auth.id) &&
+      (currentTier >= auth.minTier || (S.fleet || []).length >= auth.minTier * 2) &&
+      S.money >= auth.cost + minCashReserve + 150000
+  );
+  if (nextRegionAuth) {
+    S.money -= nextRegionAuth.cost;
+    S.unlockedRegions.push(nextRegionAuth.id);
+    recordTransaction(S, 'expense', -nextRegionAuth.cost, `AI Executive: Regional Permit (${nextRegionAuth.id})`);
+    logAction(`Unlocked ${nextRegionAuth.id} Operating Authority (${nextRegionAuth.code}) for -$${nextRegionAuth.cost.toLocaleString()}.`);
   }
 
   return { actions };

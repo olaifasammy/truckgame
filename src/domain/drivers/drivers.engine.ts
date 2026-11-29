@@ -29,8 +29,20 @@ export function evaluateDriverProgression(drv: any, S?: any): boolean {
     drv.skill = currentSkill + 1;
     drv.salary = Math.round((drv.salary || 250) * 1.10);
     drv.morale = Math.min(100, (drv.morale ?? 80) + 15);
+
+    // Autonomous Self-Funded CDL Certification Progression (Zero cost to player company)
+    const availableCerts = ['Cold Chain', 'High-Value Fragile', 'Heavy Haul', 'ADR Hazmat', 'Double Trailer LCV'];
+    if (!drv.certifications) drv.certifications = [];
+    const unearned = availableCerts.filter(c => !drv.certifications.includes(c));
+    let selfFundedCert = '';
+    if (unearned.length > 0) {
+      selfFundedCert = unearned[0];
+      drv.certifications.push(selfFundedCert);
+    }
+
     if (S) {
-      pushNote(S, `🏆 ${drv.name} earned CDL Level ${drv.skill}★ after ${Math.round(drv.stats.kmDriven).toLocaleString()} km (${drv.stats.tripsCompleted} trips). Base wage adjusted to $${drv.salary}/day.`, {
+      const certNote = selfFundedCert ? ` + self-funded ${selfFundedCert} endorsement` : '';
+      pushNote(S, `🏆 ${drv.name} earned CDL Level ${drv.skill}★${certNote} after ${Math.round(drv.stats.kmDriven).toLocaleString()} km (${drv.stats.tripsCompleted} trips). Company gains premium market eligibility!`, {
         title: 'DRIVER VETERAN PROMOTION',
         type: 'ops'
       });
@@ -68,8 +80,42 @@ export function processDriverLifecycleTick(S: any, daysElapsed: number): { resig
       drv.morale = Math.max(0, Math.round(((drv.morale ?? 80) - 10 * daysElapsed) * 100) / 100);
     }
 
+    // Company Training Bond progression
+    if ((drv.bondDaysRemaining || 0) > 0) {
+      drv.bondDaysRemaining = Math.max(0, (drv.bondDaysRemaining || 0) - daysElapsed);
+    }
+
     if (payrollDistress) {
       drv.morale = Math.max(0, Math.round(((drv.morale ?? 80) - 8 * daysElapsed) * 100) / 100);
+    }
+
+    // Dynamic wage benchmark & underpayment morale decay (Skipped while under active Training Bond)
+    const isBonded = (drv.bondDaysRemaining || 0) > 0;
+    const benchmarkWage = Math.round(120 + (drv.skill || 1) * 75 + ((drv.certifications || []).length * 45));
+    if (!isBonded && (drv.salary || 200) < benchmarkWage * 0.85) {
+      drv.wageDemandPending = true;
+      drv.morale = Math.max(0, Math.round(((drv.morale ?? 80) - 7 * daysElapsed) * 100) / 100);
+    } else {
+      drv.wageDemandPending = false;
+    }
+
+    // Assigned truck health check (driving broken truck < 50% avg health erodes morale)
+    if (truck && truck.components) {
+      const compVals = Object.values(truck.components).map((c: any) => typeof c === 'number' ? c : c?.health ?? 100);
+      const avgH = compVals.length > 0 ? compVals.reduce((a: number, b: number) => a + b, 0) / compVals.length : 100;
+      if (avgH < 50) {
+        drv.morale = Math.max(0, Math.round(((drv.morale ?? 80) - 5 * daysElapsed) * 100) / 100);
+      }
+    }
+
+    // Low morale consequences: Fuel Theft & Careless Delays
+    if ((drv.morale ?? 80) < 30 && S.money > 2000) {
+      const siphoned = Math.round(180 + Math.random() * 220);
+      S.money = Math.max(0, S.money - siphoned);
+      pushNote(S, `⚠️ ${drv.name} (Morale: ${Math.round(drv.morale)}%) siphoned fuel / incurred unapproved expense (-$${siphoned}).`, {
+        title: 'DISGRUNTLED DRIVER INCIDENT',
+        type: 'alert'
+      });
     }
 
     // Idle driver quits if morale collapses to <= 15
