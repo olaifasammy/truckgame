@@ -50,6 +50,40 @@ export interface RepairFacilityInfo {
  */
 export const VehicleMaintenance = {
   /**
+   * Returns assigned mechanics count at a hub (prepared for mechanics staff system).
+   */
+  getHubMechanicCount(state: GameState, hubId: string): number {
+    const mechanics = (state as any)?.mechanics;
+    if (!Array.isArray(mechanics)) return 0;
+    return mechanics.filter((m: any) => m.hubId === hubId && m.status !== 'off_duty').length;
+  },
+
+  /**
+   * Returns simultaneous hydraulic hoist bay capacity for a hub workshop.
+   * Level 1 = 1 bay, Level 2 = 2 bays, Level 3 = 3 bays (+1 per 2 assigned mechanics).
+   */
+  getHubWorkshopBayCapacity(state: GameState, hubId: string): number {
+    const workshopLevel = Math.max(1, Number((state as any).hubFacilities?.[hubId]?.workshopLevel || 1));
+    const mechanicBonus = Math.floor(this.getHubMechanicCount(state, hubId) / 2);
+    return workshopLevel + mechanicBonus;
+  },
+
+  /**
+   * Returns active (non-scheduled) repair count currently occupying hoists at a hub.
+   */
+  getHubActiveHoistCount(state: GameState, hubId: string): number {
+    const S = state as any;
+    const hub = REGIONAL_HUBS.find(h => h.id === hubId);
+    const hubCity = hub?.city?.toUpperCase();
+    return (S.repairs || []).filter((r: any) => {
+      if (r.scheduled) return false;
+      if (r.hubId) return r.hubId === hubId;
+      const t = (S.fleet || []).find((x: any) => x.id === r.truckId);
+      return Boolean(t && hubCity && String(t.loc || '').toUpperCase() === hubCity);
+    }).length;
+  },
+
+  /**
    * Resolves whether a truck will be serviced at an owned hub workshop
    * or at a 3rd-party regional dealer (+40% surcharge, no HQ inventory access).
    */
@@ -221,6 +255,16 @@ export const VehicleMaintenance = {
     const targetInv = hubFac ? (hubFac.partsInventory || (hubFac.partsInventory = {})) : S.partsInventory;
 
     const facility = this.getRepairFacilityInfo(state, truck);
+    const isScheduled = truck.status === 'busy';
+
+    if (!isScheduled && facility.atOwnedHub && facility.hubId) {
+      const bayCapacity = this.getHubWorkshopBayCapacity(state, facility.hubId);
+      const activeHoists = this.getHubActiveHoistCount(state, facility.hubId);
+      if (activeHoists >= bayCapacity) {
+        return `Workshop hoist bays full at ${facility.city} (${activeHoists}/${bayCapacity} bays occupied). Upgrade Workshop or wait for a bay to clear.`;
+      }
+    }
+
     let totalCost = 0;
     let retailTotal = 0;
     const partsUsedFromStock: string[] = [];
@@ -242,7 +286,6 @@ export const VehicleMaintenance = {
 
     const durationMs = this.calculateRepairDurationMs(truck, selectedParts, state);
     const now = Date.now();
-    const isScheduled = truck.status === 'busy';
 
     recordTransaction(S, 'expense_maintenance', -totalCost, `${facility.label}: Unit #${truckId}`);
     if (S.dailyStats) {
@@ -265,6 +308,8 @@ export const VehicleMaintenance = {
       cost: totalCost,
       saved: savedAmount,
       facility: facility.label,
+      hubId: facility.hubId,
+      city: facility.city,
       start: isScheduled ? 0 : now,
       end: isScheduled ? 0 : now + durationMs,
       scheduled: isScheduled,

@@ -1,6 +1,6 @@
 import { pushNote } from '../../../systems/notify';
 import { toast } from '../../../core/ui';
-import { getCryptoMarketData, CRYPTO_ASSETS } from './crypto';
+import { getCryptoMarketData, CRYPTO_ASSETS, resolveCryptoAsset } from './crypto';
 import { recordTransaction } from '../../../core/ledger';
 
 export interface CryptoCollateralLoan {
@@ -101,7 +101,7 @@ export function repayCryptoCollateral(S: any, loanId: string): boolean {
     S.cryptoHoldings[loan.assetId] = (S.cryptoHoldings[loan.assetId] || 0) + loan.collateralQty;
   }
 
-  const asset = CRYPTO_ASSETS.find(a => a.id === loan.assetId) || { symbol: loan.assetId.toUpperCase() };
+  const asset = resolveCryptoAsset(loan.assetId) || { symbol: loan.assetId.toUpperCase() };
 
   S.cryptoLoans.splice(idx, 1);
 

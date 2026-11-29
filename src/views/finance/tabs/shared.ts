@@ -1,7 +1,7 @@
 import { fmt, action, toast } from '../../../core/ui';
 import { refresh, set } from '../../../core/store';
 import { getGoldMarketData } from '../../../domain/finance/banking';
-import { CRYPTO_ASSETS, getCryptoMarketData, getTotalCryptoValue, setActiveCryptoStoreRef } from '../../../domain/finance/markets/crypto';
+import { CRYPTO_ASSETS, getCryptoMarketData, getTotalCryptoValue, setActiveCryptoStoreRef, resolveCryptoAsset } from '../../../domain/finance/markets/crypto';
 import {
   applyWhaleMarketImpact,
   setCryptoProtection,
@@ -325,7 +325,7 @@ action('claim-mining-rewards', () => {
         S.cryptoHoldings[assetId] = (S.cryptoHoldings[assetId] || 0) + amount;
         S.mining.pendingYield[assetId] = 0;
 
-        const asset = CRYPTO_ASSETS.find(a => a.id === assetId);
+        const asset = resolveCryptoAsset(assetId);
         const symbol = asset ? asset.symbol : assetId.toUpperCase();
         const formatted = amount < 1 ? amount.toFixed(4) : amount.toFixed(2);
         claimedList.push(`${formatted} ${symbol}`);

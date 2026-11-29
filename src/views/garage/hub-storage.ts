@@ -3,28 +3,13 @@ import { set, refresh } from '../../core/store';
 import { GameState } from '../../types/state';
 import { TRAILERS, getTrailerIcon } from '../../domain/trucks/trucks.data';
 import { HubFacility, getHubFacility } from '../../domain/hubs/hub-facility';
-import { PART_LABELS } from '../../systems/calc';
+import { PART_ICONS, PART_LABELS } from '../../systems/calc';
 import { expediteTrailerDelivery } from '../../systems/fleet';
 import { getOwnedHubs } from '../../domain/logistics/network';
 import { getTrailerResaleValue, getTrailerTransferQuote, sellHubTrailer, transferHubTrailer } from '../../domain/fleet/trailer-logistics';
 
 let sellTrailerConfirmKey: string | null = null;
 let sellTrailerTimeout: ReturnType<typeof setTimeout> | null = null;
-
-const PART_ICONS: Record<string, string> = {
-  tires: '🛞',
-  brakes: '🛑',
-  oilFilter: '🛢️',
-  fuelFilter: '⛽',
-  airFilter: '💨',
-  oil: '🧴',
-  coolant: '❄️',
-  adBlue: '💧',
-  suspension: '🔩',
-  windshield: '🪟',
-  engine: '⚙️',
-  transmission: '🕹️'
-};
 
 let hubStorageTab: 'overview' | 'yard' | 'parts' = 'overview';
 

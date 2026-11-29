@@ -66,6 +66,22 @@ export const FleetService = {
     });
   },
 
+  upgradeEngineStage(truckId: number) {
+    set((S: GameState) => {
+      const err = VehicleUpgrades.upgradeEngineStage(S, truckId);
+      if (err) return toast(err, 'err');
+      toast('Installed Engine Hardware Stage upgrade (+HP & +Torque)', 'success');
+    });
+  },
+
+  upgradeAxleConfig(truckId: number, axleConfig: any) {
+    set((S: GameState) => {
+      const err = VehicleUpgrades.upgradeAxleConfig(S, truckId, axleConfig);
+      if (err) return toast(err, 'err');
+      toast(`Converted chassis axle configuration to ${axleConfig}`, 'success');
+    });
+  },
+
   assignDriver(truckId: number, driverId: number | null) {
     set((S: GameState) => {
       const err = FleetManagement.assignDriver(S, truckId, driverId);

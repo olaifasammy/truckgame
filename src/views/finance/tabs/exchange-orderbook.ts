@@ -1,6 +1,6 @@
 import { fmt, action, toast } from '../../../core/ui';
 import { refresh, set } from '../../../core/store';
-import { CRYPTO_ASSETS, getCryptoMarketData, getOrderBookDepth, Timeframe, CryptoLimitOrder } from '../../../domain/finance/markets/crypto';
+import { CRYPTO_ASSETS, getCryptoMarketData, getOrderBookDepth, Timeframe, CryptoLimitOrder, resolveCryptoAsset } from '../../../domain/finance/markets/crypto';
 import { getTechnicalIndicators } from '../../../domain/finance/markets/crypto-indicators';
 import { formatCryptoQty } from '../../../domain/finance/markets/mining';
 import { borrowCryptoCollateral, repayCryptoCollateral, MAX_COLLATERAL_LTV } from '../../../domain/finance/markets/loans';
@@ -359,7 +359,7 @@ export function renderLimitOrderDesk(S: any, assetId: string): string {
           </div>
           <div style="display:flex; flex-direction:column; gap:6px;">
             ${activeOrders.map(ord => {
-              const ordMkt = CRYPTO_ASSETS.find(a => a.id === ord.assetId) || mkt;
+              const ordMkt = resolveCryptoAsset(ord.assetId) || mkt;
               const isBuy = ord.type === 'buy';
               return `
                 <div style="background:#111827; border:1px solid #1f293d; border-radius:6px; padding:6px 8px; display:flex; justify-content:space-between; align-items:center;">
@@ -431,7 +431,7 @@ export function renderCollateralLoanDesk(S: any, assetId: string): string {
           </div>
           <div style="display:flex; flex-direction:column; gap:6px;">
             ${activeLoans.map(loan => {
-              const loanAsset = CRYPTO_ASSETS.find(a => a.id === loan.assetId) || mkt;
+              const loanAsset = resolveCryptoAsset(loan.assetId) || mkt;
               return `
                 <div style="background:#080c16; border:1px solid #1a2336; border-radius:6px; padding:6px 10px; display:flex; justify-content:space-between; align-items:center;">
                   <div>

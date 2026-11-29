@@ -18,6 +18,21 @@ export const PART_LABELS: Record<string, string> = {
   suspension: 'Heavy-Duty Suspension'
 };
 
+export const PART_ICONS: Record<string, string> = {
+  tires: '🛞',
+  brakes: '🛑',
+  oilFilter: '🛢️',
+  fuelFilter: '⛽',
+  airFilter: '💨',
+  oil: '🧴',
+  coolant: '❄️',
+  adBlue: '💧',
+  suspension: '🔩',
+  windshield: '🪟',
+  engine: '⚙️',
+  transmission: '🕹️'
+};
+
 /**
  * Calculates Great Circle distance using Haversine formula.
  */

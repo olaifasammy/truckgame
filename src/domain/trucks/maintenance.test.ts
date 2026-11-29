@@ -102,4 +102,42 @@ describe('Maintenance, Workshop Location & Live Fluid Consumption', () => {
     assert.ok(truck.fluids.coolant < startCoolant, 'Coolant should deplete per km');
     assert.ok(truck.fluids.adBlue < 2, 'AdBlue should deplete with diesel burn');
   });
+
+  it('enforces per-hub hoist bay capacity and scales with workshopLevel and mechanics', () => {
+    const t1 = createTruck(1, 'scania_s730', 'Alpha', 'LAGOS');
+    const t2 = createTruck(2, 'scania_s730', 'Beta', 'LAGOS');
+    t1.components.tires.health = 50;
+    t2.components.tires.health = 50;
+
+    const state: any = {
+      money: 100000,
+      nextId: 10,
+      depots: ['hub_lagos'],
+      hubFacilities: { hub_lagos: { workshopLevel: 1, partsInventory: {} } },
+      fleet: [t1, t2],
+      repairs: [],
+      ledger: [],
+      notes: [],
+      dailyStats: { revenue: 0, salaries: 0, fuel: 0, maintenance: 0, insurance: 0, loans: 0 }
+    };
+
+    assert.equal(VehicleMaintenance.getHubWorkshopBayCapacity(state, 'hub_lagos'), 1);
+    const r1 = VehicleMaintenance.startRepair(state, 1, ['tires']);
+    assert.equal(r1, null);
+    assert.equal(VehicleMaintenance.getHubActiveHoistCount(state, 'hub_lagos'), 1);
+
+    // 2nd simultaneous repair at Level 1 (1 bay) should be rejected
+    const r2 = VehicleMaintenance.startRepair(state, 2, ['tires']);
+    assert.ok(typeof r2 === 'string' && r2.includes('hoist bays full'));
+
+    // Assigning 2 active mechanics adds +1 hoist bay
+    state.mechanics = [
+      { id: 1, hubId: 'hub_lagos', status: 'active' },
+      { id: 2, hubId: 'hub_lagos', status: 'active' }
+    ];
+    assert.equal(VehicleMaintenance.getHubMechanicCount(state, 'hub_lagos'), 2);
+    assert.equal(VehicleMaintenance.getHubWorkshopBayCapacity(state, 'hub_lagos'), 2);
+    const r2After = VehicleMaintenance.startRepair(state, 2, ['tires']);
+    assert.equal(r2After, null);
+  });
 });

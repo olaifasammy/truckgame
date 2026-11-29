@@ -82,9 +82,11 @@ export interface Truck {
   upgrades: {
     ecoTuning: number; // 0-3
     performanceChip: number; // 0-3
+    engineStage?: number; // 0-3
     heavyDutySuspension: boolean;
     gearbox?: '12spd_highway' | '16spd_crawler';
     axleRatio?: 'highway_eco' | 'heavy_diff_lock';
+    axleConfig?: AxleConfig;
     tireCompound?: 'highway_eco' | 'all_terrain_winter';
   };
   [key: string]: any;

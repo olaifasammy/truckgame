@@ -1,6 +1,6 @@
 import { fmt } from '../../../core/ui';
 import { getGoldMarketData } from '../../../domain/finance/banking';
-import { CRYPTO_ASSETS, getCryptoMarketData, getTotalCryptoValue, getAllTradableCryptoAssets, setActiveCryptoStoreRef } from '../../../domain/finance/markets/crypto';
+import { CRYPTO_ASSETS, getCryptoMarketData, getTotalCryptoValue, getAllTradableCryptoAssets, setActiveCryptoStoreRef, resolveCryptoAsset } from '../../../domain/finance/markets/crypto';
 import { getCoinsToWatch } from '../../../domain/finance/markets/crypto-watchlist';
 import { renderExchangeExtras } from './exchange-extras';
 import { getCryptoHoldingMetrics } from '../../../domain/finance/markets/cost-basis';
@@ -69,7 +69,7 @@ export function renderExchangeTab(S: any) {
   const pointsString = points.join(' ');
   const areaPointsString = `${padding},${svgHeight - padding} ${pointsString} ${svgWidth - padding},${svgHeight - padding}`;
 
-  const minableAssets = CRYPTO_ASSETS.filter(a => a.id !== 'usdc');
+  const minableAssets = getAllTradableCryptoAssets(S).filter(a => a.id !== 'usdc');
 
   return `
     <div style="display:flex; flex-direction:column; gap:12px;">
@@ -592,7 +592,7 @@ export function renderExchangeTab(S: any) {
                 ` : Object.entries(pendingYield).map(([coinId, qty]) => {
                   const q = qty as number;
                   if (q <= 0) return '';
-                  const coin = CRYPTO_ASSETS.find(c => c.id === coinId)!;
+                  const coin = resolveCryptoAsset(coinId)!;
                   const valUsd = q * (getCryptoMarketData(coinId)?.sellPrice || (coinId === 'flb' ? 5000 : 0));
 
                   return `
@@ -805,7 +805,7 @@ export function renderExchangeTab(S: any) {
               <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:6px;">
                 ${activeSubscriptions.map(sub => {
                   const def = MINING_RIG_TYPES.find(t => t.id === sub.typeId) || MINING_RIG_TYPES[0];
-                  const coin = CRYPTO_ASSETS.find(c => c.id === sub.targetAssetId) || CRYPTO_ASSETS[0];
+                  const coin = resolveCryptoAsset(sub.targetAssetId) || CRYPTO_ASSETS[0];
                   const msRemaining = Math.max(0, sub.expiresAt - Date.now());
                   const hoursRemaining = Math.floor(msRemaining / (1000 * 60 * 60));
                   const daysRemaining = (hoursRemaining / 24).toFixed(1);

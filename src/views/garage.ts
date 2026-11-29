@@ -170,15 +170,20 @@ action('top-up-consumables', d => FleetService.serviceConsumables(+(d as any).id
 action('repair', d => {
   const S = (window as any).__getStore?.();
   if (S) {
-    S.repairTruckId = +(d as any).id;
+    const id = +(d as any).id;
+    const t = (S.fleet || []).find((x: any) => x.id === id);
+    const hub = t ? REGIONAL_HUBS.find(h => h.city === t.loc && (S.depots || []).includes(h.id)) : null;
+    S.repairHubId = hub ? hub.id : null;
+    S.repairTruckId = id;
     S.workshopTab = 'bay';
     S.tab = 'repair';
     refresh();
   }
 });
-action('open-workshop-scan', () => {
+action('open-workshop-scan', d => {
   const S = (window as any).__getStore?.();
   if (S) {
+    S.repairHubId = (d as any).hubId || activeGarageHubId || null;
     S.repairTruckId = null;
     S.workshopTab = 'scan';
     S.tab = 'repair';
@@ -188,8 +193,25 @@ action('open-workshop-scan', () => {
 action('hoist-truck-to-bay', d => {
   const S = (window as any).__getStore?.();
   if (S) {
-    S.repairTruckId = +(d as any).id;
+    const id = +(d as any).id;
+    const t = (S.fleet || []).find((x: any) => x.id === id);
+    const hub = t ? REGIONAL_HUBS.find(h => h.city === t.loc && (S.depots || []).includes(h.id)) : null;
+    S.repairHubId = hub ? hub.id : null;
+    S.repairTruckId = id;
     S.workshopTab = 'bay';
+    S.tab = 'repair';
+    refresh();
+  }
+});
+action('upgrade-truck', d => {
+  const S = (window as any).__getStore?.();
+  if (S) {
+    const id = +(d as any).id;
+    const t = (S.fleet || []).find((x: any) => x.id === id);
+    const hub = t ? REGIONAL_HUBS.find(h => h.city === t.loc && (S.depots || []).includes(h.id)) : null;
+    S.repairHubId = hub ? hub.id : null;
+    S.repairTruckId = id;
+    S.workshopTab = 'upgrade';
     S.tab = 'repair';
     refresh();
   }
@@ -718,8 +740,16 @@ function truck(S: GameState, t: Truck) {
         ${panelHtml(S, t, busy)}
         ${body(S, t, m, a, now)}
 
-        <!-- Sell Truck Action -->
-        <div style="margin-top:14px; border-top:1px solid rgba(239,68,68,0.1); padding-top:10px; display:flex; justify-content:flex-end;">
+        <!-- Repair, Upgrade & Sell Truck Actions -->
+        <div style="margin-top:14px; border-top:1px solid rgba(239,68,68,0.1); padding-top:10px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:6px;">
+          <div style="display:flex; gap:6px;">
+            <button class="btn alt" style="padding:6px 10px; font-size:9px; font-weight:800; color:var(--gold); border-color:rgba(245,158,11,0.35);" data-act="repair" data-id="${t.id}" ${busy ? 'disabled' : ''}>
+              🔧 REPAIR
+            </button>
+            <button class="btn alt" style="padding:6px 10px; font-size:9px; font-weight:800; color:#38bdf8; border-color:rgba(56,189,248,0.35);" data-act="upgrade-truck" data-id="${t.id}" ${busy ? 'disabled' : ''}>
+              ⚡ UPGRADE
+            </button>
+          </div>
           <button class="btn" style="padding:6px 12px; font-size:9px; font-weight:900; color:#ef4444; background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.2);" data-act="sell-truck" data-id="${t.id}" ${busy ? 'disabled' : ''}>
             LIQUIDATE VEHICLE ASSET (SELL)
           </button>
@@ -809,9 +839,11 @@ export default {
             <h2 style="margin:2px 0 0; font-size:16px; font-weight:900; color:var(--tx);">Commercial Fleet Depot</h2>
           </div>
           <div style="display:flex; gap:6px;">
-            <button class="btn alt" style="padding:5px 10px; font-size:9px; font-weight:800; border-radius:6px; display:flex; align-items:center; gap:4px; border-color:var(--gold); color:var(--gold);" data-act="open-workshop-scan">
-              <span>🔧</span> GOTO WORKSHOP
-            </button>
+            ${selectedHub ? `
+              <button class="btn alt" style="padding:5px 10px; font-size:9px; font-weight:800; border-radius:6px; display:flex; align-items:center; gap:4px; border-color:var(--gold); color:var(--gold);" data-act="open-workshop-scan" data-hub-id="${selectedHub.id}">
+                <span>🔧</span> ${selectedHub.city} WORKSHOP
+              </button>
+            ` : ''}
           </div>
         </div>
 

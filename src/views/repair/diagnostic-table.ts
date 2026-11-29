@@ -5,10 +5,10 @@ import { TRUCK_MODELS } from '../../domain/trucks/trucks.data';
 import { PART_LABELS } from '../../systems/calc';
 import { LOCATIONS, RegionName, resolveTruckRegion } from '../../data/world';
 
-export type DiagFilter = 'all' | 'critical' | 'warning' | 'optimal';
+export type DiagFilter = 'critical' | 'warning';
 export type DiagSort = 'wear' | 'health_asc' | 'health_desc' | 'id' | 'odo';
 
-let diagFilter: DiagFilter = 'all';
+let diagFilter: DiagFilter = 'warning';
 let diagSort: DiagSort = 'wear';
 let diagSearch: string = '';
 let diagPage: number = 1;
@@ -65,9 +65,11 @@ export function calculateTruckHealth(t: any) {
   return { avgHealth, minHealth, lowFluids, statusTier };
 }
 
-export function renderDiagnosticTable(S: any, repairsQueue: any[], lastScanTimestamp: number, regionFilter: RegionName | 'All' = 'All'): string {
+export function renderDiagnosticTable(S: any, repairsQueue: any[], lastScanTimestamp: number, regionFilter: RegionName | 'All' = 'All', scopedFleet?: any[]): string {
   const allFleet = S.fleet || [];
-  const fleet = regionFilter === 'All' ? allFleet : allFleet.filter((t: any) => resolveTruckRegion(t) === regionFilter);
+  const fleet = Array.isArray(scopedFleet)
+    ? scopedFleet
+    : (regionFilter === 'All' ? allFleet : allFleet.filter((t: any) => resolveTruckRegion(t) === regionFilter));
 
   // 1. Calculate stats across fleet in selected region
   let critCount = 0;
@@ -152,17 +154,11 @@ export function renderDiagnosticTable(S: any, repairsQueue: any[], lastScanTimes
         <!-- Filter Chips Bar -->
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-top:1px solid #1a2336; padding-top:10px;">
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <button class="btn ${diagFilter === 'all' ? 'gold' : 'alt'}" style="padding:4px 10px; font-size:9px; font-weight:800;" data-act="set-diag-filter" data-filter="all">
-              ALL UNITS (${fleet.length})
-            </button>
             <button class="btn ${diagFilter === 'critical' ? 'danger' : 'alt'}" style="padding:4px 10px; font-size:9px; font-weight:800; color:${diagFilter === 'critical' ? '#fff' : '#ef4444'};" data-act="set-diag-filter" data-filter="critical">
               🔴 CRITICAL (${critCount})
             </button>
             <button class="btn ${diagFilter === 'warning' ? 'gold' : 'alt'}" style="padding:4px 10px; font-size:9px; font-weight:800; color:${diagFilter === 'warning' ? '#000' : 'var(--gold)'};" data-act="set-diag-filter" data-filter="warning">
               🟡 SERVICE DUE (${warnCount})
-            </button>
-            <button class="btn ${diagFilter === 'optimal' ? 'gold' : 'alt'}" style="padding:4px 10px; font-size:9px; font-weight:800; color:${diagFilter === 'optimal' ? '#000' : 'var(--grn)'};" data-act="set-diag-filter" data-filter="optimal">
-              🟢 ROAD READY (${optCount})
             </button>
           </div>
 

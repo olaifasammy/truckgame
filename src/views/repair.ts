@@ -2,24 +2,49 @@ import { ic } from '../core/icons';
 import { action, fmt, dur, toast } from '../core/ui';
 import { refresh, set } from '../core/store';
 import { TRUCK_MODELS } from '../domain/trucks/trucks.data';
-import { PART_LABELS } from '../systems/calc';
+import { PART_ICONS, PART_LABELS } from '../systems/calc';
 import { LOCATIONS, RegionName, resolveTruckRegion } from '../data/world';
 import { renderDiagnosticTable } from './repair/diagnostic-table';
 import { renderUpgradesAndConsumablesPanel } from './repair/upgrades-panel';
-import { VehicleMaintenance } from '../domain/trucks/maintenance';
-import { calculateRepairDurationMs, getPartEffectiveCost, startRepair } from '../systems/maintenance';
+import { VehicleMaintenance, WHOLESALE_PART_DISCOUNT, WHOLESALE_BULK_DISCOUNT } from '../domain/trucks/maintenance';
+import { calculateRepairDurationMs, getPartEffectiveCost, PART_BASE_PRICES, startRepair } from '../systems/maintenance';
 import { FleetService } from '../application/services/fleet';
 import { GameState } from '../types/state';
 import { Truck } from '../domain/trucks/trucks.types';
+import { getOwnedHubsInRegion, isRegionUnlocked, REGIONAL_HUBS } from '../domain/logistics/network';
+import { canStorePartsInHub, getHubFacility } from '../domain/hubs/hub-facility';
+import { recordTransaction } from '../core/ledger';
 
 let selectedPartsSet = new Set<string>();
-let workshopTab: 'scan' | 'bay' | 'queue' = 'scan';
+let workshopTab: 'scan' | 'bay' | 'upgrade' | 'queue' | 'parts' = 'scan';
 let lastScanTimestamp: number = Date.now();
 let isScanningAnimation: boolean = false;
-export let repairRegionFilter: RegionName | 'All' = 'All';
+export let repairRegionFilter: RegionName = 'Africa';
+let repairHubId: string | null = null;
+
+function getHubCode(city: string): string {
+  return String(city || '').replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase() || 'HUB';
+}
 
 action('repair-region', d => {
-  repairRegionFilter = ((d as any).region || 'All') as (RegionName | 'All');
+  const region = (d as any).region as RegionName | undefined;
+  if (region) {
+    repairRegionFilter = region;
+    repairHubId = null;
+    const S = (window as any).__getStore?.();
+    if (S) S.repairHubId = null;
+  }
+  refresh();
+});
+
+action('repair-hub', d => {
+  const hubId = (d as any).hubId as string | undefined;
+  repairHubId = hubId || null;
+  const S = (window as any).__getStore?.();
+  if (S) {
+    S.repairHubId = repairHubId;
+    S.repairTruckId = null;
+  }
   refresh();
 });
 
@@ -32,9 +57,37 @@ action('back-to-garage', () => {
 });
 
 action('set-workshop-mode', d => {
-  workshopTab = (d as any).tab as ('scan' | 'bay' | 'queue');
+  workshopTab = (d as any).tab as ('scan' | 'bay' | 'upgrade' | 'queue' | 'parts');
   const S = (window as any).__getStore?.();
   if (S) S.workshopTab = workshopTab;
+  refresh();
+});
+
+action('workshop-buy-part', d => {
+  const hubId = (d as any).hubId as string;
+  const partKey = (d as any).part as string;
+  const qty = Math.max(1, parseInt((d as any).qty || '1', 10));
+  if (!hubId || !partKey) return;
+
+  set(S => {
+    const cap = canStorePartsInHub(S, hubId, qty);
+    if (!cap.ok) {
+      toast(`Parts Rack Full (${cap.current}/${cap.capacity}). Upgrade Hub Level for more storage.`, 'err');
+      return;
+    }
+    const base = PART_BASE_PRICES[partKey] || 1000;
+    const rate = qty >= 4 ? WHOLESALE_BULK_DISCOUNT : WHOLESALE_PART_DISCOUNT;
+    const totalCost = Math.round(base * rate * qty);
+    if ((S.money || 0) < totalCost) {
+      toast(`Insufficient funds. Requires $${totalCost.toLocaleString()}.`, 'err');
+      return;
+    }
+    const fac = getHubFacility(S, hubId);
+    if (!fac.partsInventory) fac.partsInventory = {};
+    fac.partsInventory[partKey] = (fac.partsInventory[partKey] || 0) + qty;
+    recordTransaction(S, 'expense_purchase', -totalCost, `Wholesale Parts (${qty}x ${PART_LABELS[partKey] || partKey}) → ${hubId}`);
+    toast(`Stocked ${qty}x ${PART_LABELS[partKey] || partKey} in hub parts rack (-$${totalCost.toLocaleString()}).`, 'success');
+  });
   refresh();
 });
 
@@ -155,34 +208,71 @@ export default {
       workshopTab = S.workshopTab;
     }
 
-    const regions: (RegionName | 'All')[] = ['All', 'America', 'Europe', 'Africa', 'Asia'];
-    const fleetInRegion = repairRegionFilter === 'All' 
-      ? fleet 
-      : fleet.filter((t: any) => resolveTruckRegion(t) === repairRegionFilter);
+    const allRegions: RegionName[] = ['Africa', 'Europe', 'America', 'Asia'];
+    const unlockedRegions = allRegions.filter(r => isRegionUnlocked(S, r));
+    const regions: RegionName[] = unlockedRegions.length > 0 ? unlockedRegions : ['Africa'];
 
-    // Default to scan mode if no truck selected
-    if (!S.repairTruckId && fleetInRegion.length > 0) {
-      if (workshopTab === 'bay') {
-        S.repairTruckId = fleetInRegion[0].id;
+    if (S.repairHubId) {
+      repairHubId = S.repairHubId;
+      const targetHub = REGIONAL_HUBS.find(h => h.id === repairHubId);
+      if (targetHub && regions.includes(targetHub.region)) {
+        repairRegionFilter = targetHub.region;
       }
     }
 
-    const availableBayTrucks = fleetInRegion.length > 0 ? fleetInRegion : fleet;
-    let truck = availableBayTrucks.find((t: any) => t.id === S.repairTruckId);
-    if (!truck && availableBayTrucks.length > 0) {
-      truck = availableBayTrucks[0];
-      S.repairTruckId = truck.id;
+    if (!regions.includes(repairRegionFilter)) {
+      repairRegionFilter = regions[0];
     }
+
+    const fleetInRegion = fleet.filter((t: any) => resolveTruckRegion(t) === repairRegionFilter);
+    const ownedHubsInRegion = getOwnedHubsInRegion(S, repairRegionFilter);
+
+    if (!repairHubId || !ownedHubsInRegion.some(h => h.id === repairHubId)) {
+      repairHubId = ownedHubsInRegion[0]?.id || null;
+      S.repairHubId = repairHubId;
+    }
+
+    const selectedHub = repairHubId
+      ? ownedHubsInRegion.find(h => h.id === repairHubId) || null
+      : null;
+
+    const fleetInScope = selectedHub
+      ? fleetInRegion.filter((t: any) => String(t.loc || '').toUpperCase() === selectedHub.city.toUpperCase())
+      : [];
+
+    const allRepairs = S.repairs || [];
+    const repairsQueue = selectedHub
+      ? allRepairs.filter((r: any) => {
+          if (r.hubId) return r.hubId === selectedHub.id;
+          const rt = fleet.find((x: any) => x.id === r.truckId);
+          return rt && String(rt.loc || '').toUpperCase() === selectedHub.city.toUpperCase();
+        })
+      : [];
+
+    const activeRepairTruckIds = new Set(repairsQueue.map((r: any) => r.truckId));
+    const workingBayTrucks = fleetInScope.filter((t: any) => t.status === 'repair' || activeRepairTruckIds.has(t.id));
+
+    let truck = S.repairTruckId
+      ? fleetInScope.find((t: any) => t.id === S.repairTruckId) || null
+      : null;
+    if (!truck && workingBayTrucks.length > 0) {
+      truck = workingBayTrucks[0];
+    }
+    if (S.repairTruckId && !truck) {
+      S.repairTruckId = null;
+    }
+    const availableBayTrucks = workingBayTrucks.some((t: any) => t.id === truck?.id)
+      ? workingBayTrucks
+      : (truck ? [truck, ...workingBayTrucks] : workingBayTrucks);
     const model = truck ? TRUCK_MODELS[truck.modelId] : null;
-    const repairsQueue = S.repairs || [];
     const now = Date.now();
 
-    // Fleet Diagnostic Statistics across units in this region
+    // Fleet Diagnostic Statistics across units in this hub/scope
     let criticalCount = 0;
     let warningCount = 0;
     let optimalCount = 0;
 
-    fleetInRegion.forEach((t: any) => {
+    fleetInScope.forEach((t: any) => {
       const { statusTier } = calculateTruckHealth(t);
       if (statusTier === 'critical') criticalCount++;
       else if (statusTier === 'warning') warningCount++;
@@ -261,25 +351,68 @@ export default {
           </div>
         </div>
 
-        <!-- Region Filter Pills (Matching Driver Management & Fleet Depot) -->
-        <div style="display:flex; gap:6px; overflow-x:auto; padding-bottom:8px; margin-bottom:12px;">
-          ${regions.map(r => {
-            const count = r === 'All' ? fleet.length : fleet.filter((t: any) => resolveTruckRegion(t) === r).length;
+        <!-- Region Filter Pills (When inside a hub workshop, only show that hub's region) -->
+        ${(() => {
+          const visibleRegions = selectedHub ? [selectedHub.region] : regions;
+          return `
+            <div style="display:flex; gap:6px; overflow-x:auto; padding-bottom:6px; margin-bottom:8px;">
+              ${visibleRegions.map(r => {
+                return `
+                  <button class="btn ${repairRegionFilter === r ? 'gold' : 'alt'}" style="padding:6px 12px; font-size:10px; font-weight:800; white-space:nowrap;" data-act="repair-region" data-region="${r}">
+                    ${r.toUpperCase()}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          `;
+        })()}
+
+        <!-- Owned Hub Workshop Selector -->
+        <div style="display:flex; gap:6px; overflow-x:auto; padding-bottom:8px; margin-bottom:10px;">
+          ${ownedHubsInRegion.map(h => {
+            const atHubCount = fleetInRegion.filter((t: any) => String(t.loc || '').toUpperCase() === h.city.toUpperCase()).length;
+            const active = repairHubId === h.id;
+            const code = getHubCode(h.city);
             return `
-              <button class="btn ${repairRegionFilter === r ? 'gold' : 'alt'}" style="padding:6px 12px; font-size:10px; font-weight:800; white-space:nowrap;" data-act="repair-region" data-region="${r}">
-                ${r.toUpperCase()} (${count})
+              <button class="btn ${active ? 'gold' : 'alt'}" title="${h.name}" style="padding:5px 10px; font-size:9px; font-weight:800; white-space:nowrap;" data-act="repair-hub" data-hub-id="${h.id}">
+                🏭 ${code} (${atHubCount})
               </button>
             `;
           }).join('')}
         </div>
 
+        ${selectedHub ? (() => {
+          const hubFac = getHubFacility(S, selectedHub.id);
+          const bayCapacity = VehicleMaintenance.getHubWorkshopBayCapacity(S, selectedHub.id);
+          const activeHoists = VehicleMaintenance.getHubActiveHoistCount(S, selectedHub.id);
+          const mechanicCount = VehicleMaintenance.getHubMechanicCount(S, selectedHub.id);
+          const stockCount = Object.values(hubFac.partsInventory || {}).reduce((sum: number, q: any) => sum + Number(q || 0), 0);
+          const hubCode = getHubCode(selectedHub.city);
+          return `
+            <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; padding:8px 12px; margin-bottom:12px; background:#0b101d; border:1px solid #1e2638; border-radius:8px; font-size:10px; font-family:monospace;">
+              <div title="${selectedHub.name}"><b style="color:var(--gold);">${hubCode}</b> · Workshop Lv.${hubFac.workshopLevel || 1}</div>
+              <div style="display:flex; flex-wrap:wrap; gap:12px; color:var(--mu);">
+                <span>Hoist Bays: <b style="color:${activeHoists >= bayCapacity ? '#ef4444' : 'var(--grn)'};">${activeHoists}/${bayCapacity}</b></span>
+                <span>Parts Rack: <b style="color:var(--tx);">${stockCount} units</b></span>
+                <span>Mechanics Crew: <b style="color:#38bdf8;">${mechanicCount} assigned</b></span>
+              </div>
+            </div>
+          `;
+        })() : ''}
+
         <!-- Workshop Navigation Tabs -->
-        <div style="display:flex; gap:6px; margin-bottom:14px;">
-          <button class="btn ${workshopTab === 'scan' ? 'gold' : 'alt'}" style="flex:1; padding:8px; font-size:10px; font-weight:900; display:flex; align-items:center; justify-content:center; gap:6px;" data-act="set-workshop-mode" data-tab="scan">
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px;">
+          <button class="btn ${workshopTab === 'scan' ? 'gold' : 'alt'}" style="flex:1; min-width:120px; padding:8px; font-size:10px; font-weight:900; display:flex; align-items:center; justify-content:center; gap:6px;" data-act="set-workshop-mode" data-tab="scan">
             <span>🔍</span> FLEET DIAGNOSTIC SCAN
           </button>
-          <button class="btn ${workshopTab === 'bay' ? 'gold' : 'alt'}" style="flex:1; padding:8px; font-size:10px; font-weight:900; display:flex; align-items:center; justify-content:center; gap:6px;" data-act="set-workshop-mode" data-tab="bay">
+          <button class="btn ${workshopTab === 'bay' ? 'gold' : 'alt'}" style="flex:1; min-width:120px; padding:8px; font-size:10px; font-weight:900; display:flex; align-items:center; justify-content:center; gap:6px;" data-act="set-workshop-mode" data-tab="bay">
             <span>🔧</span> HYDRAULIC LIFT BAY ${truck ? `(#${truck.id})` : ''}
+          </button>
+          <button class="btn ${workshopTab === 'upgrade' ? 'gold' : 'alt'}" style="padding:8px 12px; font-size:10px; font-weight:900; display:flex; align-items:center; justify-content:center; gap:6px;" data-act="set-workshop-mode" data-tab="upgrade">
+            <span>⚡</span> UPGRADE ${truck ? `(#${truck.id})` : ''}
+          </button>
+          <button class="btn ${workshopTab === 'parts' ? 'gold' : 'alt'}" style="padding:8px 12px; font-size:10px; font-weight:900; display:flex; align-items:center; justify-content:center; gap:6px;" data-act="set-workshop-mode" data-tab="parts">
+            <span>📦</span> PARTS STORAGE ${selectedHub ? `(${Object.values(getHubFacility(S, selectedHub.id).partsInventory || {}).reduce((s: number, q: any) => s + Number(q || 0), 0)})` : ''}
           </button>
           <button class="btn ${workshopTab === 'queue' ? 'gold' : 'alt'}" style="padding:8px 12px; font-size:10px; font-weight:900; display:flex; align-items:center; justify-content:center; gap:6px;" data-act="set-workshop-mode" data-tab="queue">
             <span>⏱️</span> ACTIVE QUEUE (${repairsQueue.length})
@@ -288,12 +421,18 @@ export default {
 
         <!-- TAB 1: FLEET DIAGNOSTIC SCAN VIEW -->
         ${workshopTab === 'scan' ? `
-          ${renderDiagnosticTable(S, repairsQueue, lastScanTimestamp, repairRegionFilter)}
+          ${renderDiagnosticTable(S, repairsQueue, lastScanTimestamp, repairRegionFilter, fleetInScope)}
         ` : workshopTab === 'bay' ? `
           <!-- TAB 2: ACTIVE HYDRAULIC LIFT & REPAIR BAY -->
           ${!truck ? `
-            <div class="card" style="padding:28px; text-align:center; color:var(--mu); background:#0b1120; border-radius:10px;">
-              No vehicle currently placed on hydraulic hoist lift in this region. Select a truck from the Fleet Diagnostic Scan.
+            <div class="card" style="padding:24px; text-align:center; background:#0b1120; border-radius:10px;">
+              <div style="font-size:12px; font-weight:900; color:var(--gold); margin-bottom:6px;">🔧 HYDRAULIC LIFT BAY — EMPTY</div>
+              <div style="font-size:10px; color:var(--mu); margin-bottom:14px;">
+                No truck is currently being worked on at ${selectedHub ? getHubCode(selectedHub.city) : 'this workshop'}. Select a truck from the Fleet Diagnostic Scan to hoist it onto a bay.
+              </div>
+              <button class="btn gold" style="padding:7px 14px; font-size:10px; font-weight:900;" data-act="set-workshop-mode" data-tab="scan">
+                🔍 GO TO DIAGNOSTIC SCAN
+              </button>
             </div>
           ` : `
             <!-- Hoist Bay Switcher Bar -->
@@ -366,7 +505,8 @@ export default {
                     const isSelected = selectedPartsSet.has(key);
                     const isMint = health >= 100;
                     const eff = getPartEffectiveCost(S, truck, key);
-                    const stock = (S.partsInventory && S.partsInventory[key]) || 0;
+                    const activePartsInv = selectedHub ? (getHubFacility(S, selectedHub.id).partsInventory || {}) : (S.partsInventory || {});
+                    const stock = activePartsInv[key] || 0;
                     
                     return `
                       <div class="card" style="padding:10px; border:1px solid ${isSelected ? 'var(--gold)' : 'var(--line)'}; background:${isSelected ? 'rgba(193,154,91,0.08)' : 'var(--bg)'}; display:flex; justify-content:space-between; align-items:center; cursor:pointer;" data-act="toggle-repair-part" data-part="${key}">
@@ -435,10 +575,91 @@ export default {
                 })()}
               `}
             </div>
+          `}
+        ` : workshopTab === 'upgrade' ? `
+          <!-- TAB: SEPARATE UPGRADE & TUNING BAY (SCOPED TO SELECTED TRUCK ONLY) -->
+          ${!truck ? `
+            <div class="card" style="padding:24px; text-align:center; background:#0b1120; border-radius:10px;">
+              <div style="font-size:12px; font-weight:900; color:#38bdf8; margin-bottom:6px;">⚡ UPGRADE BAY — NO UNIT SELECTED</div>
+              <div style="font-size:10px; color:var(--mu); margin-bottom:14px;">
+                Click ⚡ UPGRADE on a specific truck in the Hub Garage or Fleet Diagnostic Scan to upgrade that truck.
+              </div>
+              <button class="btn gold" style="padding:7px 14px; font-size:10px; font-weight:900;" data-act="set-workshop-mode" data-tab="scan">
+                🔍 GO TO DIAGNOSTIC SCAN
+              </button>
+            </div>
+          ` : `
+            <div class="card" style="padding:12px 14px; background:var(--s1); margin-bottom:12px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                <div>
+                  <div style="font-size:10px; color:#38bdf8; font-weight:900; text-transform:uppercase;">⚡ UPGRADE & TUNING BAY · UNIT #${truck.id}</div>
+                  <div style="font-size:15px; font-weight:900;">${truck.name} <span style="font-size:11px; color:var(--mu); font-weight:600;">(${model?.brand || ''} ${model?.name || ''})</span></div>
+                </div>
+                <button class="btn alt" style="padding:5px 10px; font-size:9px; font-weight:800;" data-act="set-workshop-mode" data-tab="bay">
+                  🔧 SWITCH TO REPAIR BAY
+                </button>
+              </div>
+            </div>
             ${renderUpgradesAndConsumablesPanel(S, truck, TRUCK_MODELS[truck.modelId])}
           `}
+        ` : workshopTab === 'parts' ? `
+          <!-- TAB 3: HUB SPARE PARTS STORAGE RACK -->
+          ${!selectedHub ? `
+            <div class="card" style="padding:28px; text-align:center; color:var(--mu); background:#0b1120; border-radius:10px;">
+              Select an owned hub above to inspect its local spare parts storage rack.
+            </div>
+          ` : (() => {
+            const hubFac = getHubFacility(S, selectedHub.id);
+            const cap = canStorePartsInHub(S, selectedHub.id, 0);
+            const inv = hubFac.partsInventory || {};
+            const storedParts = Object.entries(inv).filter(([, qty]) => Number(qty) > 0);
+            const pct = cap.capacity > 0 ? Math.min(100, Math.round((cap.current / cap.capacity) * 100)) : 0;
+            return `
+              <div class="card" style="padding:14px; background:var(--s1);">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                  <div>
+                    <div style="font-size:12px; font-weight:900; color:var(--gold);">📦 ${getHubCode(selectedHub.city)} — Spare Parts Storage Rack</div>
+                    <div style="font-size:10px; color:var(--mu); font-family:monospace; margin-top:2px;">
+                      Stored: <b style="color:var(--tx);">${cap.current}/${cap.capacity} units</b> (${pct}%) · Used automatically during repairs at this hub (labor-only fee)
+                    </div>
+                  </div>
+                  <button class="btn gold" style="padding:6px 12px; font-size:9px; font-weight:900;" data-act="store-open" data-id="parts">
+                    + RESTOCK IN PARTS STORE
+                  </button>
+                </div>
+
+                <div style="height:4px; background:rgba(255,255,255,0.06); border-radius:2px; overflow:hidden; margin-bottom:12px;">
+                  <div style="width:${pct}%; height:100%; background:${pct >= 90 ? '#ef4444' : 'var(--grn)'};"></div>
+                </div>
+
+                ${storedParts.length === 0 ? `
+                  <div style="padding:20px; text-align:center; color:var(--mu); background:var(--bg); border:1px dashed var(--line); border-radius:8px; font-size:11px; font-family:monospace;">
+                    Parts storage rack is empty at ${selectedHub.city}. Purchase wholesale spare parts in the OEM Parts Store to stock this hub.
+                  </div>
+                ` : `
+                  <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(125px, 1fr)); gap:6px;">
+                    ${storedParts.map(([partKey, qty]) => {
+                      const icon = PART_ICONS[partKey] || '🔧';
+                      return `
+                        <div style="background:var(--bg); border:1px solid rgba(34,197,94,0.35); border-radius:6px; padding:7px 8px; display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                          <div style="display:flex; align-items:center; gap:6px; min-width:0;">
+                            <span style="font-size:14px; line-height:1; flex-shrink:0;">${icon}</span>
+                            <div style="min-width:0;">
+                              <div style="font-size:10px; font-weight:800; color:var(--tx); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${PART_LABELS[partKey] || partKey}</div>
+                              <div style="font-size:8px; color:var(--mu); font-family:monospace;">In Rack</div>
+                            </div>
+                          </div>
+                          <div style="font-size:12px; font-weight:900; font-family:monospace; color:var(--grn); flex-shrink:0;">${qty}x</div>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                `}
+              </div>
+            `;
+          })()}
         ` : `
-          <!-- TAB 3: ACTIVE REPAIR BAY QUEUE -->
+          <!-- TAB 4: ACTIVE REPAIR BAY QUEUE -->
           <div class="card" style="padding:14px; background:var(--s1);">
             <div style="font-size:12px; font-weight:800; color:var(--gold); margin-bottom:10px; display:flex; align-items:center; gap:6px;">
               <span>🛠️ Active Hydraulic Lift Maintenance Queue</span>

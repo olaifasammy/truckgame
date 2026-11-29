@@ -1,5 +1,6 @@
 import { TRUCK_MODELS } from './trucks.data';
 import { Truck, TruckModel, TrailerType } from './trucks.types';
+import { getEffectiveTruckSpecs } from './upgrades';
 import { Driver } from '../drivers/drivers.types';
 import { TRAIT_REGISTRY } from '../drivers/drivers.names';
 import { getTruckCode } from './registration';
@@ -124,11 +125,19 @@ export function calculatePerformance(
   };
   const cdA = truck.trailer ? (cdAMap[truck.trailer] || 6.8) : 4.2; // 4.2 for Bobtail (no trailer)
 
+  const effectiveSpecs = getEffectiveTruckSpecs(truck, model);
+
   // 6. Operating Velocity v (m/s)
-  let speedKmH = 85; // Target highway cruising speed
-  if (weather === 'rain') speedKmH = 78;
-  if (weather === 'snow') speedKmH = 65;
-  if (roadGrade > 4) speedKmH *= 0.82; // Steep incline grade speed reduction
+  let speedKmH = 85 + effectiveSpecs.topSpeedBonusKmH; // Target highway cruising speed
+  if (weather === 'rain') speedKmH = Math.min(speedKmH, 78);
+  if (weather === 'snow') speedKmH = Math.min(speedKmH, 65);
+  if (roadGrade > 4) {
+    const crawlerFactor = truck.upgrades?.gearbox === '16spd_crawler' ? 0.65 : 1.0;
+    const diffFactor = truck.upgrades?.axleRatio === 'heavy_diff_lock' ? 0.85 : 1.0;
+    const powerFactor = Math.max(0.65, Math.min(1.15, 500 / Math.max(250, effectiveSpecs.hp)));
+    const gradeLoss = 0.18 * crawlerFactor * diffFactor * powerFactor;
+    speedKmH *= Math.max(0.55, 1 - gradeLoss);
+  }
 
   const vMs = speedKmH / 3.6; // Convert km/h to m/s
 
@@ -184,10 +193,8 @@ export function calculatePerformance(
   const fuelFilterPen = 1.0 + 0.22 * (1.0 - fuelFilterHealth);
   const engineWearPen = 1.0 + 0.30 * (1.0 - engineHealth);
 
-  // ECU Tuning
-  let ecuMod = 1.0;
-  if (truck.upgrades?.ecoTuning) ecuMod -= 0.05;
-  if (truck.upgrades?.performanceChip) ecuMod += 0.04;
+  // ECU Tuning (scaled by installed levels)
+  const ecuMod = effectiveSpecs.ecoFuelMult * effectiveSpecs.chipFuelMult;
 
   // Driver Eco-Driving Skill
   let driverEcoMod = 1.0;
@@ -222,15 +229,18 @@ export function calculatePerformance(
   const oilConsumption = 0.12 * (1.0 + 1.5 * (1.0 - engineHealth));
 
   // Braking Distance
-  const brakingDistance = Math.round(38 * (grossMassKg / 28000) * (1.0 + 0.5 * (1.0 - brakeHealth)));
+  const suspBrakeFactor = truck.upgrades?.heavyDutySuspension ? 0.92 : 1.0;
+  const brakingDistance = Math.round(38 * (grossMassKg / 28000) * (1.0 + 0.5 * (1.0 - brakeHealth)) * suspBrakeFactor);
+  const hpAccelBonus = Math.max(0, (effectiveSpecs.hp - 400) / 1000);
+  const baseTraction = surfaceMult > 1 ? 0.75 : 0.95;
 
   return {
     topSpeed: Math.round(speedKmH),
-    acceleration: parseFloat(Math.max(0.15, 0.85 - (grossMassKg / 100000)).toFixed(2)),
+    acceleration: parseFloat(Math.max(0.15, Math.min(1.25, 0.85 + hpAccelBonus - (grossMassKg / 100000))).toFixed(2)),
     fuelConsumption: parseFloat(Math.max(18.0, fuelConsumptionL100Km).toFixed(1)),
     oilConsumption: parseFloat(oilConsumption.toFixed(2)),
     brakingDistance,
-    tractionFactor: parseFloat((surfaceMult > 1 ? 0.75 : 0.95).toFixed(2)),
+    tractionFactor: parseFloat(Math.min(1.0, baseTraction + effectiveSpecs.tractionBonus).toFixed(2)),
     environmentalLoad: parseFloat((rollingResistanceN / 2000).toFixed(2))
   };
 }

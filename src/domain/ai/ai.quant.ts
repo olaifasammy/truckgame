@@ -9,7 +9,7 @@
  */
 
 import { NeuralNetwork } from './neuralNetwork';
-import { CRYPTO_ASSETS, getCryptoMarketData, calculateTradeSlippage } from '../finance/markets/crypto';
+import { CRYPTO_ASSETS, getCryptoMarketData, calculateTradeSlippage, resolveCryptoAsset } from '../finance/markets/crypto';
 import { pushNote } from '../../systems/notify';
 import { toast } from '../../core/ui';
 
@@ -379,7 +379,7 @@ export function runAiCryptoTradingTick(S: any): { executed: boolean; message: st
     const holdings = qtyRaw as number;
     if (holdings <= 0.00001) continue;
 
-    const asset = CRYPTO_ASSETS.find(a => a.id === assetId) || priorityAssets[0];
+    const asset = resolveCryptoAsset(assetId) || priorityAssets[0];
     const market = getCryptoMarketData(assetId, '15m');
     if (!market || !market.history || market.history.length < 5) continue;
 
