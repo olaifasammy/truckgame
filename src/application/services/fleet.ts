@@ -119,5 +119,13 @@ export const FleetService = {
       truck.color = color;
       toast(`Repainted truck #${truckId} with custom livery`, 'success');
     });
+  },
+
+  sellTruck(truckId: number) {
+    set((S: GameState) => {
+      const res = FleetManagement.sellTruck(S, truckId);
+      if (res.error) return toast(res.error, 'err');
+      toast(`Truck sold for $${(res.resaleValue || 0).toLocaleString()}. Funds credited to treasury.`, 'success');
+    });
   }
 };

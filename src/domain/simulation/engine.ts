@@ -42,7 +42,7 @@ export function processPendingTrailerDeliveries(S: any, now: number = Date.now()
   }
   S.pendingTrailers = remaining;
 }
-import { advanceJourney } from '../trucks/trucks.journey';
+import { advanceJourney, FIRST_JOBS_TIME_SCALE, FIRST_JOBS_BOOST_LIMIT } from '../trucks/trucks.journey';
 import { settleExpiredTenders, tenderLoadsDue } from '../contracts/tenders';
 import { onTruckArrival } from '../../systems/fleet';
 import { runAiAutoDispatch, runAiFleetMaintenance, runAiExecutiveStrategy } from '../ai/ai.engine';
@@ -184,7 +184,9 @@ export function executeSimulationStep(st: any, now: number): SimulationTickResul
         a.simDay = st.simulationDay || 1;
         const driver = (st.drivers || []).find((d: any) => d.id === truck.driverId)
           || (st.drivers || []).find((d: any) => d.assignedTruckId === a.truck);
+        const starterScale = (st.loads || 0) < FIRST_JOBS_BOOST_LIMIT ? FIRST_JOBS_TIME_SCALE : 1;
         advanceJourney(a, truck, driver, now, {
+          timeScale: a.timeScale ?? starterScale,
           onRest: (drv: any, restType?: 'break' | 'full') => {
             const msg = restType === 'break'
               ? `${drv.name} pulled over for a 45-minute fatigue break.`

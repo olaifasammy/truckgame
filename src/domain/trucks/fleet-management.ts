@@ -6,6 +6,8 @@ import { DRIVER_RELOCATION_FEE } from '../drivers/drivers.engine';
 import { Region } from '../drivers/drivers.types';
 import { pushNote } from '../../systems/notify';
 import { toast } from '../../core/ui';
+import { getTruckResaleValue } from '../finance/accounting';
+import { recordTransaction } from '../../core/ledger';
 
 /**
  * Authoritative fleet management domain logic.
@@ -121,5 +123,48 @@ export const FleetManagement = {
       total += (100 - (c.health ?? 100)) * 50;
     });
     return Math.round(total);
+  },
+
+  /**
+   * Validates whether a truck can be sold and returns either a blocking reason or its resale value.
+   */
+  canSellTruck(state: GameState, truckId: number): { ok: true; truck: Truck; resaleValue: number } | { ok: false; error: string } {
+    const truck = (state.fleet || []).find(t => t.id === truckId);
+    if (!truck) return { ok: false, error: `Truck #${truckId} not found.` };
+    if (truck.status === 'busy') return { ok: false, error: 'Cannot sell a truck while it is in transit.' };
+    if (truck.status === 'repair') return { ok: false, error: 'Cannot sell a truck while it is on a repair hoist.' };
+    const isLeased = Boolean((truck as any).leased) || (state.leases || []).some((l: any) => l.truckId === truckId);
+    if (isLeased) return { ok: false, error: 'Cannot sell a leased tractor (lessor-owned asset).' };
+
+    return { ok: true, truck, resaleValue: getTruckResaleValue(truck) };
+  },
+
+  /**
+   * Executes a fleet liquidation sale: unassigns any driver, credits treasury, and removes the truck.
+   */
+  sellTruck(state: GameState, truckId: number): { error?: string; resaleValue?: number; truckName?: string } {
+    const check = this.canSellTruck(state, truckId);
+    if (!check.ok) return { error: check.error };
+
+    const { truck, resaleValue } = check;
+    const idx = (state.fleet || []).findIndex(t => t.id === truckId);
+    if (idx === -1) return { error: `Truck #${truckId} not found.` };
+
+    if (truck.driverId) {
+      const drv = (state.drivers || []).find((x: any) => x.id === truck.driverId);
+      if (drv) {
+        drv.assignedTruckId = null;
+      }
+    }
+
+    recordTransaction(
+      state,
+      'revenue_asset',
+      resaleValue,
+      `Fleet liquidation: ${truck.name} (${Math.round(truck.odometer || 0).toLocaleString()} km)`
+    );
+    state.fleet.splice(idx, 1);
+
+    return { resaleValue, truckName: truck.name };
   }
 };

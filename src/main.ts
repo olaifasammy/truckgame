@@ -50,6 +50,8 @@ try {
 (window as any).__getStore = get;
 
 let lastRenderedTab = '';
+let lastViewHtml = '';
+let lastWidgetHtml = '';
 let lastRenderTime = 0;
 let isPopStateNav = false;
 
@@ -78,7 +80,11 @@ function renderApp(st: any) {
     lastRenderTime = now;
 
     if (!st.isAuthenticated) {
-      viewEl.innerHTML = authView.render(st);
+      const authHtml = authView.render(st);
+      if (lastRenderedTab !== 'auth' || lastViewHtml !== authHtml || force) {
+        viewEl.innerHTML = authHtml;
+        lastViewHtml = authHtml;
+      }
       lastRenderedTab = 'auth';
       return;
     }
@@ -105,7 +111,8 @@ function renderApp(st: any) {
     if (view) {
       const newHtml = view.render(st);
       
-      if (viewEl.innerHTML !== newHtml || lastRenderedTab !== targetTab) {
+      if (lastViewHtml !== newHtml || lastRenderedTab !== targetTab || force) {
+        lastViewHtml = newHtml;
         const scrollY = window.scrollY;
         const scrollableElements = viewEl.querySelectorAll('[style*="overflow"], [class*="scroll"]');
         const scrollStates: { scrollTop: number; scrollLeft: number }[] = [];
@@ -121,6 +128,10 @@ function renderApp(st: any) {
           const newMapPlaceholder = tempDiv.querySelector('#leaflet-map-container');
           
           if (newMapPlaceholder) {
+            const nextHeight = (newMapPlaceholder as HTMLElement).style.height;
+            if (nextHeight && oldMap.style.height !== nextHeight) {
+              oldMap.style.height = nextHeight;
+            }
             newMapPlaceholder.replaceWith(oldMap);
             viewEl.innerHTML = '';
             while (tempDiv.firstChild) viewEl.appendChild(tempDiv.firstChild);
@@ -140,21 +151,28 @@ function renderApp(st: any) {
             el.scrollLeft = scrollStates[idx].scrollLeft;
           }
         });
+
+        syncLiveDomTelemetry(st, Date.now());
       }
     } else {
       viewEl.innerHTML = 'View not found';
+      lastViewHtml = '';
     }
     
     lastRenderedTab = targetTab;
 
-    // Render or update smart AI floating widget
+    // Render or update smart AI floating widget only when its markup changes
     let widgetContainer = document.getElementById('ai-widget-root');
     if (!widgetContainer) {
       widgetContainer = document.createElement('div');
       widgetContainer.id = 'ai-widget-root';
       document.body.appendChild(widgetContainer);
     }
-    widgetContainer.innerHTML = renderAiFloatingWidget(st);
+    const nextWidgetHtml = renderAiFloatingWidget(st);
+    if (nextWidgetHtml !== lastWidgetHtml) {
+      widgetContainer.innerHTML = nextWidgetHtml;
+      lastWidgetHtml = nextWidgetHtml;
+    }
   } catch (e: any) {
     console.error('Main: Render crash', e);
     const viewEl = $('view');
@@ -230,7 +248,7 @@ try {
     // 2. Intelligent Reactive Persistence:
     // When structural operational changes occur (deliveries completed, repairs finished, trucks dispatched, or trades executed),
     // persist state and trigger reactive store subscribers cleanly
-    if (tickResult.hasStructuralChange || tickResult.botTraded) {
+    if (tickResult.hasStructuralChange || (tickResult.botTraded && st.tab === 'finance')) {
       set(() => {}); // Persist and trigger subscribers
       lastSaveTimestamp = now;
     } else {

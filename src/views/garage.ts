@@ -1,37 +1,32 @@
-import { ic } from '../core/icons';
-import { action, fmt, dur, toast } from '../core/ui';
+import { action, dur, toast } from '../core/ui';
 import { refresh, set } from '../core/store';
-import { TRUCK_MODELS, TRAILERS, getTrailerIcon } from '../domain/trucks/trucks.data';
-import { CITIES, LOCATIONS, REGIONS, RegionName, resolveTruckRegion } from '../data/world';
-import { stats, distKm } from '../systems/calc';
-import { refuel, repair, inspect, transport, refuelCost, repairCost, transportInfo, inspectCost, expediteTruckDelivery, expediteTrailerDelivery } from '../systems/fleet';
-import { why } from '../systems/jobs';
-import { slots, upgradeGarage, upgradeGarageCost } from '../systems/offices';
+import { TRUCK_MODELS } from '../domain/trucks/trucks.data';
+import { LOCATIONS, REGIONS, RegionName, resolveTruckRegion } from '../data/world';
+import { refuel, inspect, transport, expediteTruckDelivery, expediteTrailerDelivery } from '../systems/fleet';
+import { upgradeGarage, upgradeGarageCost } from '../systems/offices';
 import { openJobSelector, renderJobSelectorOverlay, activeJobSelectorTruckId } from './garage/job-selector';
 import { renderRenameModal } from './garage/rename-modal';
 import { focusDriver } from './drivers/actions';
-import { getTruckSilhouetteSvg } from '../domain/trucks/trucks.visuals';
-import { getManufacturerLogoSvg } from '../domain/trucks/trucks.logos';
 import { renderTelematicsOverlay } from './telematics-modal';
 import { getTruckTelematics, getDrivingStateBadge } from '../domain/trucks/trucks.telematics';
 import { FleetService } from '../application/services/fleet';
+import { FleetManagement } from '../domain/trucks/fleet-management';
 import { Truck } from '../domain/trucks/trucks.types';
 import { GameState } from '../types/state';
-import { resolveMaritimePort, getMaritimeShippingQuote, bookMaritimeShipping } from '../domain/fleet/shipping';
-import { getOwnedHubs, isRegionUnlocked, REGIONAL_HUBS } from '../domain/logistics/network';
-import { isRoadReachable } from '../domain/logistics/landmass';
-import { isCityUnlockedHub, getHubForCity, getTrucksAtHub } from '../domain/hubs/hub-facility';
+import { bookMaritimeShipping } from '../domain/fleet/shipping';
+import { isRegionUnlocked, REGIONAL_HUBS } from '../domain/logistics/network';
+import { getTrucksAtHub, isCityUnlockedHub } from '../domain/hubs/hub-facility';
+import { getHubRegisteredDrivers } from '../domain/hubs/hub-drivers';
 import { renderHubConsole, activeGarageHubId, setActiveGarageHub } from './garage/hub-console';
-import { getTruckResaleValue } from '../domain/finance/accounting';
-import { recordTransaction } from '../core/ledger';
+import { renderHubDriversView } from './garage/hub-drivers';
+import { renderTruckCard } from './garage/truck-card';
 import { renderHitchModal } from './garage/hitch-modal';
 import { DispatchActions } from '../domain/dispatch/actions';
 import { CARGO_TYPES } from '../domain/freight/cargo/registry';
 import { renderCargoBadge } from '../domain/freight/cargo/cargo-svgs';
-import { getTruckCode } from '../domain/trucks/registration';
 
 let openId: number | null = null, panel: string | null = null;
-let hitchModalTruckId: number | null = null;
+let hubViewMode: 'fleet' | 'drivers' = 'fleet';
 let garagePage = 1;
 const TRUCKS_PER_PAGE = 10;
 let activeJobsPage = 1;
@@ -43,6 +38,7 @@ export let garageRegionFilter: RegionName = 'Africa';
 
 export function setGarageRegionFilter(r: RegionName) {
   garageRegionFilter = r;
+  hubViewMode = 'fleet';
   setActiveGarageHub(''); // Default to Enroute when changing regions
   garagePage = 1;
   activeJobsPage = 1;
@@ -54,6 +50,7 @@ export function focusGarageTruck(id: number, region?: RegionName) {
   if (region) {
     garageRegionFilter = region;
   }
+  hubViewMode = 'fleet';
   setActiveGarageHub('');
   garageFilter = 'all';
   garagePage = 1;
@@ -140,6 +137,7 @@ action('garage-filter', d => {
 action('garage-region', d => {
   const reg = (d as any).region || 'Africa';
   garageRegionFilter = reg as RegionName;
+  hubViewMode = 'fleet';
   setActiveGarageHub('');
   garagePage = 1;
   activeJobsPage = 1;
@@ -150,10 +148,16 @@ action('garage-region', d => {
 action('garage-region-select', d => {
   const val = (d as any).value || 'Africa';
   garageRegionFilter = val as RegionName;
+  hubViewMode = 'fleet';
   setActiveGarageHub('');
   garagePage = 1;
   activeJobsPage = 1;
   unstationedPage = 1;
+  refresh();
+});
+
+action('set-garage-hub-view', d => {
+  hubViewMode = (d as any).view === 'drivers' ? 'drivers' : 'fleet';
   refresh();
 });
 
@@ -257,17 +261,17 @@ action('sell-truck', d => {
   const truckId = +(d as any).id;
   if (sellTruckConfirmId !== truckId) {
     let blockedReason = '';
+    let resaleValue = 0;
     set((S: GameState) => {
-      const t = (S.fleet || []).find((x: any) => x.id === truckId);
-      if (!t) { blockedReason = `Truck #${truckId} not found.`; return; }
-      if (t.status === 'busy') { blockedReason = 'Cannot sell a truck while it is in transit.'; return; }
-      if (t.status === 'repair') { blockedReason = 'Cannot sell a truck while it is on a repair hoist.'; return; }
-      const isLeased = (t as any).leased || (S.leases || []).some((l: any) => l.truckId === truckId);
-      if (isLeased) { blockedReason = 'Cannot sell a leased tractor (lessor-owned asset).'; return; }
-      const resaleValue = getTruckResaleValue(t);
-      toast(`⚠️ Tap SELL again within 4s to confirm selling Truck #${truckId} for $${resaleValue.toLocaleString()} (depreciated value)`, 'err');
+      const check = FleetManagement.canSellTruck(S, truckId);
+      if (!check.ok) {
+        blockedReason = check.error;
+        return;
+      }
+      resaleValue = check.resaleValue;
     });
     if (blockedReason) { toast(blockedReason, 'err'); return; }
+    toast(`⚠️ Tap SELL again within 4s to confirm selling Truck #${truckId} for $${resaleValue.toLocaleString()} (depreciated value)`, 'err');
 
     sellTruckConfirmId = truckId;
     if (sellTruckTimeout) clearTimeout(sellTruckTimeout);
@@ -278,34 +282,7 @@ action('sell-truck', d => {
     sellTruckConfirmId = null;
     if (sellTruckTimeout) clearTimeout(sellTruckTimeout);
 
-    set((S: GameState) => {
-      const idx = (S.fleet || []).findIndex((x: any) => x.id === truckId);
-      if (idx === -1) {
-        toast(`Truck #${truckId} not found.`, 'err');
-        return;
-      }
-      const truck = S.fleet[idx];
-      if (truck.status === 'busy' || truck.status === 'repair') {
-        toast('Cannot sell a vehicle while it is in transit or under repair.', 'err');
-        return;
-      }
-      if ((truck as any).leased || (S.leases || []).some((l: any) => l.truckId === truckId)) {
-        toast('Cannot sell a leased tractor (lessor-owned asset).', 'err');
-        return;
-      }
-      const resaleValue = getTruckResaleValue(truck);
-
-      if (truck.driverId) {
-        const drv = (S.drivers || []).find((x: any) => x.id === truck.driverId);
-        if (drv) {
-          drv.assignedTruckId = null;
-        }
-      }
-      
-      recordTransaction(S, 'revenue_asset', resaleValue, `Fleet liquidation: ${truck.name} (${Math.round(truck.odometer || 0).toLocaleString()} km)`);
-      S.fleet.splice(idx, 1);
-      toast(`Truck sold for $${resaleValue.toLocaleString()}. Funds credited to treasury.`, 'success');
-    });
+    FleetService.sellTruck(truckId);
     refresh();
   }
 });
@@ -329,435 +306,11 @@ action('expedite-delivery', d => {
   refresh();
 });
 
-const bar = (label: string, value: number, barColor: string, formattedText: string, isAlert?: boolean) => {
-  return `
-    <div style="margin-bottom:8px;">
-      <div style="display:flex; justify-content:space-between; margin-bottom:3px; font-size:9px; font-family:monospace;">
-        <span style="color:var(--mu); font-weight:700;">${label}</span>
-        <span style="color:${isAlert ? 'var(--red)' : 'var(--tx)'}; font-family:monospace; font-weight:800;">${formattedText}</span>
-      </div>
-      <div style="height:4px; background:rgba(255,255,255,0.08); border-radius:2px; overflow:hidden;">
-        <div style="width:${Math.min(100, Math.max(0, value))}%; height:100%; background:${barColor}; border-radius:2px; transition:width 0.3s ease;"></div>
-      </div>
-    </div>
-  `;
-};
-
-const cell = (label: string, value: string, subvalue?: string) => `
-  <div style="background:#0a0f1d; padding:6px 8px; border-radius:6px; border:1px solid #1f293d; min-width:0; display:flex; flex-direction:column; justify-content:center;">
-    <div style="font-size:7px; text-transform:uppercase; color:var(--mu); letter-spacing:0.4px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${label}</div>
-    <div style="font-size:10px; font-weight:800; color:var(--tx); font-family:monospace; margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${value}</div>
-    ${subvalue ? `<div style="font-size:7px; color:var(--mu); margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${subvalue}</div>` : ''}
-  </div>
-`;
-
 action('goto-driver-profile', d => {
   const id = +(d as any).id;
   focusDriver(id);
   set(S => { S.tab = 'drivers'; });
 });
-
-function panelHtml(S: GameState, t: Truck, busy: boolean) {
-  if (panel === 'driver') {
-    const assignedDriver = t.driverId ? (S.drivers || []).find((d: any) => d.id === t.driverId) : null;
-    return `
-      <div style="margin-top:14px; padding-top:14px; border-top:1px solid rgba(255,255,255,0.08); background:#0a0f1d; padding:12px; border-radius:8px; border:1px solid #1f293d;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-          <span style="font-size:10px; font-weight:800; color:var(--gold); text-transform:uppercase; letter-spacing:0.5px;">COMMERCIAL DRIVER ROSTER & DISPATCH</span>
-          <span style="font-size:9px; color:var(--mu); font-family:monospace;">CDL CLASS-A LICENSED</span>
-        </div>
-        ${assignedDriver ? `
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px; margin-bottom:10px; background:rgba(193,154,91,0.08); border:1px solid rgba(193,154,91,0.35); border-radius:8px;">
-            <div>
-              <div style="font-size:9px; font-weight:800; color:var(--gold); text-transform:uppercase;">CURRENTLY IN COMMAND</div>
-              <div style="font-size:13px; font-weight:900; color:var(--tx); margin-top:2px;">${assignedDriver.name}</div>
-              <div style="font-size:9px; color:var(--mu); font-family:monospace;">Skill Level ${assignedDriver.skill}/5 · Fatigue ${Math.round(assignedDriver.fatigue || 0)}%</div>
-            </div>
-            <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              <button class="btn gold" style="padding:6px 10px; font-size:9px; font-weight:900;" data-act="goto-driver-profile" data-id="${assignedDriver.id}">
-                VIEW DRIVER CARD
-              </button>
-              <button class="btn alt" style="padding:6px 10px; font-size:9px; font-weight:800; color:var(--red); border-color:rgba(239,68,68,0.3);" data-act="assign" data-id="${t.id}" data-driver="" ${busy ? 'disabled' : ''}>
-                RELIEVE
-              </button>
-            </div>
-          </div>
-        ` : ''}
-        ${(() => {
-          const list = S.drivers.filter((d: any) => {
-            const cur = t.driverId === d.id;
-            const assignedToOther = S.fleet.find((x: any) => x.driverId === d.id && x.id !== t.id);
-            return cur || !assignedToOther;
-          });
-
-          if (list.length === 0) return `
-            <div style="padding:14px; text-align:center; color:var(--mu); font-size:10px; font-family:monospace;">
-              NO AVAILABLE CDL DRIVERS. ALL PERSONNEL CURRENTLY ASSIGNED TO OTHER RIGS.
-            </div>
-          `;
-
-          return list.map((d: any) => {
-            const cur = t.driverId === d.id;
-            return `
-              <div style="display:flex; align-items:center; justify-content:space-between; padding:8px 10px; margin-bottom:6px; background:#111827; border:1px solid #1f293d; border-radius:6px;">
-                <div style="cursor:pointer;" data-act="goto-driver-profile" data-id="${d.id}">
-                  <div style="font-size:12px; font-weight:800; color:var(--tx);">${d.name}</div>
-                  <div style="font-size:9px; color:var(--mu); font-family:monospace; margin-top:1px;">
-                    Skill Level ${d.skill}/5 · ${cur ? 'Currently in Command' : 'Off-Duty Standby'}
-                  </div>
-                </div>
-                <div style="display:flex; gap:6px; align-items:center;">
-                  <button class="btn alt" style="padding:4px 8px; font-size:9px; font-weight:800;" data-act="goto-driver-profile" data-id="${d.id}">
-                    VIEW
-                  </button>
-                  <button class="btn ${cur ? 'gold' : 'alt'}" style="padding:4px 10px; font-size:9px; font-weight:800;" data-act="assign" data-id="${t.id}" data-driver="${d.id}" ${cur || busy ? 'disabled' : ''}>
-                    ${cur ? 'ASSIGNED' : (t.driverId ? 'CHANGE' : 'ASSIGN')}
-                  </button>
-                </div>
-              </div>
-            `;
-          }).join('');
-        })()}
-        ${t.driverId ? `
-          <div style="margin-top:8px;">
-            <button class="btn alt" style="width:100%; padding:6px; font-size:10px; font-weight:800; color:var(--red); border-color:rgba(239,68,68,0.3);" data-act="assign" data-id="${t.id}" data-driver="" ${busy ? 'disabled' : ''}>
-              RELIEVE ASSIGNED DRIVER (RETURN TO POOL)
-            </button>
-          </div>
-        ` : ''}
-      </div>
-    `;
-  }
-
-  if (panel === 'move') {
-    const truckRegion = LOCATIONS[t.loc]?.region;
-    const ownedHubs = getOwnedHubs(S);
-    const ownedHubsInRegion = ownedHubs
-      .map(h => h.city)
-      .filter((cityKey: string) => cityKey !== t.loc && LOCATIONS[cityKey]?.region === truckRegion && isRoadReachable(t.loc, cityKey));
-
-    const originPort = resolveMaritimePort(t.loc);
-    const overseasHubs = ownedHubs.filter(h =>
-      h.city !== t.loc && (h.region !== truckRegion || !isRoadReachable(t.loc, h.city))
-    );
-
-    return `
-      <div style="margin-top:14px; padding-top:14px; border-top:1px solid rgba(255,255,255,0.08); background:#0a0f1d; padding:12px; border-radius:8px; border:1px solid #1f293d;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-          <span style="font-size:10px; font-weight:800; color:var(--gold); text-transform:uppercase; letter-spacing:0.5px;">TERMINAL DEADHEAD / RELOCATION</span>
-          <span style="font-size:9px; color:var(--mu); font-family:monospace;">BILL OF LADING TRANSIT</span>
-        </div>
-
-        <!-- Terminal Transfer Dropdown -->
-        <div style="margin-bottom:12px; background:#070a12; border:1px solid #161e2e; border-radius:6px; padding:12px;">
-          <div style="font-size:9px; font-weight:800; color:var(--mu); text-transform:uppercase; margin-bottom:8px; display:flex; align-items:center; gap:6px;">
-            <span>📍 SELECT DESTINATION TERMINAL</span>
-            <span style="font-size:7px; color:var(--gold); background:rgba(193,154,91,0.1); padding:2px 6px; border-radius:4px;">OWNED HUBS ONLY</span>
-          </div>
-          
-          ${ownedHubsInRegion.length > 0 ? `
-            <div style="display:flex; flex-direction:column; gap:8px;">
-              <select id="transfer-city-${t.id}" style="width:100%; background:#0e1320; border:1px solid #1f293d; color:var(--tx); font-size:11px; font-weight:700; padding:10px; border-radius:8px; outline:none; appearance:none;">
-                ${ownedHubsInRegion.map(c => {
-                  const loc = LOCATIONS[c];
-                  const info = transportInfo(S, t, c);
-                  return `<option value="${c}">${loc?.name || c} — ${info.km}km (ETA: ${dur(info.ms)})</option>`;
-                }).join('')}
-              </select>
-              <button class="btn gold" style="width:100%; padding:10px; font-size:11px; font-weight:900; letter-spacing:0.5px;" data-act="move" data-id="${t.id}" onclick="this.dataset.city = document.getElementById('transfer-city-${t.id}').value">
-                CONFIRM RELOCATION & DISPATCH
-              </button>
-            </div>
-          ` : `
-            <div style="padding:16px; text-align:center; background:rgba(239,68,68,0.05); border:1px dashed rgba(239,68,68,0.3); border-radius:8px;">
-              <div style="font-size:11px; font-weight:800; color:#f87171;">NO OTHER HUBS IN ${truckRegion?.toUpperCase()}</div>
-              <div style="font-size:9px; color:var(--mu); margin-top:4px; line-height:1.4;">
-                To relocate this tractor via highway, you must first purchase another hub terminal in the same region.
-              </div>
-            </div>
-          `}
-        </div>
-
-        <div style="font-size:8px; color:var(--mu); font-family:monospace; margin-top:6px; text-align:center; padding:0 12px; line-height:1.4;">
-          ✓ Intra-regional relocation only · Payout includes deadhead fuel compensation · Fleet maintenance active at destination hub
-        </div>
-
-        <!-- Intercontinental / Cross-Sea Maritime Ro-Ro Shipping -->
-        <div style="margin-top:12px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.08);">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-            <div style="display:flex; align-items:center; gap:6px;">
-              <span style="font-size:14px;">🚢</span>
-              <span style="font-size:10px; font-weight:800; color:#38bdf8; text-transform:uppercase; letter-spacing:0.5px;">
-                CROSS-SEA / INTERCONTINENTAL RO-RO SHIPPING
-              </span>
-            </div>
-            ${originPort ? `<span style="font-size:8px; color:var(--gold); font-family:monospace;">FROM: ${originPort.portName}</span>` : ''}
-          </div>
-
-          ${overseasHubs.length > 0 ? `
-            <div style="display:flex; flex-direction:column; gap:6px;">
-              ${overseasHubs.map(h => {
-                const q = getMaritimeShippingQuote(t.loc, h.city);
-                if (!q) return '';
-                const canAfford = S.money >= q.totalCost;
-                const etaLabel = q.transitDurationMs <= 90000 ? '~1.5m' : '~3m';
-                return `
-                  <div style="background:#070b14; border:1px solid rgba(56,189,248,0.3); border-radius:6px; padding:8px 10px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                    <div>
-                      <div style="font-size:11px; font-weight:800; color:var(--tx);">
-                        ${h.name} <span style="font-size:8px; color:#38bdf8; font-family:monospace;">[${h.region.toUpperCase()}]</span>
-                      </div>
-                      <div style="font-size:9px; color:var(--mu); font-family:monospace; margin-top:2px;">
-                        ${q.vesselName} · ${q.seaMiles} Sea Miles · ETA ${etaLabel}
-                      </div>
-                    </div>
-                    <div style="text-align:right; flex-shrink:0;">
-                      <div style="font-size:11px; font-weight:800; color:var(--gold); font-family:monospace;">$${q.totalCost.toLocaleString()}</div>
-                      <button class="btn alt" style="padding:4px 8px; font-size:9px; font-weight:800; color:#38bdf8; border-color:rgba(56,189,248,0.5); margin-top:2px; ${!canAfford ? 'opacity:0.5;' : ''}" data-act="book-roro-shipping" data-id="${t.id}" data-city="${h.city}" ${!canAfford ? 'disabled' : ''}>
-                        🚢 SHIP TO HUB
-                      </button>
-                    </div>
-                  </div>
-                `;
-              }).join('')}
-            </div>
-          ` : `
-            <div style="padding:8px; background:rgba(56,189,248,0.06); border:1px dashed rgba(56,189,248,0.2); border-radius:6px; font-size:9px; color:var(--mu); font-family:monospace; line-height:1.4;">
-              No owned hubs in other regions or across the sea yet. Purchase a hub in another region in the Network view to ship trucks overseas.
-            </div>
-          `}
-        </div>
-      </div>
-    `;
-  }
-
-  return '';
-}
-
-function body(S: GameState, t: Truck, m: any, a: any, now: number) {
-  if (t.status === 'delivering') {
-    const isRoRo = t.shippingMode === 'maritime_roro';
-    const totalTime = isRoRo ? 180000 : 15 * 60 * 1000;
-    const remaining = Math.max(0, (t.availableAt || now) - now);
-    const progress = 100 - (remaining / totalTime * 100);
-
-    return `
-      <div style="margin-top:14px; background:#0f172a; border:1px solid ${isRoRo ? '#38bdf8' : 'var(--gold)'}; border-radius:10px; padding:20px; text-align:center;">
-        <div style="font-size:32px; margin-bottom:12px;">🚢</div>
-        <div style="font-size:11px; font-weight:800; color:${isRoRo ? '#38bdf8' : 'var(--gold)'}; letter-spacing:1px; text-transform:uppercase;">
-          ${isRoRo ? 'Intercontinental Maritime Ro-Ro Transit' : 'Vehicle in Logistics Transit'}
-        </div>
-        <div style="font-size:13px; font-weight:900; color:var(--tx); margin:4px 0 12px;">
-          ${isRoRo ? `${t.shippingOrigin || 'Origin Port'} ➔ ${LOCATIONS[t.loc]?.name || t.loc} Deepwater Pier` : 'FACTORY-TO-DEPOT DELIVERY'}
-        </div>
-        ${isRoRo ? `
-          <div style="font-size:10px; color:var(--gold); font-family:monospace; margin-bottom:8px;">
-            Aboard Vessel: <b>${t.shippingVessel || 'Ro-Ro Ocean Carrier'}</b>
-          </div>
-        ` : ''}
-        
-        <div style="font-size:10px; color:var(--mu); font-family:monospace; margin-bottom:6px; display:flex; justify-content:space-between;">
-          <span>EST. PORT DOCKING: ${new Date(t.availableAt || now).toLocaleTimeString()} (${dur(remaining)})</span>
-          <span>${Math.round(progress)}%</span>
-        </div>
-        <div class="bar" style="height:8px; background:rgba(255,255,255,0.05); border-radius:4px; overflow:hidden;">
-          <div style="width:${progress}%; height:100%; background:${isRoRo ? 'linear-gradient(90deg, #0284c7, #38bdf8)' : 'var(--gold)'}; border-radius:4px; transition:width 1s linear;"></div>
-        </div>
-        
-        <div style="font-size:9px; color:var(--mu); margin-top:12px; line-height:1.4;">
-          ${isRoRo 
-            ? 'Ocean car-carrier vessel is navigating international deepwater sea lanes. Upon arrival, unit will complete customs discharge and dock at destination terminal.' 
-            : 'Professional merchandise transport is currently repositioning this unit from the manufacturer regional distribution hub to your local terminal.'}
-        </div>
-
-        <div style="margin-top:14px;">
-          <button data-act="expedite-delivery" data-id="${t.id}" style="width:100%; padding:10px; background:var(--gold); color:#000; border:none; border-radius:8px; font-weight:900; font-size:11px; font-family:monospace; cursor:pointer; text-transform:uppercase;">
-            ⚡ EXPEDITE DELIVERY VIA AIR FREIGHT CHARTER ($${Math.max(1500, Math.ceil(remaining / 60000) * 200).toLocaleString()})
-          </button>
-        </div>
-      </div>
-    `;
-  }
-
-  const st = stats(S, t);
-  const busy = !!a;
-  const drv = (S?.drivers || []).find((x: any) => x.id === t?.driverId);
-  const pct = a ? Math.min(100, (now - a.start) / (a.end - a.start) * 100) : 0;
-  const telem = getTruckTelematics(t, a, drv, now);
-  
-  const healthValues = Object.values(t.components).map((c: any) => c.health);
-  const avgCond = Math.round(healthValues.reduce((sum: number, b: any) => sum + b, 0) / healthValues.length);
-  const fuelPctVal = Math.round((t.fluids.fuel / m.tankSize) * 100);
-  const estimatedHours = Math.round(t.odometer / 58);
-  const estimatedRangeKm = Math.round((t.fluids.fuel / (st.fuelConsumption || 32)) * 100);
-
-  const getCompHealth = (id: string) => {
-    const c = t.components[id as keyof typeof t.components];
-    if (typeof c === 'number') return c;
-    return c?.health ?? 100;
-  };
-
-  return `
-    <div style="margin-top:14px; padding-top:14px; border-top:1px solid rgba(255,255,255,0.08);">
-      <!-- Real-time Active Consignment Bar -->
-      ${a ? `
-        <div style="background:#0f172a; border:1px solid ${telem.stateBadgeColor}80; border-radius:8px; padding:10px 12px; margin-bottom:12px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-            <div>
-              <div style="display:flex; align-items:center; gap:6px;">
-                <div style="font-size:9px; color:var(--blu); font-weight:800; letter-spacing:0.5px; text-transform:uppercase;">
-                  ACTIVE TRANSIT · ${telem.phase.toUpperCase()}
-                </div>
-                ${getDrivingStateBadge(telem.state, true)}
-              </div>
-              <div style="font-size:12px; font-weight:800; color:var(--tx); margin-top:2px;">
-                ${a.cargo} · ${a.from} → ${a.to}
-              </div>
-            </div>
-            <div style="text-align:right;">
-              <div style="font-size:9px; color:var(--mu);">SPEED · ETA</div>
-              <div style="font-size:12px; font-weight:800; color:var(--gold); font-family:monospace; display:flex; align-items:center; justify-content:flex-end; gap:4px;">
-                <span data-truck-speed="${t.id}" style="color:#34d399;">${telem.speedKmh > 0 ? `${telem.speedKmh} km/h` : ''}</span>
-                <span data-eta="${a.end}">${dur(Math.max(0, a.end - now))}</span>
-              </div>
-            </div>
-          </div>
-          <div class="bar" style="height:6px; background:rgba(255,255,255,0.1); border-radius:3px; overflow:hidden;" data-start="${a.start}" data-end="${a.end}">
-            <div style="width:${pct}%; height:100%; background:var(--blu); border-radius:3px; transition:width 0.5s linear;"></div>
-          </div>
-          <div style="display:flex; gap:6px; margin-top:8px;">
-            <button class="btn alt" style="flex:1; padding:6px 10px; font-size:10px; font-weight:800; color:#38bdf8; border-color:rgba(56,189,248,0.4); display:flex; align-items:center; justify-content:center; gap:6px;" data-act="open-telematics" data-id="${t.id}" data-truck-telem-btn="${t.id}">
-              <span>🛰️</span> LIVE TELEMATICS · ${telem.stateLabel} (${telem.speedKmh} KM/H)
-            </button>
-            <button class="btn" style="padding:6px 10px; font-size:9px; font-weight:900; background:rgba(239,68,68,0.1); color:#ef4444; border:1px solid rgba(239,68,68,0.2); letter-spacing:0.5px;" data-act="recall-truck" data-id="${t.id}">
-              RECALL
-            </button>
-          </div>
-        </div>
-      ` : `
-        <button class="btn alt" style="width:100%; margin-bottom:12px; padding:6px 10px; font-size:10px; font-weight:800; color:#38bdf8; border-color:rgba(56,189,248,0.3); display:flex; align-items:center; justify-content:center; gap:6px;" data-act="open-telematics" data-id="${t.id}">
-          <span>🛰️</span> OPEN TELEMETRICS & DASHCAM DIAGNOSTICS · ${telem.stateLabel}
-        </button>
-      `}
-
-      <!-- Heavy Vehicle Technical Specification Grid -->
-      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(85px, 1fr)); gap:4px; margin-bottom:12px;">
-        ${cell('ENGINE', m.engine.name, `${m.engine.displacement}L · ${m.engine.cylinders === 8 ? 'V8' : 'I6'}`)}
-        ${cell('POWER', `${m.engine.hp} HP`, `@ 1,900 RPM`)}
-        ${cell('TORQUE', `${m.engine.torque} Nm`, `Peak Output`)}
-        ${cell('GEARBOX', t.upgrades?.gearbox === '16spd_crawler' ? '16-Spd Crawler' : '12-Spd Auto', t.upgrades?.gearbox === '16spd_crawler' ? 'Vocational' : 'Direct')}
-        ${cell('AXLE', t.upgrades?.axleRatio === 'heavy_diff_lock' ? '3.42:1 Lock' : '2.64:1 High', m.axle)}
-        ${cell('RANGE', `~${estimatedRangeKm} km`, `Calculated`)}
-        ${cell('ODO', `<span data-truck-odo="${t.id}">${Math.round(t.odometer).toLocaleString()} km</span>`, 'Total Dist')}
-        ${cell('HOURS', `${estimatedHours} hrs`, `Cumulative`)}
-        ${cell('CONSUMP', `${st.fuelConsumption.toFixed(1)} L/100`, `Avg Rate`)}
-      </div>
-
-      <!-- Component Condition & Preventive Maintenance -->
-      <div style="background:#0a0f1d; border:1px solid #1e293b; padding:10px 12px; border-radius:8px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-          <span style="color:var(--gold); font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px;">SYSTEMS DIAGNOSTICS & COMPONENT HEALTH</span>
-          <span style="font-size:8px; font-family:monospace; color:${avgCond < 85 ? 'var(--gold)' : 'var(--mu)'};">AVG HEALTH: ${avgCond}%</span>
-        </div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
-          <div>
-            ${bar('ENGINE / BLOCK', getCompHealth('engine'), getCompHealth('engine') < 70 ? 'var(--red)' : 'var(--grn)', `${getCompHealth('engine')}%`)}
-            ${bar('TRANSMISSION', getCompHealth('transmission'), getCompHealth('transmission') < 75 ? 'var(--red)' : 'var(--grn)', `${getCompHealth('transmission')}%`)}
-            ${bar('BRAKE SYSTEM', getCompHealth('brakes'), getCompHealth('brakes') < 60 ? 'var(--red)' : 'var(--grn)', `${getCompHealth('brakes')}%`, getCompHealth('brakes') < 60)}
-          </div>
-          <div>
-            ${bar('TIRE TREAD', getCompHealth('tires'), getCompHealth('tires') < 40 ? 'var(--red)' : 'var(--grn)', `${getCompHealth('tires')}%`, getCompHealth('tires') < 40)}
-            ${bar('SUSPENSION', getCompHealth('suspension'), getCompHealth('suspension') < 80 ? 'var(--red)' : 'var(--grn)', `${getCompHealth('suspension')}%`)}
-            ${bar('EXHAUST / DPF', getCompHealth('exhaust'), getCompHealth('exhaust') < 70 ? 'var(--red)' : 'var(--grn)', `${getCompHealth('exhaust')}%`)}
-          </div>
-        </div>
-      </div>
-    </div>
-  `;
-}
-
-function truck(S: GameState, t: Truck) {
-  const m = TRUCK_MODELS[t.modelId] || TRUCK_MODELS['scania_s730'];
-  const a = S.active.find((x: any) => x.truck === t.id);
-  const assignedDriver = t.driverId ? (S.drivers || []).find((d: any) => d.id === t.driverId) : null;
-  const now = Date.now();
-  const open = openId === t.id;
-  const busy = !!a || t.status === 'delivering';
-  
-  const getCompHealth = (id: string) => {
-    const c = t.components[id as keyof typeof t.components];
-    if (typeof c === 'number') return c;
-    return (c as any)?.health ?? 100;
-  };
-
-  const needsService = ['engine', 'transmission', 'brakes', 'tires', 'suspension', 'exhaust'].some(k => getCompHealth(k) < 75) || (t.fluids.fuel / m.tankSize) < 0.25;
-
-  return `
-    <div class="card" style="margin-bottom:10px; border:1px solid ${open ? 'var(--gold)' : needsService ? 'rgba(193,154,91,0.3)' : 'var(--line)'};">
-      <div style="display:flex; justify-content:space-between; align-items:center; cursor:pointer;" data-act="truck-toggle" data-id="${t.id}">
-        <div style="display:flex; align-items:center; gap:12px;">
-          <div style="width:40px; height:40px; background:#080c16; border:1px solid #1a2336; border-radius:8px; display:grid; place-items:center; flex-shrink:0;">
-             ${getManufacturerLogoSvg(m.brand, 32, 20)}
-          </div>
-          <div>
-            <div style="display:flex; align-items:center; gap:6px;">
-              <span style="font-size:14px; font-weight:900; color:var(--tx); cursor:pointer;" data-act="rename-truck" data-id="${t.id}">${t.name || m.name}</span>
-              <span style="font-size:11px; font-weight:900; color:var(--gold); font-family:monospace; background:rgba(245,158,11,0.12); padding:1px 6px; border-radius:4px; border:1px solid rgba(245,158,11,0.25);">${getTruckCode(t)}</span>
-            </div>
-            <div style="font-size:9px; color:var(--mu); font-family:monospace; margin-top:2px;">
-              ${t.regNo ? `🚘 <b>${t.regNo}</b>` : '<span style="color:#ef4444;">⚠️ UNREGISTERED</span>'} · ${t.loc} DEPOT · ${m.axle} ${m.engine.hp}HP
-            </div>
-          </div>
-        </div>
-        <div style="text-align:right; display:flex; align-items:center; gap:12px;">
-           <div style="font-size:10px; font-weight:800; color:${busy ? '#38bdf8' : 'var(--grn)'}; text-transform:uppercase; font-family:monospace;">
-            ${t.status === 'delivering' ? 'TRANSIT' : busy ? 'ACTIVE' : 'IDLE'}
-          </div>
-          <div style="color:var(--mu); transform:rotate(${open ? '90deg' : '0deg'}); transition:transform 0.2s;">${ic('chev')}</div>
-        </div>
-      </div>
-
-      ${open ? `
-        <div style="margin-top:14px; background:#060a14; border:1px solid #1e293b; border-radius:8px; padding:10px; position:relative; min-height:80px; display:flex; align-items:center; justify-content:center;">
-          ${getTruckSilhouetteSvg(m, 'var(--gold)', m.axle, t.trailer, undefined, t.status === 'busy')}
-        </div>
-
-        <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin-top:12px;">
-          <button class="btn ${panel === 'driver' ? 'gold' : 'alt'}" style="padding:8px 4px; font-size:9px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" data-act="panel" data-kind="driver" title="${assignedDriver ? assignedDriver.name : 'Assign Driver'}">
-            ${ic('user')} ${assignedDriver ? assignedDriver.name : 'DRIVER'}
-          </button>
-          <button class="btn alt" style="padding:8px 4px; font-size:9px; font-weight:800;" data-act="open-hitch-modal" data-id="${t.id}" ${busy ? 'disabled' : ''}>
-            🔗 HITCH
-          </button>
-          <button class="btn ${panel === 'move' ? 'gold' : 'alt'}" style="padding:8px 4px; font-size:9px; font-weight:800;" data-act="panel" data-kind="move" ${busy ? 'disabled' : ''}>
-            📍 MOVE
-          </button>
-          <button class="btn gold" style="padding:8px 4px; font-size:9px; font-weight:900;" data-act="dispatch" data-id="${t.id}" ${busy || !t.driverId ? 'disabled' : ''}>
-            🚀 DISPATCH
-          </button>
-        </div>
-
-        ${panelHtml(S, t, busy)}
-        ${body(S, t, m, a, now)}
-
-        <!-- Repair, Upgrade & Sell Truck Actions -->
-        <div style="margin-top:14px; border-top:1px solid rgba(239,68,68,0.1); padding-top:10px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:6px;">
-          <div style="display:flex; gap:6px;">
-            <button class="btn alt" style="padding:6px 10px; font-size:9px; font-weight:800; color:var(--gold); border-color:rgba(245,158,11,0.35);" data-act="repair" data-id="${t.id}" ${busy ? 'disabled' : ''}>
-              🔧 REPAIR
-            </button>
-            <button class="btn alt" style="padding:6px 10px; font-size:9px; font-weight:800; color:#38bdf8; border-color:rgba(56,189,248,0.35);" data-act="upgrade-truck" data-id="${t.id}" ${busy ? 'disabled' : ''}>
-              ⚡ UPGRADE
-            </button>
-          </div>
-          <button class="btn" style="padding:6px 12px; font-size:9px; font-weight:900; color:#ef4444; background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.2);" data-act="sell-truck" data-id="${t.id}" ${busy ? 'disabled' : ''}>
-            LIQUIDATE VEHICLE ASSET (SELL)
-          </button>
-        </div>
-      ` : ''}
-    </div>
-  `;
-}
 
 export default {
   id: 'garage',
@@ -838,12 +391,18 @@ export default {
             <div style="font-size:9px; font-weight:800; color:var(--gold); letter-spacing:1px; text-transform:uppercase; font-family:monospace;">FLEET LOGISTICS COMMAND</div>
             <h2 style="margin:2px 0 0; font-size:16px; font-weight:900; color:var(--tx);">Commercial Fleet Depot</h2>
           </div>
-          <div style="display:flex; gap:6px;">
-            ${selectedHub ? `
-              <button class="btn alt" style="padding:5px 10px; font-size:9px; font-weight:800; border-radius:6px; display:flex; align-items:center; gap:4px; border-color:var(--gold); color:var(--gold);" data-act="open-workshop-scan" data-hub-id="${selectedHub.id}">
-                <span>🔧</span> ${selectedHub.city} WORKSHOP
-              </button>
-            ` : ''}
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            ${selectedHub ? (() => {
+              const hubDriversCount = getHubRegisteredDrivers(S, selectedHub.city).length;
+              return `
+                <button class="btn ${hubViewMode === 'drivers' ? 'gold' : 'alt'}" style="padding:5px 10px; font-size:9px; font-weight:800; border-radius:6px; display:flex; align-items:center; gap:4px; ${hubViewMode === 'drivers' ? '' : 'border-color:var(--gold); color:var(--gold);'}" data-act="set-garage-hub-view" data-view="${hubViewMode === 'drivers' ? 'fleet' : 'drivers'}">
+                  <span>👤</span> ${selectedHub.city} DRIVERS (${hubDriversCount})
+                </button>
+                <button class="btn alt" style="padding:5px 10px; font-size:9px; font-weight:800; border-radius:6px; display:flex; align-items:center; gap:4px; border-color:var(--gold); color:var(--gold);" data-act="open-workshop-scan" data-hub-id="${selectedHub.id}">
+                  <span>🔧</span> ${selectedHub.city} WORKSHOP
+                </button>
+              `;
+            })() : ''}
           </div>
         </div>
 
@@ -1098,7 +657,7 @@ export default {
             return activeCardsHtml + activePagerHtml;
           })()}
         </div>
-      ` : `
+      ` : hubViewMode === 'drivers' ? renderHubDriversView(S, selectedHub) : `
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:8px; flex-wrap:wrap;">
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
             <button class="btn ${garageFilter === 'all' ? 'gold' : 'alt'}" style="padding:4px 8px; font-size:9px; font-weight:800;" data-act="garage-filter" data-filter="all">ALL (${fleetInScope.length})</button>
@@ -1106,7 +665,7 @@ export default {
             <button class="btn ${garageFilter === 'repair' ? 'gold' : 'alt'}" style="padding:4px 8px; font-size:9px; font-weight:800;" data-act="garage-filter" data-filter="repair">SERVICE / REPAIR (${fleetInScope.filter((t: any) => truckNeedsRepair(t)).length})</button>
           </div>
         </div>
-        ${currentTrucks.length > 0 ? currentTrucks.map((t: any) => truck(S, t)).join('') : `
+        ${currentTrucks.length > 0 ? currentTrucks.map((t: any) => renderTruckCard(S, t, { openId, panel })).join('') : `
           <div style="padding:28px 20px; text-align:center; background:#0b101d; border:1px dashed #1e2638; border-radius:10px; color:var(--mu); font-family:monospace; font-size:11px; line-height:1.6;">
             No tractors currently stationed at <b>${selectedHub.name}</b>.
           </div>
@@ -1125,8 +684,9 @@ export default {
         const targetTruck = S.fleet.find((x: any) => x.id === openId);
         if (!targetTruck) return '';
         // If we are in hub view and the truck is already visible in the paged list, don't double-render it
-        if (selectedHub && currentTrucks.some(ct => ct.id === targetTruck.id)) return '';
-        return truck(S, targetTruck);
+        if (selectedHub && hubViewMode === 'fleet' && currentTrucks.some(ct => ct.id === targetTruck.id)) return '';
+        if (selectedHub && hubViewMode === 'drivers') return '';
+        return renderTruckCard(S, targetTruck, { openId, panel });
       })()}
       ${activeJobSelectorTruckId !== null ? renderJobSelectorOverlay(S) : ''}
       ${renderHitchModal(S)}

@@ -222,19 +222,28 @@ export default {
         ${hubTab === 'hubs' ? `
           <div style="display:flex; flex-direction:column; gap:12px; margin-bottom:20px;">
             <!-- Filter & Search Bar -->
-            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; background:#0e1320; padding:10px; border-radius:8px; border:1px solid rgba(255,255,255,0.08);">
-              <div style="display:flex; gap:4px; flex-wrap:wrap; flex:1;">
-                ${['ALL', 'Africa', 'Europe', 'America', 'Asia'].map(r => `
-                  <button class="btn ${hubFilterRegion === r ? 'gold' : 'alt'}" style="padding:4px 10px; font-size:9px; font-weight:800;" data-act="set-hub-filter" data-region="${r}">
-                    ${r} ${r === 'Africa' ? '(54)' : ''}
-                  </button>
-                `).join('')}
-              </div>
-              <input type="text" placeholder="Search hub name or city..." value="${hubSearchQuery}" data-act="set-hub-search" style="background:#0b0f19; border:1px solid rgba(255,255,255,0.15); color:var(--tx); padding:6px 10px; border-radius:6px; font-size:11px; width:220px;" />
-            </div>
+            ${(() => {
+              const unlockedRegions = (S.unlockedRegions && S.unlockedRegions.length > 0 ? S.unlockedRegions : ['Africa']) as RegionName[];
+              if (hubFilterRegion !== 'ALL' && !unlockedRegions.includes(hubFilterRegion as RegionName)) {
+                hubFilterRegion = 'ALL';
+              }
+              return `
+                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; background:#0e1320; padding:10px; border-radius:8px; border:1px solid rgba(255,255,255,0.08);">
+                  <div style="display:flex; gap:4px; flex-wrap:wrap; flex:1;">
+                    ${['ALL', ...unlockedRegions].map(r => `
+                      <button class="btn ${hubFilterRegion === r ? 'gold' : 'alt'}" style="padding:4px 10px; font-size:9px; font-weight:800;" data-act="set-hub-filter" data-region="${r}">
+                        ${r} ${r === 'Africa' ? `(${REGIONAL_HUBS.filter(h => h.region === 'Africa').length})` : ''}
+                      </button>
+                    `).join('')}
+                  </div>
+                  <input type="text" placeholder="Search hub name or city..." value="${hubSearchQuery}" data-act="set-hub-search" style="background:#0b0f19; border:1px solid rgba(255,255,255,0.15); color:var(--tx); padding:6px 10px; border-radius:6px; font-size:11px; width:220px;" />
+                </div>
+              `;
+            })()}
 
             <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(320px, 1fr)); gap:16px;">
             ${REGIONAL_HUBS.filter(hub => {
+              if (!isRegionUnlocked(S, hub.region)) return false;
               if (hubFilterRegion !== 'ALL' && hub.region !== hubFilterRegion) return false;
               if (hubSearchQuery.trim()) {
                 const q = hubSearchQuery.toLowerCase();

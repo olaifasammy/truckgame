@@ -107,8 +107,8 @@ body {
 
 /* Buttons */
 .btn { 
-  background: var(--grn); color: #fff; border: 0; border-radius: 8px; padding: 10px 16px; 
-  font: inherit; font-weight: 700; font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
+  background: var(--grn); color: #fff; border: 0; border-radius: 8px; padding: 9px 14px;
+  font: inherit; font-weight: 700; font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
   cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px;
 }
 .btn:active { transform: scale(0.97); filter: brightness(0.9); }
@@ -124,10 +124,11 @@ body {
   border-top: 1px solid var(--line); z-index: 100; padding-bottom: env(safe-area-inset-bottom); 
 }
 .tab { 
-  flex: 1; text-align: center; padding: 10px 0 8px; color: var(--mu); font-size: 10px; 
-  font-weight: 700; letter-spacing: .05em; text-transform: uppercase; background: none; border: none; cursor: pointer; 
+  flex: 1; text-align: center; padding: 8px 2px; color: var(--mu); font-size: 10.5px; 
+  font-weight: 700; letter-spacing: .04em; text-transform: uppercase; background: none; border: none; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
 }
-.tab .i { display: block; margin: 0 auto 4px; font-size: 22px; }
+.tab .i { display: block; margin: 0 auto 3px; font-size: 22px; }
 .tab.on { color: var(--gold); }
 
 /* HQ Depot Special 3D Pop-out */
@@ -157,7 +158,7 @@ body {
 }
 .tab.hq .hq-label {
   color: var(--bg);
-  font-size: 8.5px;
+  font-size: 9.5px;
   font-weight: 900;
   margin-top: -1px;
   letter-spacing: -0.1px;
@@ -664,5 +665,14 @@ svg { width: 100%; height: auto; display: block; }
   width: 18px;
   height: 18px;
   accent-color: var(--grn);
+}
+
+@media (min-width: 768px) {
+  #app, .top, .tabs {
+    max-width: 920px;
+  }
+  #view {
+    padding: 0 18px 40px;
+  }
 }
 

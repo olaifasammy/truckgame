@@ -447,12 +447,16 @@ export function syncLeafletMap(S: any) {
 
 export function renderMap(S: any) {
   const oj = S.jobs.find((j: any) => j.id === homeState.openJobId);
-  const activeLayer = homeState.mapLayer || 'all';
   const mapStyle = homeState.mapStyle || 'dark';
-  const mapHeight = homeState.mapExpanded ? '400px' : '270px';
+  const mapHeight = homeState.mapExpanded ? 'max(520px, calc(100vh - 180px))' : '270px';
 
-  // Trigger map sync
-  setTimeout(() => syncLeafletMap(S), 50);
+  // Trigger map sync and invalidateSize after height transition
+  setTimeout(() => {
+    syncLeafletMap(S);
+    if (leafletMapInstance) {
+      setTimeout(() => leafletMapInstance?.invalidateSize(), 220);
+    }
+  }, 50);
 
   return `
     <div class="mapc" style="background:#080d1a; border:1px solid #1e293b; border-radius:12px; margin-bottom:14px; overflow:hidden; box-shadow:0 12px 36px rgba(0,0,0,0.5);">
@@ -471,13 +475,7 @@ export function renderMap(S: any) {
         </div>
       </div>
 
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; padding:6px 10px; background:#0b1120; border-bottom:1px solid #1e293b; overflow-x:auto;">
-        <div style="display:flex; gap:4px;">
-          <button class="btn ${activeLayer === 'all' ? 'gold' : 'alt'}" style="padding:3px 7px; font-size:9px; border-radius:4px;" data-act="set-map-layer" data-layer="all">🌐 ALL</button>
-          <button class="btn ${activeLayer === 'active' ? 'gold' : 'alt'}" style="padding:3px 7px; font-size:9px; border-radius:4px;" data-act="set-map-layer" data-layer="active">🚚 FLEET</button>
-          <button class="btn ${activeLayer === 'hubs' ? 'gold' : 'alt'}" style="padding:3px 7px; font-size:9px; border-radius:4px;" data-act="set-map-layer" data-layer="hubs">🏛️ HUBS</button>
-          <button class="btn ${activeLayer === 'weather' ? 'gold' : 'alt'}" style="padding:3px 7px; font-size:9px; border-radius:4px;" data-act="set-map-layer" data-layer="weather">❄️ WEATHER</button>
-        </div>
+      <div style="display:flex; justify-content:flex-end; align-items:center; gap:6px; padding:6px 10px; background:#0b1120; border-bottom:1px solid #1e293b;">
         <div style="display:flex; gap:4px; flex-shrink:0;">
           <button class="btn ${mapStyle === 'dark' ? 'gold' : 'alt'}" style="padding:3px 7px; font-size:9px; border-radius:4px;" data-act="set-map-style" data-style="dark">🗺️ DARK</button>
           <button class="btn ${mapStyle === 'satellite' ? 'gold' : 'alt'}" style="padding:3px 7px; font-size:9px; border-radius:4px;" data-act="set-map-style" data-style="satellite">⛰️ TOPO</button>

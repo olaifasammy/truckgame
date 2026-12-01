@@ -397,45 +397,45 @@ export default {
           <span class="mu-tx" style="font-size:9px; font-family:monospace;">CARRIER INFRASTRUCTURE</span>
         </div>
 
-        <div style="display:flex; flex-direction:column; gap:10px;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:8px;">
           <!-- 1. Dedicated Link: Drivers Management & Recruitment View -->
-          <div class="card" style="padding:14px 16px; background:linear-gradient(135deg, #111827 0%, #1e293b 100%); border:1px solid #1f293d; border-radius:10px; cursor:pointer; display:flex; justify-content:space-between; align-items:center; transition:all 0.2s;" data-act="tab" data-id="drivers">
-            <div style="display:flex; align-items:center; gap:14px;">
-              <div style="width:44px; height:44px; background:rgba(193,154,91,0.12); border:1px solid var(--gold); border-radius:8px; display:grid; place-items:center; color:var(--gold); font-size:20px; flex-shrink:0;">
+          <div class="card" style="padding:8px 10px; margin:0; background:linear-gradient(135deg, #111827 0%, #1e293b 100%); border:1px solid #1f293d; border-radius:8px; cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:8px; transition:all 0.2s;" data-act="tab" data-id="drivers">
+            <div style="display:flex; align-items:center; gap:9px; min-width:0;">
+              <div style="width:28px; height:28px; background:rgba(193,154,91,0.12); border:1px solid var(--gold); border-radius:6px; display:grid; place-items:center; color:var(--gold); font-size:13px; flex-shrink:0;">
                 ${ic('user')}
               </div>
-              <div>
-                <div style="font-size:13px; font-weight:900; color:var(--tx); letter-spacing:0.3px;">
+              <div style="min-width:0;">
+                <div style="font-size:11px; font-weight:900; color:var(--tx); letter-spacing:0.2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                   Commercial Drivers & CDL Academy
                 </div>
-                <div style="font-size:10px; color:var(--mu); margin-top:2px; font-family:monospace;">
-                  <b style="color:var(--tx);">${S.drivers.length}</b> Employed · Avg Skill <b style="color:var(--gold);">${avgSkill}★</b> · <b style="color:var(--grn);">${S.pool.length}</b> Recruits
+                <div style="font-size:9px; color:var(--mu); margin-top:1px; font-family:monospace; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                  <b style="color:var(--tx);">${S.drivers.length}</b> Employed · Avg <b style="color:var(--gold);">${avgSkill}★</b> · <b style="color:var(--grn);">${S.pool.length}</b> Recruits
                 </div>
               </div>
             </div>
-            <div style="display:flex; align-items:center; gap:6px; color:var(--gold); font-size:10px; font-weight:900; flex-shrink:0;">
-              <span>MANAGE CREW</span>
+            <div style="display:flex; align-items:center; gap:4px; color:var(--gold); font-size:9px; font-weight:900; flex-shrink:0;">
+              <span>CREW</span>
               ${ic('chev')}
             </div>
           </div>
-        </div>
-      </div>
 
-      <!-- Global Network & Regional Hubs Gateway Card -->
-      <div style="padding:0 14px 14px;">
-        <div class="card" style="padding:16px; background:#0f172a; border:1px solid var(--gold); border-radius:10px; display:flex; justify-content:space-between; align-items:center; cursor:pointer;" data-act="tab" data-id="network">
-          <div style="display:flex; align-items:center; gap:12px;">
-            <div style="width:40px; height:40px; background:var(--gold); color:#0a0f1d; border-radius:8px; display:grid; place-items:center; font-size:20px;">
-              🌐
-            </div>
-            <div>
-              <div style="font-size:13px; font-weight:900; color:var(--gold); text-transform:uppercase; letter-spacing:0.5px;">Global Network & Regional Hubs</div>
-              <div style="font-size:10px; color:var(--mu); margin-top:2px;">
-                ${(S.unlockedRegions || ['Africa']).length} Operating Regions · ${(S.depots || []).length} Depot Hubs Acquired
+          <!-- 2. Global Network & Regional Hubs Gateway Card -->
+          <div class="card" style="padding:8px 10px; margin:0; background:#0f172a; border:1px solid var(--gold); border-radius:8px; display:flex; justify-content:space-between; align-items:center; gap:8px; cursor:pointer;" data-act="tab" data-id="network">
+            <div style="display:flex; align-items:center; gap:9px; min-width:0;">
+              <div style="width:28px; height:28px; background:var(--gold); color:#0a0f1d; border-radius:6px; display:grid; place-items:center; font-size:14px; flex-shrink:0;">
+                🌐
+              </div>
+              <div style="min-width:0;">
+                <div style="font-size:11px; font-weight:900; color:var(--gold); text-transform:uppercase; letter-spacing:0.3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                  Global Network & Regional Hubs
+                </div>
+                <div style="font-size:9px; color:var(--mu); margin-top:1px; font-family:monospace; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                  ${(S.unlockedRegions || ['Africa']).length} Regions · ${(S.depots || []).length} Hubs Acquired
+                </div>
               </div>
             </div>
+            <div style="color:var(--gold); font-size:11px; flex-shrink:0;">${ic('chev')}</div>
           </div>
-          <div style="color:var(--gold); font-size:14px;">${ic('chev')}</div>
         </div>
       </div>
 

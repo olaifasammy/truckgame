@@ -120,4 +120,26 @@ describe('Journey Engine (HOS, Rest, & Incidents)', () => {
     assert.ok(incidents.length > 0, 'Expected at least one deterministic incident on neglected speed-demon run');
     assert.ok(Array.isArray(job.incidents) && job.incidents.length === incidents.length);
   });
+
+  it('timeScale (starter boost) scales distance progress and ETA proportionally', () => {
+    const t0 = 1_700_000_000_000;
+    const normalJob = makeJob(t0, { km: 300 });
+    const boostedJob = makeJob(t0, { km: 300 });
+    const truckA = makeTruck();
+    const truckB = makeTruck();
+    const driverA = { id: 1, name: 'Driver A', skill: 5, fatigue: 0, hosHours: 0 };
+    const driverB = { id: 2, name: 'Driver B', skill: 5, fatigue: 0, hosHours: 0 };
+
+    advanceJourney(normalJob, truckA, driverA, t0 + SIM_HOUR_MS * 0.25, { timeScale: 1 });
+    advanceJourney(boostedJob, truckB, driverB, t0 + SIM_HOUR_MS * 0.25, { timeScale: 6 });
+
+    assert.ok(
+      boostedJob.kmTravelled > normalJob.kmTravelled * 4,
+      `Expected boosted job (${boostedJob.kmTravelled}km) to be much further than normal (${normalJob.kmTravelled}km)`
+    );
+    assert.ok(
+      (boostedJob.etaAt - t0) < (normalJob.etaAt - t0) / 3,
+      'Expected boosted job ETA to be proportionally shorter'
+    );
+  });
 });

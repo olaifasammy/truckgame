@@ -9,6 +9,7 @@ import { LOCATIONS, RegionName } from '../../data/world';
 import { getCompanyProgression } from '../../domain/company/progression';
 import { getDailyBidDispatchQuota } from '../../domain/freight/bids/quota';
 import { renderTelematicsOverlay } from '../telematics-modal';
+import { renderOnboardingBanner } from '../../components/OnboardingBanner';
 
 action('home-toggle', d => {
   homeState.openJobId = homeState.openJobId === +(d as any).id ? null : +(d as any).id;
@@ -43,11 +44,6 @@ action('inspect-city', d => {
 
 action('close-city-inspect', () => {
   homeState.inspectCity = null;
-  refresh();
-});
-
-action('set-map-layer', d => {
-  homeState.mapLayer = (d as any).layer;
   refresh();
 });
 
@@ -120,6 +116,7 @@ export default {
     const quota = getDailyBidDispatchQuota(S);
 
     return `
+      ${renderOnboardingBanner(S)}
       ${renderMap(S)}
 
       <!-- Live Bidding & Reverse Freight Auctions Section -->

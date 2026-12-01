@@ -20,6 +20,8 @@ import { TrailerMaintenance } from './trailer-maintenance';
  */
 
 export const SIM_HOUR_MS = 277_000;
+export const FIRST_JOBS_TIME_SCALE = 6;
+export const FIRST_JOBS_BOOST_LIMIT = 2;
 const SIM_S_PER_MS = 3600 / SIM_HOUR_MS; // simulated seconds per real millisecond
 
 export type Stage = 'deadhead' | 'loading' | 'driving' | 'unloading' | 'resting' | 'refueling' | 'done';
@@ -137,20 +139,21 @@ function enterStage(a: any, stage: Stage, now: number, truck?: any) {
   a.stageStartedAt = now;
   const w = a.weight || 0;
   const repo = isRepositioning(a);
+  const scale = Math.max(1, a.timeScale || 1);
   switch (stage) {
     case 'loading':
-      a.stageEndsAt = now + (repo ? STOPS.STAGE_MS : STOPS.loadMs(w));
+      a.stageEndsAt = now + Math.round((repo ? STOPS.STAGE_MS : STOPS.loadMs(w)) / scale);
       break;
     case 'unloading':
-      a.stageEndsAt = now + (repo ? STOPS.STAGE_MS : STOPS.unloadMs(w));
+      a.stageEndsAt = now + Math.round((repo ? STOPS.STAGE_MS : STOPS.unloadMs(w)) / scale);
       break;
     case 'resting':
-      a.stageEndsAt = now + (a.restType === 'break' ? STOPS.BREAK_MS : STOPS.REST_MS);
+      a.stageEndsAt = now + Math.round((a.restType === 'break' ? STOPS.BREAK_MS : STOPS.REST_MS) / scale);
       break;
     case 'refueling': {
       const cap = tankCapacity(truck);
       const missing = clamp((cap - (a.tankL ?? 0)) / cap, 0, 1);
-      a.stageEndsAt = now + Math.round(STOPS.REFUEL_MS * (0.4 + 0.6 * missing));
+      a.stageEndsAt = now + Math.round((STOPS.REFUEL_MS * (0.4 + 0.6 * missing)) / scale);
       break;
     }
     default:
@@ -243,6 +246,7 @@ export interface JourneyHooks {
   onRest?: (driver: any, restType?: 'break' | 'full') => void;
   onRefuel?: (truck: any) => void;
   onIncident?: (incident: RoadIncident, truck: any, driver: any) => void;
+  timeScale?: number;
 }
 
 /**
@@ -250,6 +254,8 @@ export interface JourneyHooks {
  * time is sliced so stage changes, rests and fuel stops are all simulated, not skipped.
  */
 export function advanceJourney(a: any, truck: any, driver: any, now: number, hooks?: JourneyHooks) {
+  const scale = Math.max(1, hooks?.timeScale ?? a.timeScale ?? 1);
+  if (scale !== 1 && a.timeScale === undefined) a.timeScale = scale;
   ensureJourney(a, truck, now);
   let cursor = a.lastAdvanceAt ?? now;
   const total = now - cursor;
@@ -259,7 +265,7 @@ export function advanceJourney(a: any, truck: any, driver: any, now: number, hoo
     while (cursor < now && a.stage !== 'done') {
       const dt = Math.min(sliceMs, now - cursor);
       cursor += dt;
-      stepSlice(a, truck, driver, cursor, dt, hooks);
+      stepSlice(a, truck, driver, cursor, dt * scale, hooks);
     }
   }
 
@@ -295,7 +301,8 @@ function stepDock(a: any, truck: any, now: number, dt: number) {
 
 function stepRest(a: any, truck: any, driver: any, now: number) {
   const isBreak = a.restType === 'break';
-  const dur = isBreak ? STOPS.BREAK_MS : STOPS.REST_MS;
+  const scale = Math.max(1, a.timeScale || 1);
+  const dur = (isBreak ? STOPS.BREAK_MS : STOPS.REST_MS) / scale;
   const left = Math.max(0, (a.stageEndsAt ?? now) - now);
   const progress = clamp(1 - left / dur, 0, 1);
 
@@ -589,8 +596,9 @@ export function computeEta(a: any, truck: any, driver: any, now: number): EtaBre
   const dhLeft = Math.max(0, (a.dh || 0) - (a.dhTravelled || 0));
   const kmLeft = Math.max(0, (a.km || 0) - (a.kmTravelled || 0));
   const repo = isRepositioning(a);
-  const loadMs = repo ? STOPS.STAGE_MS : STOPS.loadMs(w);
-  const unloadMs = repo ? STOPS.STAGE_MS : STOPS.unloadMs(w);
+  const scale = Math.max(1, a.timeScale || 1);
+  const loadMs = (repo ? STOPS.STAGE_MS : STOPS.loadMs(w)) / scale;
+  const unloadMs = (repo ? STOPS.STAGE_MS : STOPS.unloadMs(w)) / scale;
 
   switch (stage) {
     case 'deadhead': driveKm = dhLeft + (a.km || 0); stopMs += loadMs + unloadMs; break;
@@ -610,7 +618,7 @@ export function computeEta(a: any, truck: any, driver: any, now: number): EtaBre
   plan = Math.max(25, plan);
 
   const hours = driveKm / plan;
-  const driveMs = hours * SIM_HOUR_MS;
+  const driveMs = (hours * SIM_HOUR_MS) / scale;
 
   // Rests & breaks we will have to take
   if (driver && hours > 0) {
@@ -623,7 +631,7 @@ export function computeEta(a: any, truck: any, driver: any, now: number): EtaBre
     const perBreak = 40 / rate;
     const totalBreaks = hours > untilFatigue ? 1 + Math.floor((hours - untilFatigue) / perBreak) : 0;
     const extraBreaks = Math.max(0, totalBreaks - fullRests);
-    stopMs += fullRests * STOPS.REST_MS + extraBreaks * STOPS.BREAK_MS;
+    stopMs += (fullRests * STOPS.REST_MS + extraBreaks * STOPS.BREAK_MS) / scale;
   }
 
   // Fuel stops we will have to take
@@ -636,7 +644,7 @@ export function computeEta(a: any, truck: any, driver: any, now: number): EtaBre
     const rangeKm = usable / lPerKm;
     const perTank = (cap - reserve) / lPerKm;
     const stops = driveKm > rangeKm ? 1 + Math.floor((driveKm - rangeKm) / Math.max(1, perTank)) : 0;
-    stopMs += stops * STOPS.REFUEL_MS;
+    stopMs += (stops * STOPS.REFUEL_MS) / scale;
   }
 
   return { driveKm, driveMs, stopMs, totalMs: driveMs + stopMs, planSpeedKmh: plan };

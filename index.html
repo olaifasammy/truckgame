@@ -45,7 +45,8 @@
   </style>
 
   <script>
-    // 1. Register Service Worker for offline PWA support
+    // 1. Register Service Worker for offline PWA support (skip inside native Capacitor shell)
+    if ('serviceWorker' in navigator && !window.Capacitor) {
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function() {
         navigator.serviceWorker.register('/sw.js').then(function(reg) {
