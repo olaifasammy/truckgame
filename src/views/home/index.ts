@@ -120,7 +120,7 @@ export default {
       ${renderMap(S)}
 
       <!-- Live Bidding & Reverse Freight Auctions Section -->
-      <div class="sec" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:6px;">
+      <div id="auctions-section" class="sec" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:6px;">
         <div style="font-size:11px; font-weight:800; color:var(--gold); letter-spacing:1px; text-transform:uppercase;">
           LIVE BID AUCTIONS (${filteredAuctions.length})
         </div>

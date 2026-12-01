@@ -139,7 +139,7 @@ export function syncLeafletMap(S: any) {
       preferCanvas: true
     });
 
-    L.control.zoom({ position: 'topright' }).addTo(leafletMapInstance);
+    L.control.zoom({ position: 'bottomright' }).addTo(leafletMapInstance);
     leafletLinesGroup = L.layerGroup().addTo(leafletMapInstance);
     leafletMarkersGroup = L.layerGroup().addTo(leafletMapInstance);
 
@@ -448,7 +448,9 @@ export function syncLeafletMap(S: any) {
 export function renderMap(S: any) {
   const oj = S.jobs.find((j: any) => j.id === homeState.openJobId);
   const mapStyle = homeState.mapStyle || 'dark';
-  const mapHeight = homeState.mapExpanded ? 'max(520px, calc(100vh - 180px))' : '270px';
+  const mapHeight = homeState.mapExpanded ? 'max(580px, calc(100vh - 165px))' : 'clamp(400px, 56vh, 560px)';
+  const activeCount = (S.active || []).length;
+  const auctionCount = (S.auctions || []).length;
 
   // Trigger map sync and invalidateSize after height transition
   setTimeout(() => {
@@ -459,34 +461,28 @@ export function renderMap(S: any) {
   }, 50);
 
   return `
-    <div class="mapc" style="background:#080d1a; border:1px solid #1e293b; border-radius:12px; margin-bottom:14px; overflow:hidden; box-shadow:0 12px 36px rgba(0,0,0,0.5);">
-      <div class="maph" style="padding:9px 12px; background:linear-gradient(180deg, #111827 0%, #0b1120 100%); border-bottom:1px solid #1e293b; display:flex; justify-content:space-between; align-items:center; gap:8px;">
-        <div style="display:flex; align-items:center; gap:8px;">
-          <span style="width:8px; height:8px; border-radius:50%; background:#10b981; display:inline-block;" class="map-pulse"></span>
-          <span style="font-size:10px; font-weight:900; color:var(--gold); letter-spacing:1px; text-transform:uppercase;">
-            LIVE TELEMATICS
-          </span>
-        </div>
-        <div style="display:flex; align-items:center; gap:6px;">
-          <span style="font-size:9px; color:#cbd5e1; font-family:monospace; background:rgba(15,23,42,0.8); padding:2px 6px; border-radius:4px; border:1px solid #1e293b;">
-            ${oj ? `${oj.from} → ${oj.to}` : `${(S.active || []).length} EN ROUTE`}
-          </span>
-          <button class="btn alt" style="padding:2px 7px; font-size:9px; border-radius:4px;" data-act="toggle-map-expand" title="Expand / Collapse Map">${homeState.mapExpanded ? '⤢ COMPACT' : '⤢ EXPAND'}</button>
-        </div>
-      </div>
-
-      <div style="display:flex; justify-content:flex-end; align-items:center; gap:6px; padding:6px 10px; background:#0b1120; border-bottom:1px solid #1e293b;">
-        <div style="display:flex; gap:4px; flex-shrink:0;">
-          <button class="btn ${mapStyle === 'dark' ? 'gold' : 'alt'}" style="padding:3px 7px; font-size:9px; border-radius:4px;" data-act="set-map-style" data-style="dark">🗺️ DARK</button>
-          <button class="btn ${mapStyle === 'satellite' ? 'gold' : 'alt'}" style="padding:3px 7px; font-size:9px; border-radius:4px;" data-act="set-map-style" data-style="satellite">⛰️ TOPO</button>
-        </div>
-      </div>
-
+    <div class="mapc" style="position:relative; background:#080d1a; border:1px solid rgba(148,163,184,0.14); border-radius:18px; margin-bottom:16px; overflow:hidden; box-shadow:0 16px 40px rgba(0,0,0,0.45);">
       <div style="position:relative;">
         <div id="leaflet-map-container" style="width: 100%; height: ${mapHeight}; background: #080d1a; transition: height 0.2s ease;"></div>
-        <div style="position:absolute; bottom:8px; left:8px; z-index:450; pointer-events:none; background:rgba(8,13,26,0.78); backdrop-filter:blur(4px); border:1px solid rgba(148,163,184,0.2); border-radius:6px; padding:3px 8px; font-size:8.5px; color:#94a3b8; font-family:monospace;">
-          Zoom in for city names · Tap any node to inspect
+
+        <!-- Top-Left Floating App Controls -->
+        <div style="position:absolute; top:12px; left:12px; z-index:460; display:flex; align-items:center; gap:6px;">
+          <button class="btn ${mapStyle === 'dark' ? 'gold' : 'alt'}" style="padding:7px 11px; font-size:11px; font-weight:800; border-radius:999px; box-shadow:0 6px 18px rgba(0,0,0,0.45); backdrop-filter:blur(8px);" data-act="set-map-style" data-style="${mapStyle === 'dark' ? 'satellite' : 'dark'}">${mapStyle === 'dark' ? '🗺️ DARK' : '⛰️ TOPO'}</button>
+          <button class="btn alt" style="padding:7px 11px; font-size:11px; font-weight:800; border-radius:999px; box-shadow:0 6px 18px rgba(0,0,0,0.45); backdrop-filter:blur(8px);" data-act="toggle-map-expand" title="Expand / Collapse Map">${homeState.mapExpanded ? '⤡ COMPACT' : '⤢ EXPAND'}</button>
         </div>
+
+        <!-- Top-Right Floating Live Fleet Status Pill -->
+        <div style="position:absolute; top:12px; right:12px; z-index:460; display:flex; align-items:center; gap:7px; background:rgba(11,17,32,0.88); backdrop-filter:blur(10px); border:1px solid rgba(16,185,129,0.35); border-radius:999px; padding:7px 12px; box-shadow:0 6px 20px rgba(0,0,0,0.45);">
+          <span style="width:8px; height:8px; border-radius:50%; background:#10b981; display:inline-block;" class="map-pulse"></span>
+          <span style="font-size:11px; font-weight:800; color:#f8fafc; letter-spacing:0.3px;">
+            ${oj ? `${oj.from} → ${oj.to}` : `${activeCount} EN ROUTE`}
+          </span>
+        </div>
+
+        <!-- Bottom-Left Floating Auctions Jump Pill -->
+        <button onclick="document.getElementById('auctions-section')?.scrollIntoView({behavior:'smooth'})" style="position:absolute; bottom:12px; left:12px; z-index:460; display:flex; align-items:center; gap:6px; background:rgba(15,23,42,0.9); backdrop-filter:blur(10px); border:1px solid rgba(245,158,11,0.4); border-radius:999px; padding:7px 13px; font-size:11px; font-weight:800; color:#fbbf24; box-shadow:0 6px 18px rgba(0,0,0,0.45); cursor:pointer;">
+          📋 Auctions (${auctionCount}) ↓
+        </button>
       </div>
 
       ${renderCityInspectPanel(S)}
