@@ -1,6 +1,7 @@
 import { Truck, TruckModel } from '../trucks/trucks.types';
 import { Driver } from '../drivers/drivers.types';
 import { TRUCK_MODELS } from '../trucks/trucks.data';
+import { evKwhPer100km, isElectricTruckModel } from '../trucks/ev-charging';
 
 /**
  * NexHaul Physics Engine - Phase 1: Mechanical Foundation
@@ -93,29 +94,51 @@ export function fuelPer100km(truck: any, context: PhysicsContext, speedKmh: numb
   const model = TRUCK_MODELS[truck?.modelId] as any;
   const trailerType = context.trailerType ?? truck?.trailer;
   const trailerTareKg = getTrailerTareKg(trailerType);
+  const road = ROAD_COEFFS[context.roadType || 'asphalt'] || ROAD_COEFFS.asphalt;
+  const tireHealth = getComponentHealth(truck, 'tires', 'tireHealth');
+  const cdaMod = trailerType ? (TRAILER_CDA_MOD[trailerType] ?? 1.0) : 0.72;
+  const upgrades = truck?.upgrades || {};
+
+  if (isElectricTruckModel(model)) {
+    const modelWeightKg = (model?.baseWeight ? model.baseWeight * 1000 : model?.weight) || 9500;
+    return evKwhPer100km(
+      modelWeightKg,
+      {
+        cargoWeightKg: context.cargoWeightKg,
+        gradientPct: context.gradientPct,
+        weatherCoeff: context.weatherCoeff,
+        roadRollingResistance: road.rollingResistance,
+        trailerType,
+        trailerTareKg,
+        cdaMod,
+        tireHealthPct: tireHealth,
+        ecoTuningLevel: Number(upgrades.ecoTuning) || 0,
+        axleRatio: upgrades.axleRatio,
+        tireCompound: upgrades.tireCompound
+      },
+      speedKmh
+    );
+  }
+
   const totalMassKg = (model?.weight || 8000) + trailerTareKg + context.cargoWeightKg;
   const base = model?.stats?.fuelConsumption || 32;
   const loadFactor = (totalMassKg / 10000) * 1.5;
   const gradeFactor = context.gradientPct > 0 ? context.gradientPct * 4 : 0;
 
-  const road = ROAD_COEFFS[context.roadType || 'asphalt'] || ROAD_COEFFS.asphalt;
-
-  const tireHealth = getComponentHealth(truck, 'tires', 'tireHealth') / 100;
+  const tireHealthNorm = tireHealth / 100;
   const airFilterHealth = getComponentHealth(truck, 'airFilter') / 100;
   const fuelFilterHealth = getComponentHealth(truck, 'fuelFilter') / 100;
   const engineHealth = getComponentHealth(truck, 'engine', 'engineHealth') / 100;
 
   const weatherCoeff = Math.max(0.4, Math.min(1.0, context.weatherCoeff ?? 1.0));
   const weatherRollPenalty = 1 + (1 - weatherCoeff) * 0.45;
-  const tireRollPenalty = 1 + (1 - tireHealth) * 0.25;
+  const tireRollPenalty = 1 + (1 - tireHealthNorm) * 0.25;
   const roadPenalty = road.rollingResistance;
-  const cdaMod = trailerType ? (TRAILER_CDA_MOD[trailerType] ?? 1.0) : 0.72;
   const efficiencyPenalty = 1 + (1 - airFilterHealth) * 0.08 + (1 - fuelFilterHealth) * 0.08 + (1 - engineHealth) * 0.12;
 
   const speedFactor = Math.max(0.6, (speedKmh / 80) ** 2);
 
   // Dynamic Upgrade Effects on Fuel Economy
-  const upgrades = truck.upgrades || {};
   const ecoLevel = Math.max(0, Math.min(3, Number(upgrades.ecoTuning) || 0));
   const chipLevel = Math.max(0, Math.min(3, Number(upgrades.performanceChip) || 0));
   const ecoFuelMod = 1 - ecoLevel * 0.05; // -5% fuel burn per Eco-Tuning level
@@ -250,8 +273,8 @@ export function calculateMechanicalLimits(
     mechanicalMod *= 0.9;
   }
 
-  // Dirty air/fuel filters starve engine at high load
-  if (airFilterHealth < 50 || fuelFilterHealth < 50) {
+  // Dirty air/fuel filters starve diesel engines at high load (not applicable to BEVs)
+  if (!isElectricTruckModel(model) && (airFilterHealth < 50 || fuelFilterHealth < 50)) {
     mechanicalMod *= 0.94;
   }
 

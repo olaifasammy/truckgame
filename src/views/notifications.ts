@@ -74,8 +74,8 @@ function renderItem(n: Notification) {
 
   return `
     <div class="note-row ${n.read ? 'read' : 'unread'} ${isExpanded ? 'expanded' : ''}" 
-         style="background: ${n.read ? 'rgba(255,255,255,0.02)' : 'rgba(255,255,255,0.05)'}; 
-                border: 1px solid ${isSelected ? 'var(--gold)' : (n.read ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.15)')}; 
+         style="background: ${n.read ? 'rgba(255,255,255,0.02)' : 'var(--line)'}; 
+                border: 1px solid ${isSelected ? 'var(--gold)' : (n.read ? 'var(--line)' : 'var(--line)')}; 
                 border-radius: 8px; margin-bottom: 8px; transition: all 0.2s; position: relative; overflow: hidden;">
       
       <div style="display: flex; align-items: center; padding: 12px 16px; gap: 12px; cursor: pointer;" data-act="note-expand" data-id="${n.id}">
@@ -91,7 +91,7 @@ function renderItem(n: Notification) {
             <div style="font-weight: 700; color: ${n.read ? 'var(--mu)' : 'var(--tx)'}; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
               ${n.priority > 0 ? (n.priority === 2 ? '🚨 ' : '⚠️ ') : ''}${n.title}
             </div>
-            <div style="font-size: 10px; color: var(--mu); font-family: monospace; flex-shrink: 0;">${fmt.time(n.at)}</div>
+            <div style="font-size: 10px; color: var(--mu); font-family:var(--font-mono); flex-shrink: 0;">${fmt.time(n.at)}</div>
           </div>
           <div style="font-size: 12px; color: ${n.read ? 'rgba(255,255,255,0.3)' : 'var(--mu)'}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px;">
             ${n.msg}
@@ -104,7 +104,7 @@ function renderItem(n: Notification) {
       </div>
 
       ${isExpanded ? `
-        <div style="padding: 0 16px 16px 46px; border-top: 1px solid rgba(255,255,255,0.05); margin-top: -4px;">
+        <div style="padding: 0 16px 16px 46px; border-top: 1px solid var(--line); margin-top: -4px;">
           <div style="padding-top: 12px; font-size: 13px; color: var(--tx); line-height: 1.6; white-space: pre-wrap;">
             ${n.body || n.msg}
           </div>
@@ -112,7 +112,7 @@ function renderItem(n: Notification) {
           <div style="display: flex; gap: 12px; margin-top: 16px;">
             <button class="btn" style="padding: 4px 12px; font-size: 10px; font-weight: 800; background: rgba(239,68,68,0.1); color: #ef4444; border: 1px solid rgba(239,68,68,0.2);" data-act="note-delete" data-id="${n.id}">DELETE MESSAGE</button>
             <div style="flex: 1;"></div>
-            <span style="font-size: 10px; color: var(--mu); font-family: monospace; align-self: center;">Ref ID: ${n.id} · Origin: ${n.type.toUpperCase()}</span>
+            <span style="font-size: 10px; color: var(--mu); font-family:var(--font-mono); align-self: center;">Ref ID: ${n.id} · Origin: ${n.type.toUpperCase()}</span>
           </div>
         </div>
       ` : ''}
@@ -134,10 +134,10 @@ export default {
         <div style="display: flex; flex-direction: column; gap: 12px;">
           <div>
             <h2 style="margin: 0; font-size: 22px; font-weight: 900; letter-spacing: -0.5px; color: var(--tx);">Company Communications</h2>
-            <p style="margin: 4px 0 0; color: var(--mu); font-size: 12px; font-family: monospace;">${unreadCount} UNREAD LOGS · ${notes.length} TOTAL ARCHIVED</p>
+            <p style="margin: 4px 0 0; color: var(--mu); font-size: 12px; font-family:var(--font-mono);">${unreadCount} UNREAD LOGS · ${notes.length} TOTAL ARCHIVED</p>
           </div>
           
-          <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: rgba(255,255,255,0.03); padding: 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
+          <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background:var(--s2); padding: 8px; border-radius: 8px; border: 1px solid var(--line);">
             <button class="btn alt" style="padding: 6px 12px; font-size: 10px; font-weight: 800; display: flex; align-items: center; gap: 6px;" data-act="note-sel-all">
                <div style="width: 14px; height: 14px; border: 2px solid ${allSelected ? 'var(--gold)' : 'rgba(255,255,255,0.3)'}; border-radius: 3px; display: grid; place-items: center; background: ${allSelected ? 'var(--gold)' : 'transparent'};">
                  ${allSelected ? `<span style="color: black; font-size: 10px; font-weight: 900;">✓</span>` : ''}
@@ -146,11 +146,11 @@ export default {
             </button>
 
             ${selectedIds.size > 0 ? `
-              <div style="height: 20px; width: 1px; background: rgba(255,255,255,0.1); margin: 0 4px;" class="hide-mobile"></div>
+              <div style="height: 20px; width: 1px; background:var(--s2); margin: 0 4px;" class="hide-mobile"></div>
               <button class="btn alt" style="padding: 6px 12px; font-size: 10px; font-weight: 800; color: var(--grn);" data-act="note-read-selected">MARK READ</button>
               <button class="btn alt" style="padding: 6px 12px; font-size: 10px; font-weight: 800; color: #ef4444;" data-act="note-delete-selected">DELETE (${selectedIds.size})</button>
             ` : `
-              <div class="hide-mobile" style="font-size: 9px; color: var(--mu); margin-left: 4px; font-family: monospace;">SELECT MESSAGES FOR BATCH PROCESSING</div>
+              <div class="hide-mobile" style="font-size: 9px; color: var(--mu); margin-left: 4px; font-family:var(--font-mono);">SELECT MESSAGES FOR BATCH PROCESSING</div>
             `}
           </div>
         </div>
@@ -161,15 +161,15 @@ export default {
           <div style="padding: 80px 20px; text-align: center; background: rgba(255,255,255,0.01); border: 1px dashed rgba(255,255,255,0.1); border-radius: 12px;">
             <div style="font-size: 48px; margin-bottom: 16px; filter: grayscale(1);">📩</div>
             <div style="font-weight: 800; color: var(--tx); font-size: 16px;">Secure Inbox Empty</div>
-            <div style="font-size: 12px; color: var(--mu); margin-top: 4px; font-family: monospace;">ALL CORPORATE COMMUNICATIONS ARCHIVED OR PURGED.</div>
+            <div style="font-size: 12px; color: var(--mu); margin-top: 4px; font-family:var(--font-mono);">ALL CORPORATE COMMUNICATIONS ARCHIVED OR PURGED.</div>
           </div>
         ` : notes.map((n: any) => renderItem(n)).join('')}
       </div>
 
       <style>
-        .note-row:hover { background: rgba(255,255,255,0.08) !important; }
+        .note-row:hover { background:var(--s2) !important; }
         .note-row.unread { border-left: 3px solid var(--gold) !important; }
-        .note-row.expanded { background: rgba(255,255,255,0.07) !important; }
+        .note-row.expanded { background:var(--s2) !important; }
         @media (max-width: 480px) {
           .hide-mobile { display: none !important; }
           .note-row { border-radius: 0 !important; margin-left: -16px; margin-right: -16px; border-left: 0; border-right: 0; }

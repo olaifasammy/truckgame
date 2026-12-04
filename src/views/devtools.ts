@@ -436,54 +436,54 @@ export default {
       <div style="padding:14px 14px 88px; display:flex; flex-direction:column; gap:12px; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
         
         <!-- Header Console Banner -->
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; background:#0a0f1d; border:1px solid #1e293b; border-radius:12px; padding:12px 14px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; background:var(--bg); border:1px solid var(--line); border-radius:12px; padding:12px 14px;">
           <div style="display:flex; align-items:center; gap:12px;">
             <button type="button" class="btn alt" style="padding:6px 12px; font-size:10px; font-weight:800;" data-act="tab" data-id="company">← HQ</button>
             <div>
-              <div style="font-size:13px; font-weight:900; color:var(--gold); letter-spacing:0.8px; font-family:monospace; display:flex; align-items:center; gap:6px;">
+              <div style="font-size:13px; font-weight:900; color:var(--gold); letter-spacing:0.8px; font-family:var(--font-mono); display:flex; align-items:center; gap:6px;">
                 <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#22c55e; box-shadow:0 0 8px #22c55e;"></span>
                 DEVELOPER CONSOLE &amp; DIAGNOSTICS
               </div>
-              <div style="font-size:9px; color:var(--mu); font-family:monospace; margin-top:2px;">REAL-TIME SIMULATION ENGINE CONTROLLER</div>
+              <div style="font-size:9px; color:var(--mu); font-family:var(--font-mono); margin-top:2px;">REAL-TIME SIMULATION ENGINE CONTROLLER</div>
             </div>
           </div>
-          <span style="font-size:10px; font-family:monospace; color:#38bdf8; background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.3); padding:4px 8px; border-radius:6px; font-weight:700;">
+          <span style="font-size:10px; font-family:var(--font-mono); color:var(--blu); background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.3); padding:4px 8px; border-radius:6px; font-weight:700;">
             ${saveKb} KB
           </span>
         </div>
 
         <!-- Telemetry Snapshot Cards -->
         <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:8px;">
-          <div style="background:#080c16; border:1px solid #1e293b; border-radius:8px; padding:8px 10px;">
-            <div style="font-size:8px; color:var(--mu); font-family:monospace; font-weight:700;">CASH BALANCE</div>
-            <div style="font-size:12px; font-weight:900; color:#22c55e; font-family:monospace; margin-top:2px;">$${Math.round(S.money || 0).toLocaleString()}</div>
+          <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 10px;">
+            <div style="font-size:8px; color:var(--mu); font-family:var(--font-mono); font-weight:700;">CASH BALANCE</div>
+            <div style="font-size:12px; font-weight:900; color:#22c55e; font-family:var(--font-mono); margin-top:2px;">$${Math.round(S.money || 0).toLocaleString()}</div>
           </div>
-          <div style="background:#080c16; border:1px solid #1e293b; border-radius:8px; padding:8px 10px;">
-            <div style="font-size:8px; color:var(--mu); font-family:monospace; font-weight:700;">BONDS / XP</div>
-            <div style="font-size:12px; font-weight:900; color:var(--gold); font-family:monospace; margin-top:2px;">${S.coins || 0} / ${(S.xp || 0).toLocaleString()}</div>
+          <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 10px;">
+            <div style="font-size:8px; color:var(--mu); font-family:var(--font-mono); font-weight:700;">BONDS / XP</div>
+            <div style="font-size:12px; font-weight:900; color:var(--gold); font-family:var(--font-mono); margin-top:2px;">${S.coins || 0} / ${(S.xp || 0).toLocaleString()}</div>
           </div>
-          <div style="background:#080c16; border:1px solid #1e293b; border-radius:8px; padding:8px 10px;">
-            <div style="font-size:8px; color:var(--mu); font-family:monospace; font-weight:700;">FLEET / DISPATCH</div>
-            <div style="font-size:12px; font-weight:900; color:#38bdf8; font-family:monospace; margin-top:2px;">${(S.fleet || []).length} / ${(S.active || []).length}</div>
+          <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 10px;">
+            <div style="font-size:8px; color:var(--mu); font-family:var(--font-mono); font-weight:700;">FLEET / DISPATCH</div>
+            <div style="font-size:12px; font-weight:900; color:var(--blu); font-family:var(--font-mono); margin-top:2px;">${(S.fleet || []).length} / ${(S.active || []).length}</div>
           </div>
-          <div style="background:#080c16; border:1px solid #1e293b; border-radius:8px; padding:8px 10px;">
-            <div style="font-size:8px; color:var(--mu); font-family:monospace; font-weight:700;">HUBS / DRIVERS</div>
-            <div style="font-size:12px; font-weight:900; color:var(--tx); font-family:monospace; margin-top:2px;">${(S.depots || []).length} / ${(S.drivers || []).length}</div>
+          <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 10px;">
+            <div style="font-size:8px; color:var(--mu); font-family:var(--font-mono); font-weight:700;">HUBS / DRIVERS</div>
+            <div style="font-size:12px; font-weight:900; color:var(--tx); font-family:var(--font-mono); margin-top:2px;">${(S.depots || []).length} / ${(S.drivers || []).length}</div>
           </div>
         </div>
 
         <!-- Developer Sub-Tabs -->
-        <div style="display:flex; border-bottom:1px solid #1e293b; gap:4px; margin-top:4px;">
-          <button type="button" class="btn ${activeDevTab === 'terminal' ? '' : 'alt'}" style="font-size:10px; font-weight:800; padding:8px 14px; font-family:monospace;" data-act="dev-set-tab" data-tab="terminal">
+        <div style="display:flex; border-bottom:1px solid var(--line); gap:4px; margin-top:4px;">
+          <button type="button" class="btn ${activeDevTab === 'terminal' ? '' : 'alt'}" style="font-size:10px; font-weight:800; padding:8px 14px; font-family:var(--font-mono);" data-act="dev-set-tab" data-tab="terminal">
             >_ CLI Terminal
           </button>
-          <button type="button" class="btn ${activeDevTab === 'cheats' ? '' : 'alt'}" style="font-size:10px; font-weight:800; padding:8px 14px; font-family:monospace;" data-act="dev-set-tab" data-tab="cheats">
+          <button type="button" class="btn ${activeDevTab === 'cheats' ? '' : 'alt'}" style="font-size:10px; font-weight:800; padding:8px 14px; font-family:var(--font-mono);" data-act="dev-set-tab" data-tab="cheats">
             ⚡ Quick Cheats
           </button>
-          <button type="button" class="btn ${activeDevTab === 'inspector' ? '' : 'alt'}" style="font-size:10px; font-weight:800; padding:8px 14px; font-family:monospace;" data-act="dev-set-tab" data-tab="inspector">
+          <button type="button" class="btn ${activeDevTab === 'inspector' ? '' : 'alt'}" style="font-size:10px; font-weight:800; padding:8px 14px; font-family:var(--font-mono);" data-act="dev-set-tab" data-tab="inspector">
             🔍 State Inspector
           </button>
-          <button type="button" class="btn ${activeDevTab === 'save' ? '' : 'alt'}" style="font-size:10px; font-weight:800; padding:8px 14px; font-family:monospace;" data-act="dev-set-tab" data-tab="save">
+          <button type="button" class="btn ${activeDevTab === 'save' ? '' : 'alt'}" style="font-size:10px; font-weight:800; padding:8px 14px; font-family:var(--font-mono);" data-act="dev-set-tab" data-tab="save">
             💾 Save &amp; PWA
           </button>
         </div>
@@ -498,34 +498,34 @@ export default {
                 placeholder="Enter command (e.g. 'cash 500000', 'unlock hubs', 'spawn tesla_semi ROTTERDAM curtain')..."
                 value="${cliInputText.replace(/"/g, '&quot;')}"
                 data-act="dev-cli-input"
-                style="flex:1; background:#000000; border:1px solid #334155; border-radius:8px; padding:10px 12px; font-size:11px; font-family:monospace; color:#38bdf8; outline:none;"
+                style="flex:1; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px 12px; font-size:11px; font-family:var(--font-mono); color:var(--blu); outline:none;"
               />
-              <button type="button" class="btn" style="padding:0 16px; font-size:11px; font-family:monospace; font-weight:800;" data-act="dev-cli-run">EXECUTE</button>
+              <button type="button" class="btn" style="padding:0 16px; font-size:11px; font-family:var(--font-mono); font-weight:800;" data-act="dev-cli-run">EXECUTE</button>
             </form>
 
             <!-- Quick Command Shortcut Chips -->
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              <span style="font-size:9px; font-family:monospace; color:var(--mu); align-self:center;">QUICK RUN:</span>
-              <button type="button" class="btn alt" style="padding:3px 8px; font-size:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="cash 1000000">+$1M Cash</button>
-              <button type="button" class="btn alt" style="padding:3px 8px; font-size:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="bonds 100">+100 Bonds</button>
-              <button type="button" class="btn alt" style="padding:3px 8px; font-size:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="unlock hubs">Unlock All Hubs</button>
-              <button type="button" class="btn alt" style="padding:3px 8px; font-size:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="unlock permits">Unlock All Permits</button>
-              <button type="button" class="btn alt" style="padding:3px 8px; font-size:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="heal fleet">Heal Fleet</button>
-              <button type="button" class="btn alt" style="padding:3px 8px; font-size:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="complete jobs">Finish All Dispatches</button>
-              <button type="button" class="btn alt" style="padding:3px 8px; font-size:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="scenario empire">Scenario: Empire</button>
-              <button type="button" class="btn alt" style="padding:3px 8px; font-size:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="clear">Clear Output</button>
+              <span style="font-size:9px; font-family:var(--font-mono); color:var(--mu); align-self:center;">QUICK RUN:</span>
+              <button type="button" class="btn alt" style="padding:3px 8px; font-size:9px; font-family:var(--font-mono);" data-act="dev-cli-chip" data-cmd="cash 1000000">+$1M Cash</button>
+              <button type="button" class="btn alt" style="padding:3px 8px; font-size:9px; font-family:var(--font-mono);" data-act="dev-cli-chip" data-cmd="bonds 100">+100 Bonds</button>
+              <button type="button" class="btn alt" style="padding:3px 8px; font-size:9px; font-family:var(--font-mono);" data-act="dev-cli-chip" data-cmd="unlock hubs">Unlock All Hubs</button>
+              <button type="button" class="btn alt" style="padding:3px 8px; font-size:9px; font-family:var(--font-mono);" data-act="dev-cli-chip" data-cmd="unlock permits">Unlock All Permits</button>
+              <button type="button" class="btn alt" style="padding:3px 8px; font-size:9px; font-family:var(--font-mono);" data-act="dev-cli-chip" data-cmd="heal fleet">Heal Fleet</button>
+              <button type="button" class="btn alt" style="padding:3px 8px; font-size:9px; font-family:var(--font-mono);" data-act="dev-cli-chip" data-cmd="complete jobs">Finish All Dispatches</button>
+              <button type="button" class="btn alt" style="padding:3px 8px; font-size:9px; font-family:var(--font-mono);" data-act="dev-cli-chip" data-cmd="scenario empire">Scenario: Empire</button>
+              <button type="button" class="btn alt" style="padding:3px 8px; font-size:9px; font-family:var(--font-mono);" data-act="dev-cli-chip" data-cmd="clear">Clear Output</button>
             </div>
 
             <!-- Terminal Output Log -->
-            <div style="background:#020617; border:1px solid #1e293b; border-radius:10px; padding:12px; height:280px; overflow-y:auto; display:flex; flex-direction:column-reverse; gap:6px; font-family:monospace; font-size:10px;">
+            <div style="background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:12px; height:280px; overflow-y:auto; display:flex; flex-direction:column-reverse; gap:6px; font-family:var(--font-mono); font-size:10px;">
               ${logHistory.map(entry => {
                 const color =
-                  entry.type === 'cmd' ? '#38bdf8' :
+                  entry.type === 'cmd' ? 'var(--blu)' :
                   entry.type === 'success' ? '#22c55e' :
                   entry.type === 'err' ? '#ef4444' : '#cbd5e1';
                 return `
                   <div style="display:flex; gap:8px; line-height:1.4;">
-                    <span style="color:#64748b; font-size:9px; shrink:0;">[${entry.ts}]</span>
+                    <span style="color:var(--mu); font-size:9px; shrink:0;">[${entry.ts}]</span>
                     <span style="color:${color}; word-break:break-word;">${entry.text.replace(/</g, '&lt;')}</span>
                   </div>
                 `;
@@ -538,39 +538,39 @@ export default {
         ${activeDevTab === 'cheats' ? `
           <div style="display:flex; flex-direction:column; gap:12px;">
             <!-- Economy & Progression -->
-            <div class="card" style="background:#0b101d; border:1px solid #1e293b; border-radius:10px; padding:12px;">
-              <div style="font-size:10px; font-weight:800; color:var(--gold); font-family:monospace; margin-bottom:10px; letter-spacing:0.5px;">ECONOMY &amp; REPUTATION</div>
+            <div class="card" style="background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:12px;">
+              <div style="font-size:10px; font-weight:800; color:var(--gold); font-family:var(--font-mono); margin-bottom:10px; letter-spacing:0.5px;">ECONOMY &amp; REPUTATION</div>
               <div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:8px;">
-                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="cash 100000">+$100,000 Cash</button>
-                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="cash 1000000">+$1,000,000 Cash</button>
-                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="bonds 50">+50 Fleet Bonds</button>
-                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="bonds 500">+500 Fleet Bonds</button>
-                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="xp 2000">+2,000 XP</button>
-                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="rep 100">Set Max Reputation (100)</button>
+                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:var(--font-mono);" data-act="dev-cli-chip" data-cmd="cash 100000">+$100,000 Cash</button>
+                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:var(--font-mono);" data-act="dev-cli-chip" data-cmd="cash 1000000">+$1,000,000 Cash</button>
+                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:var(--font-mono);" data-act="dev-cli-chip" data-cmd="bonds 50">+50 Fleet Bonds</button>
+                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:var(--font-mono);" data-act="dev-cli-chip" data-cmd="bonds 500">+500 Fleet Bonds</button>
+                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:var(--font-mono);" data-act="dev-cli-chip" data-cmd="xp 2000">+2,000 XP</button>
+                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:var(--font-mono);" data-act="dev-cli-chip" data-cmd="rep 100">Set Max Reputation (100)</button>
               </div>
             </div>
 
             <!-- Fleet, Drivers & World -->
-            <div class="card" style="background:#0b101d; border:1px solid #1e293b; border-radius:10px; padding:12px;">
-              <div style="font-size:10px; font-weight:800; color:var(--gold); font-family:monospace; margin-bottom:10px; letter-spacing:0.5px;">FLEET, DRIVERS &amp; HUBS</div>
+            <div class="card" style="background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:12px;">
+              <div style="font-size:10px; font-weight:800; color:var(--gold); font-family:var(--font-mono); margin-bottom:10px; letter-spacing:0.5px;">FLEET, DRIVERS &amp; HUBS</div>
               <div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:8px;">
-                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="heal fleet">Heal &amp; Refuel All Trucks</button>
-                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="heal drivers">Reset Drivers Fatigue &amp; Stress</button>
-                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="max drivers">Upgrade All Drivers to 5.0 Rating</button>
-                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="unlock hubs">Unlock All 25 Regional Hubs</button>
-                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="unlock permits">Unlock All Transport Permits</button>
-                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="replenish">Replenish Freight Contracts</button>
-                <button type="button" class="btn" style="grid-column:1 / -1; font-size:10px; padding:10px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="complete jobs">Complete All Active Dispatches (${(S.active || []).length})</button>
+                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:var(--font-mono);" data-act="dev-cli-chip" data-cmd="heal fleet">Heal &amp; Refuel All Trucks</button>
+                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:var(--font-mono);" data-act="dev-cli-chip" data-cmd="heal drivers">Reset Drivers Fatigue &amp; Stress</button>
+                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:var(--font-mono);" data-act="dev-cli-chip" data-cmd="max drivers">Upgrade All Drivers to 5.0 Rating</button>
+                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:var(--font-mono);" data-act="dev-cli-chip" data-cmd="unlock hubs">Unlock All 25 Regional Hubs</button>
+                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:var(--font-mono);" data-act="dev-cli-chip" data-cmd="unlock permits">Unlock All Transport Permits</button>
+                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:var(--font-mono);" data-act="dev-cli-chip" data-cmd="replenish">Replenish Freight Contracts</button>
+                <button type="button" class="btn" style="grid-column:1 / -1; font-size:10px; padding:10px; font-family:var(--font-mono);" data-act="dev-cli-chip" data-cmd="complete jobs">Complete All Active Dispatches (${(S.active || []).length})</button>
               </div>
             </div>
 
             <!-- Preset Scenarios -->
-            <div class="card" style="background:#0b101d; border:1px solid #1e293b; border-radius:10px; padding:12px;">
-              <div style="font-size:10px; font-weight:800; color:var(--gold); font-family:monospace; margin-bottom:10px; letter-spacing:0.5px;">PRESET SCENARIOS</div>
+            <div class="card" style="background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:12px;">
+              <div style="font-size:10px; font-weight:800; color:var(--gold); font-family:var(--font-mono); margin-bottom:10px; letter-spacing:0.5px;">PRESET SCENARIOS</div>
               <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px;">
-                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="scenario empire">👑 Logistics Empire</button>
-                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:monospace;" data-act="dev-cli-chip" data-cmd="scenario ev">⚡ EV Megawatt Fleet</button>
-                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:monospace; border-color:rgba(239,68,68,0.4); color:#ef4444;" data-act="dev-cli-chip" data-cmd="scenario crisis">⚠️ Fleet Crisis Test</button>
+                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:var(--font-mono);" data-act="dev-cli-chip" data-cmd="scenario empire">👑 Logistics Empire</button>
+                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:var(--font-mono);" data-act="dev-cli-chip" data-cmd="scenario ev">⚡ EV Megawatt Fleet</button>
+                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:var(--font-mono); border-color:rgba(239,68,68,0.4); color:#ef4444;" data-act="dev-cli-chip" data-cmd="scenario crisis">⚠️ Fleet Crisis Test</button>
               </div>
             </div>
           </div>
@@ -585,34 +585,34 @@ export default {
                 placeholder="Filter state keys or values (e.g. 'fleet', 'depots', 'crypto', 'insurance')..."
                 value="${stateSearchQuery.replace(/"/g, '&quot;')}"
                 data-act="dev-state-search"
-                style="flex:1; background:#000000; border:1px solid #334155; border-radius:8px; padding:8px 12px; font-size:11px; font-family:monospace; color:var(--tx); outline:none;"
+                style="flex:1; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 12px; font-size:11px; font-family:var(--font-mono); color:var(--tx); outline:none;"
               />
-              <button type="button" class="btn alt" style="font-size:10px; padding:0 12px; font-family:monospace;" data-act="dev-copy-json">Copy JSON</button>
+              <button type="button" class="btn alt" style="font-size:10px; padding:0 12px; font-family:var(--font-mono);" data-act="dev-copy-json">Copy JSON</button>
             </div>
-            <pre style="margin:0; max-height:420px; overflow:auto; background:#020617; border:1px solid #1e293b; border-radius:10px; padding:12px; font-size:10px; color:#cbd5e1; font-family:monospace; white-space:pre-wrap; word-break:break-word;">${filteredJson}</pre>
+            <pre style="margin:0; max-height:420px; overflow:auto; background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:12px; font-size:10px; color:var(--mu); font-family:var(--font-mono); white-space:pre-wrap; word-break:break-word;">${filteredJson}</pre>
           </div>
         ` : ''}
 
         <!-- TAB 4: SAVE DATA & PWA -->
         ${activeDevTab === 'save' ? `
-          <div class="card" style="background:#0b101d; border:1px solid #1e293b; border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:10px;">
-            <div style="font-size:10px; font-weight:800; color:var(--gold); font-family:monospace; letter-spacing:0.5px;">SAVE DATA &amp; PWA STORAGE</div>
+          <div class="card" style="background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:10px;">
+            <div style="font-size:10px; font-weight:800; color:var(--gold); font-family:var(--font-mono); letter-spacing:0.5px;">SAVE DATA &amp; PWA STORAGE</div>
             <div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:8px;">
-              <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:monospace;" data-act="dev-export-save">Export Save (.json)</button>
-              <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:monospace;" data-act="dev-clear-sw-cache">Clear SW &amp; PWA Cache</button>
+              <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:var(--font-mono);" data-act="dev-export-save">Export Save (.json)</button>
+              <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:var(--font-mono);" data-act="dev-clear-sw-cache">Clear SW &amp; PWA Cache</button>
             </div>
 
             <div style="margin-top:4px; display:flex; flex-direction:column; gap:6px;">
-              <div style="font-size:9px; color:var(--mu); font-family:monospace;">IMPORT SAVE STATE JSON</div>
+              <div style="font-size:9px; color:var(--mu); font-family:var(--font-mono);">IMPORT SAVE STATE JSON</div>
               <textarea
                 rows="4"
                 placeholder="Paste exported save JSON here..."
                 data-act="dev-import-buffer"
-                style="width:100%; background:#000000; color:var(--tx); border:1px solid #334155; border-radius:8px; padding:8px; font-size:10px; font-family:monospace; box-sizing:border-box; outline:none; resize:vertical;"
+                style="width:100%; background:var(--bg); color:var(--tx); border:1px solid var(--line); border-radius:8px; padding:8px; font-size:10px; font-family:var(--font-mono); box-sizing:border-box; outline:none; resize:vertical;"
               >${importBuffer.replace(/</g, '&lt;')}</textarea>
               <div style="display:flex; gap:8px; margin-top:2px;">
-                <button type="button" class="btn alt" style="flex:1; font-size:10px; padding:9px; font-family:monospace;" data-act="dev-import-save">Import Save JSON</button>
-                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:monospace; border-color:rgba(239,68,68,0.5); color:#ef4444;" data-act="dev-hard-reset">Hard Reset Save</button>
+                <button type="button" class="btn alt" style="flex:1; font-size:10px; padding:9px; font-family:var(--font-mono);" data-act="dev-import-save">Import Save JSON</button>
+                <button type="button" class="btn alt" style="font-size:10px; padding:9px; font-family:var(--font-mono); border-color:rgba(239,68,68,0.5); color:#ef4444;" data-act="dev-hard-reset">Hard Reset Save</button>
               </div>
             </div>
           </div>

@@ -73,19 +73,19 @@ export default {
 
     return `
       <div style="display:flex; flex-direction:column; gap:12px;">
-        <div style="background:linear-gradient(135deg, #111827 0%, #0b101d 100%); border:1px solid #1f293d; border-radius:10px; padding:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <div style="background:var(--s1); border:1px solid var(--line); border-radius:10px; padding:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
           <div>
             <div style="font-size:10px; font-weight:900; color:var(--gold); letter-spacing:0.8px; text-transform:uppercase;">WHOLESALE HUB WAREHOUSE SUPPLY</div>
             <div style="font-size:11px; color:var(--mu); margin-top:2px;">Stocking parts at a hub cuts repair bills there to labor-only (max $150/part).</div>
           </div>
           <div style="display:flex; align-items:center; gap:8px;">
-            <select data-act="select-parts-hub" style="background:#0e1320; color:var(--gold); border:1px solid var(--gold); border-radius:4px; padding:4px 8px; font-size:10px; font-weight:800; font-family:monospace;">
+            <select data-act="select-parts-hub" style="background:var(--bg); color:var(--gold); border:1px solid var(--gold); border-radius:6px; padding:4px 8px; font-size:10px; font-weight:800; font-family:var(--font-mono);">
               ${ownedIds.map(id => {
                 const h = REGIONAL_HUBS.find(x => x.id === id);
                 return `<option value="${id}" ${id === targetHubId ? 'selected' : ''}>${h ? h.city : id}</option>`;
               }).join('')}
             </select>
-            <div style="font-family:monospace; font-size:11px; font-weight:900; color:${totalStock >= rackCap ? '#ef4444' : 'var(--grn)'}; background:rgba(34,197,94,0.1); border:1px solid rgba(34,197,94,0.3); padding:4px 8px; border-radius:6px;">
+            <div style="font-family:var(--font-mono); font-size:11px; font-weight:900; color:${totalStock >= rackCap ? 'var(--red)' : 'var(--grn)'}; background:rgba(5,150,105,0.08); border:1px solid rgba(5,150,105,0.28); padding:4px 8px; border-radius:6px;">
               ${totalStock} / ${rackCap} UNITS
             </div>
           </div>
@@ -99,17 +99,17 @@ export default {
             const bulkUnitPrice = getWholesalePartPrice(item.key, 4);
             const bulkTotal = bulkUnitPrice * 4;
             return `
-              <div style="background:#0e1320; border:1px solid #1e2638; border-radius:8px; padding:12px; display:flex; flex-direction:column; justify-content:space-between; gap:8px;">
+              <div style="background:var(--s1); border:1px solid var(--line); border-radius:10px; padding:12px; display:flex; flex-direction:column; justify-content:space-between; gap:8px;">
                 <div>
                   <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px;">
                     <span style="font-size:11.5px; font-weight:900; color:var(--tx);">${item.label}</span>
-                    <span style="font-size:9px; font-family:monospace; font-weight:800; color:${stock > 0 ? 'var(--gold)' : 'var(--mu)'}; white-space:nowrap;">${stock} stocked</span>
+                    <span style="font-size:9px; font-family:var(--font-mono); font-weight:800; color:${stock > 0 ? 'var(--gold)' : 'var(--mu)'}; white-space:nowrap;">${stock} stocked</span>
                   </div>
-                  <div style="font-size:9px; color:var(--gold); font-family:monospace; margin-top:2px;">${item.category.toUpperCase()} · Retail ${fmt(retail)}</div>
+                  <div style="font-size:9px; color:var(--gold); font-family:var(--font-mono); margin-top:2px;">${item.category.toUpperCase()} · Retail ${fmt(retail)}</div>
                   <div style="font-size:10px; color:var(--mu); margin-top:4px; line-height:1.35;">${item.desc}</div>
                 </div>
                 <div>
-                  <div style="display:flex; justify-content:space-between; font-size:10px; font-family:monospace; margin-bottom:6px;">
+                  <div style="display:flex; justify-content:space-between; font-size:10px; font-family:var(--font-mono); margin-bottom:6px;">
                     <span style="color:var(--grn); font-weight:800;">1x: ${fmt(singlePrice)}</span>
                     <span style="color:var(--gold); font-weight:800;">4x Bulk: ${fmt(bulkTotal)}</span>
                   </div>

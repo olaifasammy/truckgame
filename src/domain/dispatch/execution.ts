@@ -25,6 +25,11 @@ import { GOV_FEES, getTruckCode, recordViolation } from '../trucks/registration'
 
 import { getDispatchNeuralNetwork } from '../ai/neuralNetwork';
 import { initJourney, SIM_HOUR_MS } from '../trucks/trucks.journey';
+import {
+  getCityChargingAccess,
+  getEvBatteryCapacityKwh,
+  isElectricTruckModel
+} from '../trucks/ev-charging';
 
 /**
  * Authoritative engine for dispatch lifecycle.
@@ -188,10 +193,50 @@ export const DispatchExecution = {
   },
 
   /**
-   * Internal helper for refueling before departure.
+   * Internal helper for refueling / EV depot charging before departure.
    */
   _handleAutoRefuel(S: any, t: any): void {
-    const tankCapacity = (TRUCK_MODELS[t.modelId] as any)?.tankSize || 800;
+    const model = TRUCK_MODELS[t.modelId];
+    if (isElectricTruckModel(model)) {
+      const batteryKwh = getEvBatteryCapacityKwh(model);
+      const currentKwh = t.fluids?.fuel ?? batteryKwh;
+      const neededKwh = Math.max(0, batteryKwh - currentKwh);
+      if (neededKwh <= 0) return;
+
+      const access = getCityChargingAccess(t.loc, S);
+      if (!access.canCharge) {
+        pushNote(S, `⚡ ${t.name}: No EV charger at ${t.loc}. Departing with ${Math.round((currentKwh / batteryKwh) * 100)}% battery.`, { title: 'EV DEPARTURE', type: 'ops' });
+        return;
+      }
+
+      const chargeCost = Math.round(neededKwh * access.ratePerKwh);
+      if (S.money < chargeCost) {
+        pushNote(S, `⚡ ${t.name}: Insufficient cash ($${chargeCost}) for pre-departure EV charge at ${t.loc}.`, { title: 'EV CHARGE SKIPPED', type: 'ops' });
+        return;
+      }
+
+      if (chargeCost > 0) {
+        const srcLabel = access.source === 'hub' ? `${t.loc} Hub EV Station` : `${t.loc} Public MCS`;
+        recordTransaction(S, 'expense_fuel', -chargeCost, `Pre-trip EV Charge (${srcLabel}: ${Math.round(neededKwh)} kWh @ $${access.ratePerKwh.toFixed(2)}/kWh)`);
+        if (!S.stats) S.stats = { earned: 0, spent: 0, km: 0, jobs: 0 };
+        S.stats.spent = (S.stats.spent || 0) + chargeCost;
+        if (!S.dailyStats) S.dailyStats = { revenue: 0, salaries: 0, fuel: 0, maintenance: 0, insurance: 0, loans: 0 };
+        S.dailyStats.fuel += chargeCost;
+      }
+
+      if (access.source === 'hub' && access.hubId && S.hubFacilities?.[access.hubId]) {
+        S.hubFacilities[access.hubId].evTotalKwhDispensed =
+          (S.hubFacilities[access.hubId].evTotalKwhDispensed || 0) + Math.round(neededKwh);
+      }
+
+      if (!t.fluids) t.fluids = { fuel: batteryKwh };
+      t.fluids.fuel = batteryKwh;
+      const label = access.source === 'hub' ? `${t.loc} Hub EV Charger` : `${t.loc} Public MCS`;
+      pushNote(S, `⚡ ${t.name}: Charged +${Math.round(neededKwh)} kWh at ${label} (-$${chargeCost.toLocaleString()}).`, { title: 'AUTO-CHARGE', type: 'ops' });
+      return;
+    }
+
+    const tankCapacity = (model as any)?.tankSize || 800;
     const currentFuel = t.fluids?.fuel ?? tankCapacity;
     const neededFuel = Math.max(0, tankCapacity - currentFuel);
     if (neededFuel <= 0) return;
@@ -309,16 +354,32 @@ export const DispatchExecution = {
         t.fluids.fuel = Math.max(0, Math.round(a.tankL));
         const refuelL = Math.round(a.refuelLiters || 0);
         if (refuelL > 0) {
-          const priceFrom = getRegionalRetailFuelPrice(a.from, S);
-          const priceTo = getRegionalRetailFuelPrice(a.to, S);
-          const avgRetailPrice = (priceFrom + priceTo) / 2;
-          const stationCost = Math.round(refuelL * avgRetailPrice);
-          recordTransaction(S, 'expense_fuel', -stationCost, `En-route diesel (${refuelL}L @ $${avgRetailPrice.toFixed(2)}/L)`);
-          if (!S.stats) S.stats = { earned: 0, spent: 0, km: 0, jobs: 0 };
-          S.stats.spent = (S.stats.spent || 0) + stationCost;
-          if (!S.dailyStats) S.dailyStats = { revenue: 0, salaries: 0, fuel: 0, maintenance: 0, insurance: 0, loans: 0 };
-          S.dailyStats.fuel += stationCost;
-          pushNote(S, `${t.name} refueled ${refuelL}L en-route @ $${avgRetailPrice.toFixed(2)}/L (-$${stationCost.toLocaleString()}).`, { title: 'EN-ROUTE FUEL', type: 'ops' });
+          const isEv = isElectricTruckModel(TRUCK_MODELS[t.modelId]);
+          if (isEv) {
+            const accFrom = getCityChargingAccess(a.from, S);
+            const accTo = getCityChargingAccess(a.to, S);
+            const rateFrom = accFrom.canCharge ? accFrom.ratePerKwh : 0.30;
+            const rateTo = accTo.canCharge ? accTo.ratePerKwh : 0.30;
+            const avgRate = (rateFrom + rateTo) / 2;
+            const chargeCost = Math.round(refuelL * avgRate);
+            recordTransaction(S, 'expense_fuel', -chargeCost, `En-route EV MCS Charging (${refuelL} kWh @ $${avgRate.toFixed(2)}/kWh)`);
+            if (!S.stats) S.stats = { earned: 0, spent: 0, km: 0, jobs: 0 };
+            S.stats.spent = (S.stats.spent || 0) + chargeCost;
+            if (!S.dailyStats) S.dailyStats = { revenue: 0, salaries: 0, fuel: 0, maintenance: 0, insurance: 0, loans: 0 };
+            S.dailyStats.fuel += chargeCost;
+            pushNote(S, `⚡ ${t.name} fast-charged ${refuelL} kWh en-route @ $${avgRate.toFixed(2)}/kWh (-$${chargeCost.toLocaleString()}).`, { title: 'EN-ROUTE EV CHARGE', type: 'ops' });
+          } else {
+            const priceFrom = getRegionalRetailFuelPrice(a.from, S);
+            const priceTo = getRegionalRetailFuelPrice(a.to, S);
+            const avgRetailPrice = (priceFrom + priceTo) / 2;
+            const stationCost = Math.round(refuelL * avgRetailPrice);
+            recordTransaction(S, 'expense_fuel', -stationCost, `En-route diesel (${refuelL}L @ $${avgRetailPrice.toFixed(2)}/L)`);
+            if (!S.stats) S.stats = { earned: 0, spent: 0, km: 0, jobs: 0 };
+            S.stats.spent = (S.stats.spent || 0) + stationCost;
+            if (!S.dailyStats) S.dailyStats = { revenue: 0, salaries: 0, fuel: 0, maintenance: 0, insurance: 0, loans: 0 };
+            S.dailyStats.fuel += stationCost;
+            pushNote(S, `${t.name} refueled ${refuelL}L en-route @ $${avgRetailPrice.toFixed(2)}/L (-$${stationCost.toLocaleString()}).`, { title: 'EN-ROUTE FUEL', type: 'ops' });
+          }
         }
         const defL = Math.round(a.defAddedL || 0);
         if (defL > 0) {

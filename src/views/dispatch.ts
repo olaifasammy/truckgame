@@ -396,8 +396,8 @@ export default {
                       <div class="ai-log-top">
                         <span style="color:var(--tx); font-weight:700; font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${j.cargo || j.cargoId || 'Load'}</span>
                         <div style="display:flex; align-items:center; gap:8px;">
-                          <span style="color:var(--gold); font-size:10px; font-weight:800; background:rgba(193,154,91,0.15); padding:2px 6px; border-radius:4px;">🧠 ${neuralFit}% Fit</span>
-                          <span style="color:var(--grn); font-family:monospace; font-weight:700;">$${(j.pay || 0).toLocaleString()}</span>
+                          <span style="color:var(--gold); font-size:10px; font-weight:800; background:rgba(13, 148, 136,0.15); padding:2px 6px; border-radius:4px;">🧠 ${neuralFit}% Fit</span>
+                          <span style="color:var(--grn); font-family:var(--font-mono); font-weight:700;">$${(j.pay || 0).toLocaleString()}</span>
                         </div>
                       </div>
                       <div style="display:flex; justify-content:space-between; font-size:10px; color:var(--mu); margin-top:2px;">
@@ -436,7 +436,7 @@ export default {
               </div>
               <div class="ai-stat-box">
                 <span class="ai-stat-lbl">Convergence Loss</span>
-                <span class="ai-stat-val" style="font-size:10px; font-family:monospace;">${(getDispatchNeuralNetwork(aiState.neuralWeights).totalLoss || 0.021).toFixed(4)}</span>
+                <span class="ai-stat-val" style="font-size:10px; font-family:var(--font-mono);">${(getDispatchNeuralNetwork(aiState.neuralWeights).totalLoss || 0.021).toFixed(4)}</span>
               </div>
               <div class="ai-stat-box">
                 <span class="ai-stat-lbl">Inference Latency</span>
@@ -445,7 +445,7 @@ export default {
             </div>
 
             <div style="font-size:10px; font-weight:800; color:var(--tx); margin-bottom:6px;">8-FEATURE INPUT TELEMETRY VECTOR</div>
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; font-size:10px; color:var(--mu); margin-bottom:12px; background:rgba(0,0,0,0.25); padding:8px; border-radius:6px;">
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; font-size:10px; color:var(--mu); margin-bottom:12px; background:var(--bg); padding:8px; border-radius:6px;">
               <div>• x₀: Payout USD ($0..$40k)</div>
               <div>• x₁: Yield Rate ($/km)</div>
               <div>• x₂: Deadhead Inversion Rate</div>
@@ -464,15 +464,15 @@ export default {
                   <div style="font-size:9px; color:var(--mu);">Weights optimize automatically on every dispatch and delivery via backpropagation.</div>
                 </div>
               </div>
-              <span style="font-size:9px; font-family:monospace; color:var(--grn); font-weight:800;">AUTONOMOUS</span>
+              <span style="font-size:9px; font-family:var(--font-mono); color:var(--grn); font-weight:800;">AUTONOMOUS</span>
             </div>
           </div>
 
-          <div class="ai-card" style="border-color:rgba(193,154,91,0.4);">
+          <div class="ai-card" style="border-color:rgba(13, 148, 136,0.4);">
             <div class="ai-card-title">
               <div style="display:flex; align-items:center; gap:8px;">
                 <span>🪙 AI Crypto Quant Trading Bot</span>
-                <span class="ai-badge active" style="font-size:9px; background:rgba(193,154,91,0.2); color:var(--gold); border:1px solid var(--gold);">
+                <span class="ai-badge active" style="font-size:9px; background:rgba(13, 148, 136,0.2); color:var(--gold); border:1px solid var(--gold);">
                   Lv. ${quantSmart.level} · ${quantSmart.title}
                 </span>
               </div>
@@ -486,31 +486,31 @@ export default {
             </div>
 
             <!-- SMART LEVEL & NEURAL IQ DASHBOARD -->
-            <div style="background:rgba(15,23,42,0.7); border:1px solid rgba(193,154,91,0.3); border-radius:8px; padding:10px; margin-bottom:12px;">
+            <div style="background:var(--bg); border:1px solid rgba(13, 148, 136,0.3); border-radius:8px; padding:10px; margin-bottom:12px;">
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
                 <span style="font-size:11px; font-weight:800; color:var(--gold);">
                   🧠 NEURAL SMART LEVEL: Lv. ${quantSmart.level} (${quantSmart.title})
                 </span>
-                <span style="font-size:10px; font-family:monospace; color:var(--tx);">
+                <span style="font-size:10px; font-family:var(--font-mono); color:var(--tx);">
                   ${quantSmart.currentXp} / ${quantSmart.nextLevelXp} XP
                 </span>
               </div>
 
               <!-- XP Progress Bar -->
-              <div style="height:6px; background:rgba(255,255,255,0.1); border-radius:3px; overflow:hidden; margin-bottom:8px;">
+              <div style="height:6px; background:var(--s2); border-radius:3px; overflow:hidden; margin-bottom:8px;">
                 <div style="height:100%; width:${quantSmart.progressPct}%; background:linear-gradient(90deg, var(--gold), var(--grn)); border-radius:3px; transition:width 0.3s ease;"></div>
               </div>
 
               <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; font-size:10px; text-align:center;">
-                <div style="background:rgba(0,0,0,0.3); padding:6px; border-radius:4px;">
+                <div style="background:var(--bg); padding:6px; border-radius:4px;">
                   <div style="color:var(--mu); font-size:8px; text-transform:uppercase;">Model Precision</div>
                   <div style="font-weight:800; color:var(--grn);">${quantSmart.accuracyPct}%</div>
                 </div>
-                <div style="background:rgba(0,0,0,0.3); padding:6px; border-radius:4px;">
+                <div style="background:var(--bg); padding:6px; border-radius:4px;">
                   <div style="color:var(--mu); font-size:8px; text-transform:uppercase;">Win Rate</div>
                   <div style="font-weight:800; color:var(--gold);">${quantSmart.winRatePct}%</div>
                 </div>
-                <div style="background:rgba(0,0,0,0.3); padding:6px; border-radius:4px;">
+                <div style="background:var(--bg); padding:6px; border-radius:4px;">
                   <div style="color:var(--mu); font-size:8px; text-transform:uppercase;">Total Trades</div>
                   <div style="font-weight:800; color:var(--tx);">${quantSmart.totalTrades}</div>
                 </div>
@@ -526,13 +526,13 @@ export default {
               </div>
               <div style="display:flex; justify-content:space-between; font-size:11px;">
                 <span style="color:var(--mu);">Daily Realized Bot PnL:</span>
-                <span style="color:${(S.aiCryptoBot?.dailyProfitUsd || 0) >= 0 ? 'var(--grn)' : 'var(--red)'}; font-weight:800; font-family:monospace;" data-ai-daily-pnl-val>
+                <span style="color:${(S.aiCryptoBot?.dailyProfitUsd || 0) >= 0 ? 'var(--grn)' : 'var(--red)'}; font-weight:800; font-family:var(--font-mono);" data-ai-daily-pnl-val>
                   ${(S.aiCryptoBot?.dailyProfitUsd || 0) >= 0 ? '+' : ''}${(S.aiCryptoBot?.dailyProfitUsd || 0).toLocaleString()} USD
                 </span>
               </div>
               <div style="display:flex; justify-content:space-between; font-size:11px;">
                 <span style="color:var(--mu);">Total Realized Bot PnL:</span>
-                <span style="color:${(S.aiCryptoBot?.totalProfitUsd || 0) >= 0 ? 'var(--grn)' : 'var(--red)'}; font-weight:800; font-family:monospace;" data-ai-total-pnl-val>
+                <span style="color:${(S.aiCryptoBot?.totalProfitUsd || 0) >= 0 ? 'var(--grn)' : 'var(--red)'}; font-weight:800; font-family:var(--font-mono);" data-ai-total-pnl-val>
                   ${(S.aiCryptoBot?.totalProfitUsd || 0) >= 0 ? '+' : ''}${(S.aiCryptoBot?.totalProfitUsd || 0).toLocaleString()} USD
                 </span>
               </div>
@@ -545,14 +545,14 @@ export default {
             </div>
 
             <!-- LIVE AI TRADER PERFORMANCE CHART -->
-            <div style="background:#070a12; border:1px solid #1f293d; border-radius:8px; padding:12px; margin-bottom:12px;">
+            <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:12px; margin-bottom:12px;">
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                <span style="font-size:9px; font-weight:800; color:var(--gold); font-family:monospace; text-transform:uppercase;">📈 AI Quant Net PnL Performance Chart</span>
-                <span style="font-size:9px; font-family:monospace; color:${(S.aiCryptoBot?.totalProfitUsd || 0) >= 0 ? 'var(--grn)' : 'var(--red)'}; font-weight:800;">
+                <span style="font-size:9px; font-weight:800; color:var(--gold); font-family:var(--font-mono); text-transform:uppercase;">📈 AI Quant Net PnL Performance Chart</span>
+                <span style="font-size:9px; font-family:var(--font-mono); color:${(S.aiCryptoBot?.totalProfitUsd || 0) >= 0 ? 'var(--grn)' : 'var(--red)'}; font-weight:800;">
                   ${(S.aiCryptoBot?.totalProfitUsd || 0) >= 0 ? '+' : ''}${(S.aiCryptoBot?.totalProfitUsd || 0).toLocaleString()} PnL
                 </span>
               </div>
-              <div style="height:90px; width:100%; position:relative; display:flex; align-items:flex-end; gap:3px; padding-top:10px; border-bottom:1px solid rgba(255,255,255,0.08);">
+              <div style="height:90px; width:100%; position:relative; display:flex; align-items:flex-end; gap:3px; padding-top:10px; border-bottom:1px solid var(--line);">
                 ${(() => {
                   const history = S.aiCryptoBot?.tradeHistory || [];
                   if (history.length === 0) {
@@ -582,7 +582,7 @@ export default {
                   }).join('');
                 })()}
               </div>
-              <div style="display:flex; justify-content:space-between; font-size:8px; color:var(--mu); font-family:monospace; margin-top:4px;">
+              <div style="display:flex; justify-content:space-between; font-size:8px; color:var(--mu); font-family:var(--font-mono); margin-top:4px;">
                 <span>OLD TRADES</span>
                 <span>LIVE PERFORMANCE CURVE</span>
                 <span>LATEST</span>
@@ -609,7 +609,7 @@ export default {
               </button>
             </div>
 
-            <div style="background:rgba(193,154,91,0.08); border:1px solid rgba(193,154,91,0.25); border-radius:6px; padding:10px; margin-bottom:12px;">
+            <div style="background:rgba(13, 148, 136,0.08); border:1px solid rgba(13, 148, 136,0.25); border-radius:6px; padding:10px; margin-bottom:12px;">
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
                 <span style="font-size:10px; font-weight:800; color:var(--gold);">🧠 AUTONOMOUS NEURAL EVOLUTION STATUS</span>
                 <span style="font-size:9px; font-weight:800; color:var(--grn); background:rgba(34,197,94,0.15); padding:1px 6px; border-radius:3px;">SELF-GOVERNING</span>
@@ -617,7 +617,7 @@ export default {
               <div style="font-size:9px; color:var(--mu); line-height:1.4;">
                 The AI monitors its own mathematical convergence loss (${quantSmart.loss.toFixed(4)}) and trade win rate (${quantSmart.winRatePct}%). It levels up automatically when real intelligence thresholds are crossed.
               </div>
-              <div style="margin-top:6px; font-size:9px; font-family:monospace; color:var(--tx); background:rgba(0,0,0,0.3); padding:4px 8px; border-radius:4px; display:flex; justify-content:space-between;">
+              <div style="margin-top:6px; font-size:9px; font-family:var(--font-mono); color:var(--tx); background:var(--bg); padding:4px 8px; border-radius:4px; display:flex; justify-content:space-between;">
                 <span>${quantSmart.nextTierReq}</span>
                 <span style="color:var(--gold); font-weight:800;">IQ ${quantSmart.iqScore}</span>
               </div>
@@ -650,7 +650,7 @@ export default {
               <div style="position:relative; flex:1;">
                 <span style="position:absolute; left:10px; top:50%; transform:translateY(-50%); font-size:11px; color:var(--mu);">$</span>
                 <input type="number" id="quant-capital-input" placeholder="Amount" 
-                  style="width:100%; height:36px; padding:0 10px 0 22px; background:rgba(0,0,0,0.3); border:1px solid var(--line); border-radius:6px; color:var(--tx); font-family:monospace; font-size:12px; font-weight:700;" />
+                  style="width:100%; height:36px; padding:0 10px 0 22px; background:var(--bg); border:1px solid var(--line); border-radius:6px; color:var(--tx); font-family:var(--font-mono); font-size:12px; font-weight:700;" />
               </div>
               <button data-act="ai-deposit-capital" class="btn gold" style="padding:0 16px; font-size:10px; font-weight:800; height:36px;">DEPOSIT</button>
               <button data-act="ai-withdraw-capital" class="btn alt" style="padding:0 16px; font-size:10px; font-weight:800; height:36px;">WITHDRAW</button>
@@ -690,7 +690,7 @@ export default {
                       <span style="color:var(--tx); font-weight:800; text-transform:uppercase;">${id}</span>
                       <div style="font-size:10px; color:var(--mu);">${q.toFixed(4)} tokens (@ $${price.toLocaleString()})</div>
                     </div>
-                    <span style="color:var(--grn); font-weight:800; font-family:monospace;">$${Math.round(usdVal).toLocaleString()} USD</span>
+                    <span style="color:var(--grn); font-weight:800; font-family:var(--font-mono);">$${Math.round(usdVal).toLocaleString()} USD</span>
                   </div>
                 `;
               }).join('')}
@@ -717,7 +717,7 @@ export default {
                         <span style="color:${isBuy ? 'var(--grn)' : 'var(--gold)'}; font-weight:800;">
                           ${tr.type} ${tr.symbol}
                         </span>
-                        <span style="font-size:9px; background:rgba(255,255,255,0.06); padding:1px 5px; border-radius:3px; color:var(--mu);">
+                        <span style="font-size:9px; background:var(--s2); padding:1px 5px; border-radius:3px; color:var(--mu);">
                           Lv. ${tr.smartLevelAtTrade || 1}
                         </span>
                         ${hasProfit ? `<span style="color:var(--grn); font-weight:800; font-size:10px;">+$${tr.profitUsd.toLocaleString()}</span>` : ''}
@@ -791,7 +791,7 @@ export default {
               Tell HQ AI to hold back discretionary spending (new trucks, trailers, hubs, licenses & bulk parts) until company cash stays above your target reserve.
             </p>
             ${(filters.cashReserveGoalUsd || 0) > 0 ? `
-              <div style="height:5px; background:rgba(255,255,255,0.08); border-radius:3px; overflow:hidden; margin-bottom:10px;">
+              <div style="height:5px; background:var(--s2); border-radius:3px; overflow:hidden; margin-bottom:10px;">
                 <div style="width:${Math.min(100, Math.round((S.money / Math.max(1, filters.cashReserveGoalUsd || 1)) * 100))}%; height:100%; background:${S.money >= (filters.cashReserveGoalUsd || 0) ? 'var(--grn)' : '#f59e0b'};"></div>
               </div>
             ` : ''}
@@ -968,7 +968,7 @@ export default {
             </div>
 
             ${isSubActive ? `
-              <div class="ai-toggle-row-complex" data-act="ai-toggle-extension" style="background:rgba(193,154,91,0.1); margin-bottom:12px; border:1px solid var(--gold);">
+              <div class="ai-toggle-row-complex" data-act="ai-toggle-extension" style="background:rgba(13, 148, 136,0.1); margin-bottom:12px; border:1px solid var(--gold);">
                 <input type="checkbox" ${allowExtension ? 'checked' : ''} style="pointer-events:none;" />
                 <div style="color:var(--gold); font-size:11px; font-weight:800;">Extend Existing Subscription (+${currentPlan.days} Days)</div>
               </div>

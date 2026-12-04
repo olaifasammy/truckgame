@@ -101,23 +101,23 @@ export function renderJobSelectorOverlay(S: any) {
   }
 
   existing.style.cssText = `
-    position: fixed; inset: 0; background: rgba(5,8,18,0.94); backdrop-filter: blur(4px);
+    position: fixed; inset: 0; background:rgba(10,45,70,0.45); backdrop-filter: blur(4px);
     z-index: 1200; display: flex; align-items: center; justify-content: center; padding: 16px;
   `;
 
   existing.innerHTML = `
-    <div style="background:#0e1320; border:1px solid #1e2638; border-radius:12px; width:100%; max-width:480px; max-height:85vh; display:flex; flex-direction:column; box-shadow:0 25px 60px rgba(0,0,0,0.8); overflow:hidden; position:relative; color:var(--tx);">
+    <div style="background:var(--s1); border:1px solid var(--line); border-radius:12px; width:100%; max-width:480px; max-height:85vh; display:flex; flex-direction:column; box-shadow:0 25px 60px rgba(0,0,0,0.8); overflow:hidden; position:relative; color:var(--tx);">
       
       <!-- Header -->
-      <div style="padding:16px 20px; border-bottom:1px solid rgba(255,255,255,0.06); background:#070a12; position:relative;">
-        <button id="close-job-selector" style="position:absolute; top:14px; right:14px; background:rgba(255,255,255,0.06); border:none; color:var(--mu); font-size:14px; cursor:pointer; width:28px; height:28px; border-radius:6px; display:grid; place-items:center;">✕</button>
-        <div style="font-size:9px; color:var(--gold); font-weight:800; text-transform:uppercase; letter-spacing:0.5px; font-family:monospace;">
+      <div style="padding:16px 20px; border-bottom:1px solid var(--line); background:var(--bg); position:relative;">
+        <button id="close-job-selector" style="position:absolute; top:14px; right:14px; background:var(--s2); border:none; color:var(--mu); font-size:14px; cursor:pointer; width:28px; height:28px; border-radius:6px; display:grid; place-items:center;">✕</button>
+        <div style="font-size:9px; color:var(--gold); font-weight:800; text-transform:uppercase; letter-spacing:0.5px; font-family:var(--font-mono);">
           DISPATCH ASSIGNMENT MANIFEST
         </div>
         <h3 style="margin:2px 0 0; font-size:17px; font-weight:900; color:var(--tx);">
           Select Freight Cargo
         </h3>
-        <div style="font-size:11px; color:var(--mu); font-family:monospace; margin-top:3px;">
+        <div style="font-size:11px; color:var(--mu); font-family:var(--font-mono); margin-top:3px;">
           Tractor: <b style="color:var(--tx);">${truck.name}</b> · Stationed at <b style="color:var(--gold);">${truck.loc} DEPOT</b>
         </div>
       </div>
@@ -125,7 +125,7 @@ export function renderJobSelectorOverlay(S: any) {
       <!-- Freight List -->
       <div style="flex:1; min-height:0; overflow-y:auto; padding:12px; display:flex; flex-direction:column; gap:10px;">
         ${jobs.length === 0 ? `
-          <div style="padding:40px 20px; text-align:center; color:var(--mu); font-size:11px; font-family:monospace;">
+          <div style="padding:40px 20px; text-align:center; color:var(--mu); font-size:11px; font-family:var(--font-mono);">
             No compatible freight loads currently available for this tractor's trailer equipment and maintenance status. Check Freight Board for auctions or wait for incoming manifests.
           </div>
         ` : jobs.map((j: any) => {
@@ -139,26 +139,26 @@ export function renderJobSelectorOverlay(S: any) {
             const locTo = LOCATIONS[j.to];
             
             return `
-              <div class="card" style="flex-shrink:0; margin-bottom:0; padding:12px; border-radius:8px; border:1px solid ${isSpecial ? 'var(--grn)' : '#1e2638'}; background:#070a12; display:flex; justify-content:space-between; align-items:center; gap:10px; position:relative;">
-                ${isSpecial ? `<div style="position:absolute; top:0; right:0; background:var(--grn); color:#070a12; font-size:7px; font-weight:900; padding:2px 8px; border-bottom-left-radius:6px; font-family:monospace;">WON CONTRACT</div>` : ''}
+              <div class="card" style="flex-shrink:0; margin-bottom:0; padding:12px; border-radius:8px; border:1px solid ${isSpecial ? 'var(--grn)' : 'var(--line)'}; background:var(--bg); display:flex; justify-content:space-between; align-items:center; gap:10px; position:relative;">
+                ${isSpecial ? `<div style="position:absolute; top:0; right:0; background:var(--grn); color:#ffffff; font-size:7px; font-weight:900; padding:2px 8px; border-bottom-left-radius:6px; font-family:var(--font-mono);">WON CONTRACT</div>` : ''}
                 <div style="display:flex; align-items:center; gap:10px; min-width:0;">
                   ${renderCargoBadge(cargo?.id || j.cargoId || 'general_freight', { size: 34, isAuctionWon: isSpecial })}
                   <div style="min-width:0;">
                     <div style="display:flex; align-items:center; gap:6px;">
                       <span style="font-weight:900; color:var(--tx); font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${cargo?.name || 'Commercial Cargo'}</span>
-                      <span style="font-size:8px; color:var(--mu); font-family:monospace;">${weatherIcon} ${env.roadGrade}% grade</span>
+                      <span style="font-size:8px; color:var(--mu); font-family:var(--font-mono);">${weatherIcon} ${env.roadGrade}% grade</span>
                     </div>
-                    <div style="font-size:10px; color:var(--mu); font-family:monospace; margin-top:2px;">
+                    <div style="font-size:10px; color:var(--mu); font-family:var(--font-mono); margin-top:2px;">
                       <span style="color:var(--gold);">${locFrom?.name || j.from}</span> → <span style="color:var(--tx);">${locTo?.name || j.to}</span> · ${j.km} km
                     </div>
-                    <div style="font-size:9px; color:var(--mu); font-family:monospace; margin-top:1px;">
+                    <div style="font-size:9px; color:var(--mu); font-family:var(--font-mono); margin-top:1px;">
                       ${dh === 0 ? `<span style="color:var(--grn); font-weight:800; background:rgba(16,185,129,0.18); border:1px solid rgba(16,185,129,0.4); padding:1px 5px; border-radius:3px;">🔄 AT ORIGIN</span> · ` : `Deadhead: <b style="color:var(--gold);">${dh} km</b> · `}ETA: ~${dur(estTimeMs)} · Payload: ${j.weight}t
                     </div>
                   </div>
                 </div>
                 <div style="text-align:right; flex-shrink:0; margin-left:8px;">
-                  <div style="font-size:13px; font-weight:900; color:var(--grn); font-family:monospace;">${fmt(j.pay)}</div>
-                  <div style="font-size:8px; color:var(--mu); font-family:monospace; margin-bottom:4px;">$${(j.pay / Math.max(1, j.km)).toFixed(2)}/km</div>
+                  <div style="font-size:13px; font-weight:900; color:var(--grn); font-family:var(--font-mono);">${fmt(j.pay)}</div>
+                  <div style="font-size:8px; color:var(--mu); font-family:var(--font-mono); margin-bottom:4px;">$${(j.pay / Math.max(1, j.km)).toFixed(2)}/km</div>
                   ${(() => {
                     if (isSpecial) {
                       const quota = getDailyBidDispatchQuota(S);
@@ -179,7 +179,7 @@ export function renderJobSelectorOverlay(S: any) {
           }).join('')}
       </div>
 
-      <div style="padding:10px 16px; border-top:1px solid rgba(255,255,255,0.06); text-align:center; font-size:9px; color:var(--mu); background:#070a12; font-family:monospace;">
+      <div style="padding:10px 16px; border-top:1px solid var(--line); text-align:center; font-size:9px; color:var(--mu); background:var(--bg); font-family:var(--font-mono);">
         Showing verified loads compatible with coupled trailer configuration and mechanical tolerance.
       </div>
     </div>

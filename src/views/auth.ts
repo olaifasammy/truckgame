@@ -1,6 +1,6 @@
 import { set, refresh } from '../core/store';
 import { $, toast, action } from '../core/ui';
-import { ic } from '../core/icons';
+import { ic, torqueLineLogoSvg } from '../core/icons';
 import { authService } from '../domain/auth/auth.service';
 import { REGIONAL_HUBS } from '../domain/logistics/network';
 
@@ -25,6 +25,7 @@ function render(S: any) {
   return `
     <div class="auth-container">
       <div class="auth-header">
+        ${torqueLineLogoSvg('w-12 h-12 mx-auto mb-3')}
         <div class="auth-logo">NEXHAUL</div>
         <div class="auth-sublogo">LOGISTICS</div>
         <div class="auth-tagline">Elite Trucking Empire</div>
@@ -54,7 +55,7 @@ function render(S: any) {
               ${state.loading ? '<div class="spinner"></div>' : 'Access Terminal'}
             </button>
           ` : `
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; font-size:11px; font-weight:700; color:var(--mu); border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:8px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; font-size:11px; font-weight:700; color:var(--mu); border-bottom:1px solid var(--line); padding-bottom:8px;">
               <span>STEP ${state.signupStep} OF 3: ${state.signupStep === 1 ? 'CORPORATE IDENTITY' : state.signupStep === 2 ? 'TERRITORY & HQ' : 'REVIEW & LAUNCH'}</span>
               <span style="color:var(--gold);">Step ${state.signupStep}/3</span>
             </div>
@@ -115,7 +116,7 @@ function render(S: any) {
                 </button>
               </div>
             ` : `
-              <div style="background:rgba(0,0,0,0.3); border:1px solid rgba(193,154,91,0.3); border-radius:8px; padding:12px; margin-bottom:16px; font-size:11px; line-height:1.6;">
+              <div style="background:var(--bg); border:1px solid rgba(13,148,136,0.3); border-radius:8px; padding:12px; margin-bottom:16px; font-size:11px; line-height:1.6;">
                 <div style="font-weight:800; color:var(--gold); margin-bottom:6px; font-size:12px; text-transform:uppercase;">Empire Dossier Summary</div>
                 <div><span style="color:var(--mu);">Company:</span> <strong style="color:var(--tx);">${state.companyVal || 'Apex Freight'}</strong> (${state.initialsVal || 'APX'})</div>
                 <div><span style="color:var(--mu);">Director:</span> <strong style="color:var(--tx);">${state.userVal || 'Director'}</strong></div>
@@ -135,7 +136,7 @@ function render(S: any) {
             `}
           `}
 
-          <button class="btn alt" style="font-size:11px; padding:10px; border-color:rgba(193,154,91,0.4); margin-top:12px;" data-act="authQuickPlay">
+          <button class="btn alt" style="font-size:11px; padding:10px; border-color:rgba(13, 148, 136,0.4); margin-top:12px;" data-act="authQuickPlay">
             Direct Access: ${S.company || 'NexHaul Logistics'}
           </button>
         </div>

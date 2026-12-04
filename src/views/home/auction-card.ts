@@ -22,7 +22,7 @@ export function renderAuctionCard(S: any, j: any) {
   const locTo = LOCATIONS[auc.to || j.to];
 
   return `
-    <div class="card auction-card" data-auc-card="${auc.id}" style="margin-bottom:6px; background:#0e1320; border:1px solid ${isWinning ? 'var(--grn)' : 'rgba(193,154,91,0.5)'}; border-radius:8px; padding:6px 10px; position:relative; overflow:hidden;">
+    <div class="card auction-card" data-auc-card="${auc.id}" style="margin-bottom:6px; background:var(--s1); border:1px solid ${isWinning ? 'var(--grn)' : 'rgba(13, 148, 136,0.5)'}; border-radius:8px; padding:6px 10px; position:relative; overflow:hidden;">
       <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
         <!-- Left: Icon & Auction Details -->
         <div style="display:flex; align-items:center; gap:8px; min-width:0;">
@@ -32,12 +32,12 @@ export function renderAuctionCard(S: any, j: any) {
               <span style="font-weight:900; font-size:11px; color:var(--tx); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                 ${cargo?.name || 'High-Value Contract'}
               </span>
-              <span style="font-size:7px; background:rgba(193,154,91,0.15); border:1px solid var(--gold); color:var(--gold); padding:0 4px; border-radius:2px; font-weight:800; font-family:monospace;">
+              <span style="font-size:7px; background:rgba(13, 148, 136,0.15); border:1px solid var(--gold); color:var(--gold); padding:0 4px; border-radius:2px; font-weight:800; font-family:var(--font-mono);">
                 BID
               </span>
             </div>
             
-            <div style="font-size:9px; color:var(--mu); font-family:monospace; margin-top:1px;">
+            <div style="font-size:9px; color:var(--mu); font-family:var(--font-mono); margin-top:1px;">
               <span style="color:var(--gold); font-weight:700;">${locFrom?.name || auc.from || j.from}</span>
               <span>→</span>
               <span style="color:var(--tx); font-weight:700;">${locTo?.name || auc.to || j.to}</span>
@@ -50,10 +50,10 @@ export function renderAuctionCard(S: any, j: any) {
         <!-- Right: Lowest Bid, Countdown & Enter Button -->
         <div style="text-align:right; flex-shrink:0; display:flex; align-items:center; gap:10px;">
           <div style="line-height:1.2;">
-            <div style="font-size:13px; font-weight:900; color:${isWinning ? 'var(--grn)' : 'var(--gold)'}; font-family:monospace;" data-auc-bid="${auc.id}">
+            <div style="font-size:13px; font-weight:900; color:${isWinning ? 'var(--grn)' : 'var(--gold)'}; font-family:var(--font-mono);" data-auc-bid="${auc.id}">
               ${fmt(auc.currentBid || 0)}
             </div>
-            <div style="font-size:8px; color:${timeLeft < 20000 ? '#ef4444' : 'var(--mu)'}; font-weight:800; font-family:monospace;">
+            <div style="font-size:8px; color:${timeLeft < 20000 ? '#ef4444' : 'var(--mu)'}; font-weight:800; font-family:var(--font-mono);">
               ⏱️ <span data-auction-eta="${auc.expiresAt}">${dur(timeLeft)}</span>
             </div>
           </div>

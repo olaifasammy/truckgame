@@ -13,7 +13,11 @@ import {
   bulkRefuelHubFleet,
   getHubFacilityUpgradeCost,
   getHubBerthUpgradeCost,
-  getHubFuelTankUpgradeCost
+  getHubFuelTankUpgradeCost,
+  getHubEvChargerTier,
+  getHubEvUpgradeCost,
+  getHubElectricityRate,
+  upgradeHubEvCharger
 } from '../../domain/hubs/hub-facility';
 import {
   getHubCharacteristics,
@@ -136,6 +140,14 @@ action('hub-bulk-refuel-fleet', d => {
   refresh();
 });
 
+action('upgrade-hub-ev-charger', d => {
+  const hubId = (d as any).hubId;
+  set(S => {
+    upgradeHubEvCharger(S, hubId);
+  });
+  refresh();
+});
+
 export function renderWholesaleFuelModal(S: any): string {
   if (!wholesaleFuelModalHubId) return '';
   const hub = REGIONAL_HUBS.find(h => h.id === wholesaleFuelModalHubId);
@@ -154,26 +166,26 @@ export function renderWholesaleFuelModal(S: any): string {
   const initialEstSec = Math.max(45, Math.min(240, Math.round(defaultOrderLiters * 12)));
 
   return `
-    <div style="position:fixed; inset:0; background:rgba(5,8,18,0.85); backdrop-filter:blur(3px); z-index:1300; display:flex; align-items:center; justify-content:center; padding:16px;">
-      <div style="background:#0e1320; border:1px solid var(--gold); border-radius:12px; width:100%; max-width:440px; padding:18px; box-shadow:0 16px 48px rgba(0,0,0,0.7); position:relative;">
+    <div style="position:fixed; inset:0; background:rgba(10,45,70,0.45); backdrop-filter:blur(3px); z-index:1300; display:flex; align-items:center; justify-content:center; padding:16px;">
+      <div style="background:var(--s1); border:1px solid var(--gold); border-radius:12px; width:100%; max-width:440px; padding:18px; box-shadow:0 16px 48px rgba(0,0,0,0.7); position:relative;">
         <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px;">
           <div>
-            <div style="font-size:9px; font-weight:800; color:var(--gold); text-transform:uppercase; letter-spacing:0.5px; font-family:monospace;">WHOLESALE TANKER DISPATCH</div>
+            <div style="font-size:9px; font-weight:800; color:var(--gold); text-transform:uppercase; letter-spacing:0.5px; font-family:var(--font-mono);">WHOLESALE TANKER DISPATCH</div>
             <h3 style="margin:2px 0 0; font-size:16px; font-weight:900; color:var(--tx);">${hub.name}</h3>
-            <div style="font-size:10px; color:var(--mu); font-family:monospace; margin-top:2px;">Terminal Fuel Tank · Bulk Rate: $${wholesaleRate.toFixed(2)}/L</div>
+            <div style="font-size:10px; color:var(--mu); font-family:var(--font-mono); margin-top:2px;">Terminal Fuel Tank · Bulk Rate: $${wholesaleRate.toFixed(2)}/L</div>
           </div>
           <button style="background:none; border:none; color:var(--mu); font-size:18px; cursor:pointer;" data-act="close-hub-fuel-modal">✕</button>
         </div>
 
-        <div style="background:#080c16; border:1px solid #1a2336; border-radius:8px; padding:10px; margin-bottom:12px;">
-          <div style="display:flex; justify-content:space-between; font-size:10px; font-family:monospace; margin-bottom:4px;">
+        <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px; margin-bottom:12px;">
+          <div style="display:flex; justify-content:space-between; font-size:10px; font-family:var(--font-mono); margin-bottom:4px;">
             <span style="color:var(--mu);">CURRENT TANK STORAGE</span>
             <span style="color:var(--tx); font-weight:800;">${curL.toLocaleString()} / ${maxL.toLocaleString()} L</span>
           </div>
-          <div style="height:6px; background:rgba(255,255,255,0.08); border-radius:3px; overflow:hidden;">
+          <div style="height:6px; background:var(--s2); border-radius:3px; overflow:hidden;">
             <div style="width:${Math.min(100, (curL / maxL) * 100)}%; height:100%; background:linear-gradient(90deg, #f59e0b, #10b981); border-radius:3px;"></div>
           </div>
-          <div style="display:flex; justify-content:space-between; font-size:9px; color:var(--mu); font-family:monospace; margin-top:6px;">
+          <div style="display:flex; justify-content:space-between; font-size:9px; color:var(--mu); font-family:var(--font-mono); margin-top:6px;">
             <span>In-Transit Deliveries: <b style="color:var(--gold);">${pendingLiters.toLocaleString()} L</b></span>
             <span>Available Capacity: <b style="color:var(--grn);">${room.toLocaleString()} L</b></span>
           </div>
@@ -184,7 +196,7 @@ export function renderWholesaleFuelModal(S: any): string {
           <label style="font-size:9.5px; font-weight:800; color:var(--tx); text-transform:uppercase; display:block; margin-bottom:4px;">Custom Order Liters:</label>
           <div style="display:flex; gap:6px;">
             <input type="number" id="wholesale-fuel-custom-input" min="100" max="${room}" value="${defaultOrderLiters}" 
-              style="flex:1; padding:8px 10px; background:#080c16; border:1px solid var(--gold); border-radius:6px; color:var(--tx); font-family:monospace; font-size:13px; font-weight:800;"
+              style="flex:1; padding:8px 10px; background:var(--bg); border:1px solid var(--gold); border-radius:6px; color:var(--tx); font-family:var(--font-mono); font-size:13px; font-weight:800;"
               oninput="
                 const val = parseFloat(this.value) || 0;
                 const cost = Math.round(val * ${wholesaleRate});
@@ -193,7 +205,7 @@ export function renderWholesaleFuelModal(S: any): string {
                 document.getElementById('fuel-modal-eta').innerText = '~' + sec + 's';
               "
             />
-            <button class="btn alt" style="padding:4px 8px; font-size:9px; font-weight:800; font-family:monospace;" onclick="document.getElementById('wholesale-fuel-custom-input').value = ${room}; document.getElementById('wholesale-fuel-custom-input').dispatchEvent(new Event('input'));">
+            <button class="btn alt" style="padding:4px 8px; font-size:9px; font-weight:800; font-family:var(--font-mono);" onclick="document.getElementById('wholesale-fuel-custom-input').value = ${room}; document.getElementById('wholesale-fuel-custom-input').dispatchEvent(new Event('input'));">
               MAX (${room.toLocaleString()}L)
             </button>
           </div>
@@ -201,18 +213,18 @@ export function renderWholesaleFuelModal(S: any): string {
 
         <!-- QUICK PRESETS -->
         <div style="display:flex; gap:4px; margin-bottom:14px;">
-          <button class="btn alt" style="flex:1; padding:4px; font-size:8.5px; font-weight:800; font-family:monospace;" onclick="document.getElementById('wholesale-fuel-custom-input').value = Math.min(${room}, 1000); document.getElementById('wholesale-fuel-custom-input').dispatchEvent(new Event('input'));">1,000 L</button>
-          <button class="btn alt" style="flex:1; padding:4px; font-size:8.5px; font-weight:800; font-family:monospace;" onclick="document.getElementById('wholesale-fuel-custom-input').value = Math.min(${room}, 5000); document.getElementById('wholesale-fuel-custom-input').dispatchEvent(new Event('input'));">5,000 L</button>
-          <button class="btn alt" style="flex:1; padding:4px; font-size:8.5px; font-weight:800; font-family:monospace;" onclick="document.getElementById('wholesale-fuel-custom-input').value = Math.min(${room}, 10000); document.getElementById('wholesale-fuel-custom-input').dispatchEvent(new Event('input'));">10,000 L</button>
+          <button class="btn alt" style="flex:1; padding:4px; font-size:8.5px; font-weight:800; font-family:var(--font-mono);" onclick="document.getElementById('wholesale-fuel-custom-input').value = Math.min(${room}, 1000); document.getElementById('wholesale-fuel-custom-input').dispatchEvent(new Event('input'));">1,000 L</button>
+          <button class="btn alt" style="flex:1; padding:4px; font-size:8.5px; font-weight:800; font-family:var(--font-mono);" onclick="document.getElementById('wholesale-fuel-custom-input').value = Math.min(${room}, 5000); document.getElementById('wholesale-fuel-custom-input').dispatchEvent(new Event('input'));">5,000 L</button>
+          <button class="btn alt" style="flex:1; padding:4px; font-size:8.5px; font-weight:800; font-family:var(--font-mono);" onclick="document.getElementById('wholesale-fuel-custom-input').value = Math.min(${room}, 10000); document.getElementById('wholesale-fuel-custom-input').dispatchEvent(new Event('input'));">10,000 L</button>
         </div>
 
         <!-- REAL-TIME CALCULATION SUMMARY CARD -->
-        <div style="background:#080c16; border:1px solid #1a2336; border-radius:8px; padding:10px 12px; margin-bottom:14px;">
+        <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin-bottom:14px;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
             <span style="font-size:10px; color:var(--mu);">Wholesale Total Cost:</span>
-            <span style="font-size:14px; font-weight:900; color:var(--gold); font-family:monospace;" id="fuel-modal-cost">$${initialCost.toLocaleString()}</span>
+            <span style="font-size:14px; font-weight:900; color:var(--gold); font-family:var(--font-mono);" id="fuel-modal-cost">$${initialCost.toLocaleString()}</span>
           </div>
-          <div style="display:flex; justify-content:space-between; align-items:center; font-size:9px; color:var(--mu); font-family:monospace;">
+          <div style="display:flex; justify-content:space-between; align-items:center; font-size:9px; color:var(--mu); font-family:var(--font-mono);">
             <span>Road Tanker Transit Time:</span>
             <span style="color:var(--grn); font-weight:800;" id="fuel-modal-eta">~${initialEstSec}s</span>
           </div>
@@ -244,21 +256,21 @@ export function renderHubConsole(S: any, currentRegion: RegionName): string {
   
   const hubSelectorBar = `
     <!-- LEVEL 2: REGION >> UNLOCKED HUB SELECTOR BAR -->
-    <div style="background:#0a0f1d; border:1px solid #1a2336; border-radius:10px; padding:10px 12px; margin-bottom:12px;">
+    <div style="background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-bottom:12px;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; gap:8px; flex-wrap:wrap;">
         <div style="display:flex; align-items:center; gap:6px;">
           <span style="font-size:11px;">🏢</span>
-          <span style="font-size:9px; font-weight:800; color:var(--gold); text-transform:uppercase; letter-spacing:0.8px; font-family:monospace;">
+          <span style="font-size:9px; font-weight:800; color:var(--gold); text-transform:uppercase; letter-spacing:0.8px; font-family:var(--font-mono);">
             ${currentRegion.toUpperCase()} TERMINAL HUBS (${unlockedHubsInRegion.length})
           </span>
         </div>
         ${totalHubPages > 1 ? `
           <div style="display:flex; align-items:center; gap:6px;">
             <button class="btn alt" style="padding:2px 8px; font-size:9px; font-weight:800;" data-act="garage-hub-page-prev" ${hubSelectorPage <= 1 ? 'disabled style="opacity:0.35;"' : ''}>←</button>
-            <span style="font-size:9px; color:var(--mu); font-family:monospace; font-weight:800;">PAGE ${hubSelectorPage}/${totalHubPages}</span>
+            <span style="font-size:9px; color:var(--mu); font-family:var(--font-mono); font-weight:800;">PAGE ${hubSelectorPage}/${totalHubPages}</span>
             <button class="btn alt" style="padding:2px 8px; font-size:9px; font-weight:800;" data-act="garage-hub-page-next" ${hubSelectorPage >= totalHubPages ? 'disabled style="opacity:0.35;"' : ''}>→</button>
           </div>
-        ` : `<span style="font-size:8px; color:var(--mu); font-family:monospace;">SELECT OPERATIONAL HUB</span>`}
+        ` : `<span style="font-size:8px; color:var(--mu); font-family:var(--font-mono);">SELECT OPERATIONAL HUB</span>`}
       </div>
 
       <!-- Hub Selector Buttons -->
@@ -276,7 +288,7 @@ export function renderHubConsole(S: any, currentRegion: RegionName): string {
             <button class="btn ${isSelected ? 'gold' : 'alt'}" style="padding:6px 12px; font-size:10px; font-weight:800; white-space:nowrap; border-radius:6px; display:flex; align-items:center; gap:6px;" data-act="garage-hub-select" data-hub-id="${hub.id}">
               <span>${hub.icon}</span>
               <span>${hub.name.split(' ')[0]}</span>
-              <span style="font-size:8px; font-family:monospace; background:${isSelected ? '#0e1320' : 'rgba(16,185,129,0.18)'}; color:${isSelected ? 'var(--gold)' : 'var(--grn)'}; border:1px solid ${isSelected ? 'rgba(193,154,91,0.4)' : 'rgba(16,185,129,0.4)'}; padding:1px 5px; border-radius:3px; font-weight:800;">
+              <span style="font-size:8px; font-family:var(--font-mono); background:${isSelected ? 'var(--s1)' : 'rgba(5,150,105,0.12)'}; color:${isSelected ? 'var(--gold)' : 'var(--grn)'}; border:1px solid ${isSelected ? 'rgba(13,148,136,0.4)' : 'rgba(5,150,105,0.35)'}; padding:1px 5px; border-radius:3px; font-weight:800;">
                 ${trucksAtThisHub.length}/${totalBerths}
               </span>
             </button>
@@ -288,10 +300,10 @@ export function renderHubConsole(S: any, currentRegion: RegionName): string {
 
   if (hasNoHubs && !activeGarageHubId) {
     return hubSelectorBar + `
-      <div style="background:#0a0f1d; border:1px dashed #1a2336; border-radius:10px; padding:18px 16px; margin-bottom:14px; text-align:center;">
+      <div style="background:var(--bg); border:1px dashed var(--line); border-radius:10px; padding:18px 16px; margin-bottom:14px; text-align:center;">
         <div style="font-size:22px; margin-bottom:6px;">🏢</div>
         <div style="font-size:12px; font-weight:900; color:var(--tx); text-transform:uppercase;">No Terminal Hubs Acquired in ${currentRegion}</div>
-        <div style="font-size:10px; color:var(--mu); font-family:monospace; margin:4px auto 12px; max-width:420px; line-height:1.4;">
+        <div style="font-size:10px; color:var(--mu); font-family:var(--font-mono); margin:4px auto 12px; max-width:420px; line-height:1.4;">
           You hold commercial operating authority in ${currentRegion}. Acquire a regional terminal hub in the Network view to unlock parking berths, dedicated fuel bunkers, and local freight staging.
         </div>
         <button class="btn gold" style="padding:6px 16px; font-size:10px; font-weight:900;" data-act="tab" data-id="network">
@@ -341,24 +353,24 @@ export function renderHubConsole(S: any, currentRegion: RegionName): string {
     ${hubSelectorBar}
 
     <!-- COMPACT HUB CONSOLE -->
-    <div style="background:#0e1320; border:1px solid rgba(193,154,91,0.4); border-radius:10px; padding:10px 12px; margin-bottom:12px; box-shadow:0 6px 20px rgba(0,0,0,0.35);">
+    <div style="background:var(--s1); border:1px solid rgba(13, 148, 136,0.4); border-radius:10px; padding:10px 12px; margin-bottom:12px; box-shadow:0 6px 20px rgba(0,0,0,0.35);">
       <!-- Hub Header -->
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; border-bottom:1px solid rgba(255,255,255,0.06); padding-bottom:6px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; border-bottom:1px solid var(--line); padding-bottom:6px;">
         <div style="display:flex; align-items:center; gap:8px;">
           <span style="font-size:20px;">${selectedHub.icon}</span>
           <div>
             <div style="display:flex; align-items:center; gap:6px;">
               <h3 style="margin:0; font-size:13.5px; font-weight:900; color:var(--tx);">${selectedHub.name}</h3>
-              <span style="font-size:8.5px; color:var(--gold); font-family:monospace; background:#080c16; border:1px solid rgba(193,154,91,0.3); padding:1px 5px; border-radius:3px;">${selectedHub.city}</span>
+              <span style="font-size:8.5px; color:var(--gold); font-family:var(--font-mono); background:var(--bg); border:1px solid rgba(13, 148, 136,0.3); padding:1px 5px; border-radius:3px;">${selectedHub.city}</span>
             </div>
           </div>
         </div>
 
         <div style="display:flex; align-items:center; gap:6px;">
-          <span style="font-size:8px; font-weight:900; color:var(--gold); background:rgba(193,154,91,0.12); border:1px solid var(--gold); padding:2px 6px; border-radius:3px; font-family:monospace;">
+          <span style="font-size:8px; font-weight:900; color:var(--gold); background:rgba(13, 148, 136,0.12); border:1px solid var(--gold); padding:2px 6px; border-radius:3px; font-family:var(--font-mono);">
             LEVEL ${facilityLvl}/${maxLvl} (${char?.tierLabel || 'Tier 2'})
           </span>
-          <span style="font-size:8px; font-weight:900; color:var(--grn); background:rgba(16,185,129,0.12); border:1px solid var(--grn); padding:2px 6px; border-radius:3px; font-family:monospace;">
+          <span style="font-size:8px; font-weight:900; color:var(--grn); background:rgba(16,185,129,0.12); border:1px solid var(--grn); padding:2px 6px; border-radius:3px; font-family:var(--font-mono);">
             ✓ ACTIVE
           </span>
         </div>
@@ -366,11 +378,11 @@ export function renderHubConsole(S: any, currentRegion: RegionName): string {
 
       <!-- IN-TRANSIT TANKER DELIVERIES INDICATOR -->
       ${pendingOrders.length > 0 ? `
-        <div style="background:#080c16; border:1px solid var(--gold); border-radius:6px; padding:6px 10px; margin-bottom:8px;">
+        <div style="background:var(--bg); border:1px solid var(--gold); border-radius:6px; padding:6px 10px; margin-bottom:8px;">
           ${pendingOrders.map(ord => {
             const remSec = Math.max(0, Math.round((ord.deliverAt - Date.now()) / 1000));
             return `
-              <div style="display:flex; justify-content:space-between; align-items:center; font-size:9px; font-family:monospace;">
+              <div style="display:flex; justify-content:space-between; align-items:center; font-size:9px; font-family:var(--font-mono);">
                 <span style="color:var(--gold); font-weight:800;">🚛 Tanker In-Transit: ${ord.liters.toLocaleString()}L ordered at $${ord.wholesaleRate}/L</span>
                 <span style="color:var(--grn); font-weight:900;">ETA: ~${remSec}s</span>
               </div>
@@ -381,36 +393,36 @@ export function renderHubConsole(S: any, currentRegion: RegionName): string {
 
       <!-- DAILY FREIGHT CAPACITY & USAGE STATUS BANNER (Shown only when nearing limit or reached) -->
       ${showCapacityBanner ? `
-        <div style="background:${limitReached ? 'rgba(239,68,68,0.12)' : 'rgba(193,154,91,0.1)'}; border:1px solid ${limitReached ? 'rgba(239,68,68,0.45)' : 'rgba(193,154,91,0.4)'}; border-radius:8px; padding:8px 10px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
+        <div style="background:${limitReached ? 'rgba(239,68,68,0.12)' : 'rgba(13, 148, 136,0.1)'}; border:1px solid ${limitReached ? 'rgba(239,68,68,0.45)' : 'rgba(13, 148, 136,0.4)'}; border-radius:8px; padding:8px 10px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
           <div style="display:flex; align-items:center; gap:8px;">
             <span style="font-size:16px;">${limitReached ? '⚠️' : '⚡'}</span>
             <div>
               <div style="font-size:9.5px; font-weight:900; color:${limitReached ? '#ef4444' : 'var(--gold)'}; text-transform:uppercase; letter-spacing:0.3px;">
                 ${limitReached ? `Max Hub payload tonnage reached for today (${usage.tonnageCount.toLocaleString()} / ${maxTonnage.toLocaleString()} Tonnes)` : `Hub Nearing Daily Tonnage Capacity (${Math.round(usageRatio * 100)}% Used)`}
               </div>
-              <div style="font-size:8.5px; color:var(--mu); font-family:monospace; margin-top:2px;">
+              <div style="font-size:8.5px; color:var(--mu); font-family:var(--font-mono); margin-top:2px;">
                 ${limitReached ? `Dispatches will resume in <b style="color:var(--gold);" data-hub-reset-eta="${nextDayTs}">${formattedEta}</b>` : `Payload: <b style="color:var(--tx);">${usage.tonnageCount.toLocaleString()} / ${maxTonnage.toLocaleString()} Tonnes</b> · Upgrade hub facility to expand capacity.`}
               </div>
             </div>
           </div>
-          <div style="font-size:8.5px; font-weight:800; font-family:monospace; color:${limitReached ? '#ef4444' : 'var(--gold)'}; background:${limitReached ? 'rgba(239,68,68,0.2)' : 'rgba(193,154,91,0.2)'}; border:1px solid ${limitReached ? 'rgba(239,68,68,0.5)' : 'rgba(193,154,91,0.5)'}; padding:3px 8px; border-radius:4px; white-space:nowrap;">
+          <div style="font-size:8.5px; font-weight:800; font-family:var(--font-mono); color:${limitReached ? '#ef4444' : 'var(--gold)'}; background:${limitReached ? 'rgba(239,68,68,0.2)' : 'rgba(13, 148, 136,0.2)'}; border:1px solid ${limitReached ? 'rgba(239,68,68,0.5)' : 'rgba(13, 148, 136,0.5)'}; padding:3px 8px; border-radius:4px; white-space:nowrap;">
             ${limitReached ? 'CAPACITY REACHED' : 'NEAR CAPACITY'}
           </div>
         </div>
       ` : ''}
 
       <!-- UNIFIED HUB FACILITY UPGRADE HEADER CARD -->
-      <div style="background:#080c16; border:1px solid #1f293d; border-radius:8px; padding:8px 10px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
+      <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
         <div>
           <div style="font-size:9.5px; font-weight:900; color:var(--tx); text-transform:uppercase; letter-spacing:0.3px;">
             Hub Terminal Level ${facilityLvl} / ${maxLvl}
           </div>
-          <div style="font-size:8.5px; color:var(--grn); font-family:monospace; margin-top:2px;">
+          <div style="font-size:8.5px; color:var(--grn); font-family:var(--font-mono); margin-top:2px;">
             Yield Boost: <b style="color:var(--gold);">+${yieldBonusPct}% $/km</b> · Daily Max Freight Volume: <b style="color:var(--gold);">${maxTonnage.toLocaleString()} T/day</b> (+${extraTonnageCount} T/day)
           </div>
         </div>
         ${isMaxLvl ? `
-          <span style="font-size:8.5px; font-weight:900; color:var(--grn); background:rgba(16,185,129,0.15); border:1px solid var(--grn); padding:4px 8px; border-radius:4px; font-family:monospace;">
+          <span style="font-size:8.5px; font-weight:900; color:var(--grn); background:rgba(16,185,129,0.15); border:1px solid var(--grn); padding:4px 8px; border-radius:4px; font-family:var(--font-mono);">
             ✓ MAX LEVEL REACHED
           </span>
         ` : `
@@ -429,39 +441,39 @@ export function renderHubConsole(S: any, currentRegion: RegionName): string {
           const cap = getHubTotalBerths(S, selectedHub.id);
           const overflow = Math.max(0, occ - cap);
           return `
-        <div style="background:#080c16; border:1px solid ${overflow > 0 ? 'rgba(239,68,68,0.45)' : '#1a2336'}; border-radius:6px; padding:8px 10px;">
+        <div style="background:var(--bg); border:1px solid ${overflow > 0 ? 'rgba(239,68,68,0.45)' : 'var(--line)'}; border-radius:6px; padding:8px 10px;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:3px;">
             <span style="font-size:8px; font-weight:800; color:var(--mu); text-transform:uppercase;">PARKING </span>
-            <span style="font-size:9.5px; font-weight:900; color:${overflow > 0 ? '#ef4444' : 'var(--tx)'}; font-family:monospace;">
+            <span style="font-size:9.5px; font-weight:900; color:${overflow > 0 ? '#ef4444' : 'var(--tx)'}; font-family:var(--font-mono);">
               ${occ} / ${cap} Occupied
             </span>
           </div>
-          <div style="height:4px; background:rgba(255,255,255,0.08); border-radius:2px; overflow:hidden; margin-bottom:6px;">
+          <div style="height:4px; background:var(--s2); border-radius:2px; overflow:hidden; margin-bottom:6px;">
             <div style="width:${Math.min(100, (occ / Math.max(1, cap)) * 100)}%; height:100%; background:${overflow > 0 ? '#ef4444' : 'var(--gold)'}; border-radius:2px;"></div>
           </div>
           <div style="display:flex; justify-content:space-between; align-items:center;">
-            <div style="font-size:8px; color:var(--mu); font-family:monospace;">Base: ${selectedHub.berths} (+${facility.extraBerths || 0})</div>
+            <div style="font-size:8px; color:var(--mu); font-family:var(--font-mono);">Base: ${selectedHub.berths} (+${facility.extraBerths || 0})</div>
             ${overflow > 0
-              ? `<span style="font-size:8px; font-weight:800; color:#ef4444; font-family:monospace;">OVERFLOW +${overflow} (-$${overflow * 60}/d)</span>`
-              : `<span style="font-size:8px; font-weight:800; color:var(--grn); font-family:monospace;">+2 Berths / Lvl</span>`
+              ? `<span style="font-size:8px; font-weight:800; color:#ef4444; font-family:var(--font-mono);">OVERFLOW +${overflow} (-$${overflow * 60}/d)</span>`
+              : `<span style="font-size:8px; font-weight:800; color:var(--grn); font-family:var(--font-mono);">+2 Berths / Lvl</span>`
             }
           </div>
         </div>`;
         })()}
 
         <!-- CARD 2: DIESEL TANK -->
-        <div style="background:#080c16; border:1px solid #1a2336; border-radius:6px; padding:8px 10px;">
+        <div style="background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:8px 10px;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:3px;">
             <span style="font-size:8px; font-weight:800; color:var(--mu); text-transform:uppercase;">DIESEL TANK</span>
-            <span style="font-size:9.5px; font-weight:900; color:${(facility.fuelLiters || 0) < 2000 ? '#ef4444' : 'var(--grn)'}; font-family:monospace;">
+            <span style="font-size:9.5px; font-weight:900; color:${(facility.fuelLiters || 0) < 2000 ? '#ef4444' : 'var(--grn)'}; font-family:var(--font-mono);">
               ${Math.round(facility.fuelLiters || 0).toLocaleString()} / ${(facility.fuelCapacity || 15000).toLocaleString()} L
             </span>
           </div>
-          <div style="height:4px; background:rgba(255,255,255,0.08); border-radius:2px; overflow:hidden; margin-bottom:6px;">
+          <div style="height:4px; background:var(--s2); border-radius:2px; overflow:hidden; margin-bottom:6px;">
             <div style="width:${Math.min(100, ((facility.fuelLiters || 0) / (facility.fuelCapacity || 15000)) * 100)}%; height:100%; background:linear-gradient(90deg, #f59e0b, #10b981); border-radius:2px;"></div>
           </div>
           <div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
-            <div style="font-size:8px; color:var(--mu); font-family:monospace;">
+            <div style="font-size:8px; color:var(--mu); font-family:var(--font-mono);">
               Bulk: <b style="color:var(--tx);">$${wholesaleRate.toFixed(2)}/L</b>
             </div>
             <button class="btn gold" style="padding:2px 8px; font-size:7.5px; font-weight:900;" data-act="open-hub-fuel-modal" data-hub-id="${selectedHub.id}">
@@ -475,19 +487,19 @@ export function renderHubConsole(S: any, currentRegion: RegionName): string {
           const yardTrailers = facility.trailers || [];
           const yardCap = facility.trailerYardCapacity || (facilityLvl * 4);
           return `
-        <div style="background:#080c16; border:1px solid #1a2336; border-radius:6px; padding:8px 10px;">
+        <div style="background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:8px 10px;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:3px;">
             <span style="font-size:8px; font-weight:800; color:var(--mu); text-transform:uppercase;">TRAILER YARD</span>
-            <span style="font-size:9.5px; font-weight:900; color:var(--gold); font-family:monospace;">
+            <span style="font-size:9.5px; font-weight:900; color:var(--gold); font-family:var(--font-mono);">
               ${yardTrailers.length} / ${yardCap} 
             </span>
           </div>
-          <div style="height:4px; background:rgba(255,255,255,0.08); border-radius:2px; overflow:hidden; margin-bottom:6px;">
+          <div style="height:4px; background:var(--s2); border-radius:2px; overflow:hidden; margin-bottom:6px;">
             <div style="width:${Math.min(100, (yardTrailers.length / Math.max(1, yardCap)) * 100)}%; height:100%; background:var(--gold); border-radius:2px;"></div>
           </div>
           <div style="display:flex; justify-content:space-between; align-items:center;">
-            <div style="font-size:8px; color:var(--mu); font-family:monospace;">Lvl ${facilityLvl} Storage</div>
-            <span style="font-size:8px; font-weight:800; color:var(--grn); font-family:monospace;">+4 Slots / Lvl</span>
+            <div style="font-size:8px; color:var(--mu); font-family:var(--font-mono);">Lvl ${facilityLvl} Storage</div>
+            <span style="font-size:8px; font-weight:800; color:var(--grn); font-family:var(--font-mono);">+4 Slots / Lvl</span>
           </div>
         </div>`;
         })()}
@@ -498,19 +510,53 @@ export function renderHubConsole(S: any, currentRegion: RegionName): string {
           const totalPartsCount = Object.values(partsObj).reduce((sum, qty) => sum + (typeof qty === 'number' ? qty : 0), 0);
           const partsCap = facility.partsRackCapacity || (facilityLvl * 20);
           return `
-        <div style="background:#080c16; border:1px solid #1a2336; border-radius:6px; padding:8px 10px;">
+        <div style="background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:8px 10px;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:3px;">
             <span style="font-size:8px; font-weight:800; color:var(--mu); text-transform:uppercase;">STORAGE</span>
-            <span style="font-size:9.5px; font-weight:900; color:var(--gold); font-family:monospace;">
+            <span style="font-size:9.5px; font-weight:900; color:var(--gold); font-family:var(--font-mono);">
               ${totalPartsCount} / ${partsCap} Units
             </span>
           </div>
-          <div style="height:4px; background:rgba(255,255,255,0.08); border-radius:2px; overflow:hidden; margin-bottom:6px;">
+          <div style="height:4px; background:var(--s2); border-radius:2px; overflow:hidden; margin-bottom:6px;">
             <div style="width:${Math.min(100, (totalPartsCount / Math.max(1, partsCap)) * 100)}%; height:100%; background:#3b82f6; border-radius:2px;"></div>
           </div>
           <div style="display:flex; justify-content:space-between; align-items:center;">
-            <div style="font-size:8px; color:var(--mu); font-family:monospace;">Rack Capacity</div>
-            <span style="font-size:8px; font-weight:800; color:var(--grn); font-family:monospace;">+20 Units / Lvl</span>
+            <div style="font-size:8px; color:var(--mu); font-family:var(--font-mono);">Rack Capacity</div>
+            <span style="font-size:8px; font-weight:800; color:var(--grn); font-family:var(--font-mono);">+20 Units / Lvl</span>
+          </div>
+        </div>`;
+        })()}
+
+        <!-- CARD 5: HUB EV CHARGING STATION -->
+        ${(() => {
+          const evTier = getHubEvChargerTier(facility);
+          const buildCost = evTier.level === 0 ? getHubEvUpgradeCost(facility) : null;
+          const gridRate = getHubElectricityRate(selectedHub.id);
+          const evPct = (evTier.level / 3) * 100;
+          return `
+        <div style="background:var(--bg); border:1px solid ${evTier.level > 0 ? 'rgba(56,189,248,0.3)' : 'var(--line)'}; border-radius:6px; padding:8px 10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:3px;">
+            <span style="font-size:8px; font-weight:800; color:var(--mu); text-transform:uppercase;">EV CHARGING</span>
+            <span style="font-size:9.5px; font-weight:900; color:${evTier.level > 0 ? 'var(--blu)' : 'var(--mu)'}; font-family:var(--font-mono);">
+              ${evTier.shortName}${evTier.bays > 0 ? ` · ${evTier.bays}B` : ''}
+            </span>
+          </div>
+          <div style="height:4px; background:var(--s2); border-radius:2px; overflow:hidden; margin-bottom:6px;">
+            <div style="width:${evPct}%; height:100%; background:var(--blu); border-radius:2px;"></div>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
+            <div style="font-size:8px; color:var(--mu); font-family:var(--font-mono);">
+              ${evTier.level > 0 ? `$${gridRate.toFixed(2)}/kWh` : 'Not Built'}
+            </div>
+            ${buildCost !== null ? `
+              <button class="btn alt" style="padding:2px 7px; font-size:7.5px; font-weight:900; color:var(--blu); border-color:rgba(56,189,248,0.45);" data-act="upgrade-hub-ev-charger" data-hub-id="${selectedHub.id}">
+                ⚡ BUILD (${fmt(buildCost)})
+              </button>
+            ` : `
+              <span style="font-size:8px; font-weight:800; color:var(--grn); font-family:var(--font-mono);">
+                ${evTier.level >= 3 ? 'Max MCS' : 'Hub Lvl Sync'}
+              </span>
+            `}
           </div>
         </div>`;
         })()}
@@ -518,17 +564,17 @@ export function renderHubConsole(S: any, currentRegion: RegionName): string {
       </div>
 
       <!-- Quick Hub Fleet Action Bar -->
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; background:#080c16; border:1px solid #1a2336; border-radius:5px; padding:6px 8px;">
-        <div style="font-size:8.5px; color:var(--mu); font-family:monospace; display:flex; align-items:center; gap:4px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; background:var(--bg); border:1px solid var(--line); border-radius:5px; padding:6px 8px;">
+        <div style="font-size:8.5px; color:var(--mu); font-family:var(--font-mono); display:flex; align-items:center; gap:4px;">
           <span>⚡</span>
-          <span>Auto-refuels parked fleet at departure.</span>
+          <span>Auto-refuels &amp; charges parked fleet at departure.</span>
         </div>
         <div style="display:flex; align-items:center; gap:6px;">
-          <button class="btn ${showHubJobsBoard ? 'gold' : 'alt'}" style="padding:3px 10px; font-size:7.5px; font-weight:900; ${showHubJobsBoard ? '' : 'color:var(--gold); border-color:rgba(193,154,91,0.5);'}" data-act="toggle-garage-hub-jobs">
+          <button class="btn ${showHubJobsBoard ? 'gold' : 'alt'}" style="padding:3px 10px; font-size:7.5px; font-weight:900; ${showHubJobsBoard ? '' : 'color:var(--gold); border-color:rgba(13, 148, 136,0.5);'}" data-act="toggle-garage-hub-jobs">
             📦 HUB JOBS (${(S.hubJobs?.[selectedHub.id] || []).length})
           </button>
           <button class="btn alt" style="padding:3px 8px; font-size:7.5px; font-weight:800; color:var(--grn); border-color:rgba(16,185,129,0.4);" data-act="hub-bulk-refuel-fleet" data-hub-id="${selectedHub.id}">
-            ⚡ REFUEL FLEET (${selectedHub.city})
+            ⚡ SERVICE FLEET (${selectedHub.city})
           </button>
         </div>
       </div>
@@ -538,9 +584,9 @@ export function renderHubConsole(S: any, currentRegion: RegionName): string {
       ${showHubJobsBoard ? (() => {
         const hubJobs = S.hubJobs?.[selectedHub.id] || [];
         return `
-          <div style="margin-top:10px; padding-top:10px; border-top:1px solid rgba(193,154,91,0.25);">
+          <div style="margin-top:10px; padding-top:10px; border-top:1px solid rgba(13, 148, 136,0.25);">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-              <span style="font-size:10px; font-weight:900; color:var(--gold); letter-spacing:0.8px; text-transform:uppercase; font-family:monospace;">
+              <span style="font-size:10px; font-weight:900; color:var(--gold); letter-spacing:0.8px; text-transform:uppercase; font-family:var(--font-mono);">
                 📦 ${selectedHub.city} TERMINAL FREIGHT BOARD (${hubJobs.length} / 10)
               </span>
               <div style="display:flex; gap:6px;">
@@ -554,7 +600,7 @@ export function renderHubConsole(S: any, currentRegion: RegionName): string {
             </div>
 
             ${hubJobs.length > 0 ? hubJobs.map((j: any) => renderJobCard(S, j)).join('') : `
-              <div style="background:#080c16; border:1px solid #1a2336; border-radius:8px; padding:20px; text-align:center; color:var(--mu); font-size:10px; font-family:monospace;">
+              <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:20px; text-align:center; color:var(--mu); font-size:10px; font-family:var(--font-mono);">
                 NO HUB-ORIGINATED LOADS CURRENTLY AVAILABLE AT ${selectedHub.city.toUpperCase()}.
                 <br/><br/>
                 <button class="btn gold" style="padding:6px 14px; font-size:9.5px; font-weight:900;" data-act="garage-refresh-hub-jobs" data-hub-id="${selectedHub.id}">

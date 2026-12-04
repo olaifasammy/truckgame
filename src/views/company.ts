@@ -7,6 +7,7 @@ import { getCompanyProgression, renderProgressLogoRing, getBondRewardForTier } f
 import { CARGO_TYPES } from '../domain/freight/cargo/registry';
 import { renderCargoBadge } from '../domain/freight/cargo/cargo-svgs';
 import { TRUCK_MODELS } from '../domain/trucks/trucks.data';
+import { isElectricTruckModel } from '../domain/trucks/ev-charging';
 import { renderTelematicsOverlay } from './telematics-modal';
 import { getTruckTelematics, getDrivingStateBadge } from '../domain/trucks/trucks.telematics';
 import { REGIONAL_HUBS, REGION_AUTHORITIES, RegionName, isRegionUnlocked, getOwnedHubs } from '../domain/logistics/network';
@@ -136,14 +137,14 @@ export default {
     const pendingTrailersCount = (S.pendingTrailers || []).length;
 
     return `
-      <div class="profile-wrap" style="position:relative; background:linear-gradient(180deg, #111827 0%, #0a0f1d 100%); border-bottom:1px solid #1f293d; padding:28px 16px 20px; text-align:center;">
+      <div class="profile-wrap" style="position:relative; background:linear-gradient(180deg, #ffffff 0%, #f2f6fa 100%); border-bottom:1px solid var(--line); padding:28px 16px 20px; text-align:center;">
         <button
           type="button"
           data-act="tab"
           data-id="devtools"
           title="Developer Tools"
           aria-label="Open Developer Tools"
-          style="position:absolute; top:12px; right:12px; width:28px; height:28px; display:flex; align-items:center; justify-content:center; background:rgba(255,255,255,0.03); border:1px solid #1f293d; border-radius:6px; color:var(--mu); cursor:pointer; padding:0;"
+          style="position:absolute; top:12px; right:12px; width:28px; height:28px; display:flex; align-items:center; justify-content:center; background:var(--s2); border:1px solid var(--line); border-radius:6px; color:var(--mu); cursor:pointer; padding:0;"
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polyline points="4 17 10 11 4 5"></polyline>
@@ -159,25 +160,25 @@ export default {
           ${S.company}
         </div>
         <div style="display:inline-flex; align-items:center; gap:6px; background:${prog.color}18; border:1px solid ${prog.color}50; border-radius:4px; padding:3px 10px; margin-top:8px;">
-          <span style="font-size:11px; font-weight:900; color:${prog.color}; font-family:monospace; letter-spacing:0.5px;">
+          <span style="font-size:11px; font-weight:900; color:${prog.color}; font-family:var(--font-mono); letter-spacing:0.5px;">
             CARRIER RANK: ${prog.title.toUpperCase()} (TIER ${prog.tier})
           </span>
         </div>
 
         <!-- Progress Bar Line Towards Next Rank -->
-        <div style="max-width:320px; margin:16px auto 0; background:#0b1120; border:1px solid #1e293b; border-radius:8px; padding:10px 14px; text-align:left;">
-          <div style="display:flex; justify-content:space-between; align-items:center; font-size:10px; font-family:monospace; margin-bottom:6px;">
+        <div style="max-width:320px; margin:16px auto 0; background:var(--s1); border:1px solid var(--line); border-radius:10px; padding:10px 14px; text-align:left; box-shadow:0 1px 3px rgba(10,45,70,0.05);">
+          <div style="display:flex; justify-content:space-between; align-items:center; font-size:10px; font-family:var(--font-mono); margin-bottom:6px;">
             <span style="color:var(--mu);">PROGRESSION TO <b style="color:var(--tx);">${prog.nextTitle.toUpperCase()}</b></span>
             <span style="color:${prog.color}; font-weight:800;">${prog.percent}%</span>
           </div>
-          <div style="width:100%; height:6px; background:rgba(255,255,255,0.08); border-radius:3px; overflow:hidden;">
+          <div style="width:100%; height:6px; background:var(--s2); border-radius:3px; overflow:hidden;">
             <div style="width:${prog.percent}%; height:100%; background:linear-gradient(90deg, ${prog.strokeGrad[0]}, ${prog.strokeGrad[1]}); transition:width 0.5s ease; border-radius:3px;"></div>
           </div>
-          <div style="display:flex; justify-content:space-between; align-items:center; font-size:9px; color:var(--mu); font-family:monospace; margin-top:5px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; font-size:9px; color:var(--mu); font-family:var(--font-mono); margin-top:5px;">
             <span>${prog.xpInTier} XP</span>
             <span>Target: ${prog.targetXp} XP</span>
           </div>
-          <div style="display:flex; justify-content:space-between; align-items:center; font-size:9px; font-family:monospace; color:var(--mu); margin-top:8px; padding-top:6px; border-top:1px dashed rgba(255,255,255,0.08);">
+          <div style="display:flex; justify-content:space-between; align-items:center; font-size:9px; font-family:var(--font-mono); color:var(--mu); margin-top:8px; padding-top:6px; border-top:1px dashed var(--line);">
             <span>PROMOTION REWARD:</span>
             <span style="color:var(--gold); font-weight:900;">+${getBondRewardForTier(prog.tier + 1)} FLEET BONDS 🪙</span>
           </div>
@@ -186,26 +187,26 @@ export default {
 
       <!-- Executive Operations & Financial KPIs -->
       <div class="grid2" style="padding:14px; gap:10px;">
-        <div class="stat-box" style="background:#111827; border:1px solid #1f293d; border-radius:8px; padding:12px;">
-          <span class="stat-val" style="font-size:18px; font-weight:900; color:var(--tx); font-family:monospace;">${S.loads}</span>
+        <div class="stat-box" style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:12px;">
+          <span class="stat-val" style="font-size:18px; font-weight:900; color:var(--tx); font-family:var(--font-mono);">${S.loads}</span>
           <span class="stat-lab" style="font-size:9px; color:var(--mu); text-transform:uppercase; font-weight:700;">Completed Loads</span>
         </div>
-        <div class="stat-box" style="background:#111827; border:1px solid #1f293d; border-radius:8px; padding:12px;">
-          <span class="stat-val" style="font-size:18px; font-weight:900; color:var(--tx); font-family:monospace;">${S.drivers.length}</span>
+        <div class="stat-box" style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:12px;">
+          <span class="stat-val" style="font-size:18px; font-weight:900; color:var(--tx); font-family:var(--font-mono);">${S.drivers.length}</span>
           <span class="stat-lab" style="font-size:9px; color:var(--mu); text-transform:uppercase; font-weight:700;">Active Personnel</span>
         </div>
-        <div class="stat-box" style="background:#111827; border:1px solid #1f293d; border-radius:8px; padding:12px;">
-          <span class="stat-val" style="font-size:18px; font-weight:900; color:var(--grn); font-family:monospace;">$${(S.stats?.earned || 0).toLocaleString()}</span>
+        <div class="stat-box" style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:12px;">
+          <span class="stat-val" style="font-size:18px; font-weight:900; color:var(--grn); font-family:var(--font-mono);">$${(S.stats?.earned || 0).toLocaleString()}</span>
           <span class="stat-lab" style="font-size:9px; color:var(--mu); text-transform:uppercase; font-weight:700;">Gross Freight Revenue</span>
         </div>
-        <div class="stat-box" style="background:#111827; border:1px solid #1f293d; border-radius:8px; padding:12px;">
-          <span class="stat-val" style="font-size:18px; font-weight:900; color:var(--gold); font-family:monospace;" data-stat-km>${(S.stats?.km || 0).toLocaleString()} km</span>
+        <div class="stat-box" style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:12px;">
+          <span class="stat-val" style="font-size:18px; font-weight:900; color:var(--gold); font-family:var(--font-mono);" data-stat-km>${(S.stats?.km || 0).toLocaleString()} km</span>
           <span class="stat-lab" style="font-size:9px; color:var(--mu); text-transform:uppercase; font-weight:700;">Highway Logged</span>
         </div>
       </div>
 
       <!-- MINISTRY OF TRANSPORT & REGULATORY AFFAIRS QUICK HUB BANNER -->
-      <div class="card" style="margin: 0 14px 14px; padding: 12px 14px; background: linear-gradient(135deg, #090d16, #0e1726); border: 1px solid rgba(245,158,11,0.3); border-radius: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+      <div class="card" style="margin: 0 14px 14px; padding: 12px 14px; background: linear-gradient(135deg, #ffffff 0%, #f0fdfa 100%); border: 1px solid rgba(245,158,11,0.3); border-radius: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
         <div style="display:flex; align-items:center; gap:10px;">
           <div style="font-size:22px;">🏛️</div>
           <div>
@@ -223,7 +224,7 @@ export default {
         const aiState = S.aiState || {};
         const isSubActive = !!(aiState.subscriptionActive && Date.now() < (aiState.expiresTimestamp || 0));
         return `
-          <div class="card" style="margin: 0 14px 14px; padding: 14px; background: linear-gradient(135deg, #111827 0%, #0d1627 100%); border: 1px solid var(--gold); border-radius: 12px; display: flex; flex-direction: column; gap: 10px;">
+          <div class="card" style="margin: 0 14px 14px; padding: 14px; background: linear-gradient(135deg, #ffffff 0%, #f0fdfa 100%); border: 1px solid var(--gold); border-radius: 12px; display: flex; flex-direction: column; gap: 10px;">
             <div style="display:flex; justify-content:space-between; align-items:center;">
               <div style="display:flex; align-items:center; gap:8px;">
                 <div style="width:34px; height:34px; border-radius:8px; background:rgba(59,130,246,0.15); border:1px solid rgba(59,130,246,0.3); color:var(--blu); display:grid; place-items:center;">
@@ -259,12 +260,12 @@ export default {
             <span style="font-size:11px; font-weight:800; color:var(--gold); letter-spacing:1px; text-transform:uppercase;">
               ACTIVE TRANSIT CONSIGNMENTS (${(S.active || []).length})
             </span>
-            <span style="font-size:8px; background:rgba(56,189,248,0.15); border:1px solid #38bdf8; color:#38bdf8; padding:1px 6px; border-radius:3px; font-weight:800; font-family:monospace;">
+            <span style="font-size:8px; background:rgba(56,189,248,0.15); border:1px solid var(--blu); color:var(--blu); padding:1px 6px; border-radius:3px; font-weight:800; font-family:var(--font-mono);">
               REAL-TIME GPS TELEMETRICS
             </span>
           </div>
           ${(S.active && S.active.length > TRANSIT_PER_PAGE) ? `
-            <span style="font-size:9px; font-family:monospace; color:var(--mu);">
+            <span style="font-size:9px; font-family:var(--font-mono); color:var(--mu);">
               PAGE ${Math.min(Math.ceil(S.active.length / TRANSIT_PER_PAGE), Math.max(1, transitPage))} OF ${Math.ceil(S.active.length / TRANSIT_PER_PAGE)}
             </span>
           ` : ''}
@@ -274,10 +275,10 @@ export default {
           const activeList = S.active || [];
           if (activeList.length === 0) {
             return `
-              <div style="background:#0b1120; border:1px dashed #1e293b; border-radius:8px; padding:14px; text-align:center;">
+              <div style="background:var(--bg); border:1px dashed var(--line); border-radius:8px; padding:14px; text-align:center;">
                 <div style="font-size:16px; margin-bottom:4px;">🛰️</div>
                 <div style="font-size:11px; font-weight:800; color:var(--tx);">No Tractors Currently In Transit</div>
-                <div style="font-size:9px; color:var(--mu); font-family:monospace; margin-top:2px;">
+                <div style="font-size:9px; color:var(--mu); font-family:var(--font-mono); margin-top:2px;">
                   Active freight dispatches report live speed, RPM, GPS route coordinates, and dashcam telemetry here.
                 </div>
               </div>
@@ -305,7 +306,7 @@ export default {
                 const isDeadhead = a.kind === 'move' || a.stage === 'deadhead' || (a.cargo || '').toLowerCase().includes('deadhead') || (a.cargo || '').toLowerCase().includes('return');
 
                 return `
-                  <div style="background:#0f172a; border:1px solid ${telem.stateBadgeColor}80; border-radius:8px; padding:10px; display:flex; flex-direction:column; gap:6px;">
+                  <div style="background:var(--s1); border:1px solid ${telem.stateBadgeColor}80; border-radius:8px; padding:10px; display:flex; flex-direction:column; gap:6px;">
                     <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
                       <div style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">
                         ${isDeadhead ? `
@@ -318,46 +319,48 @@ export default {
                             <span style="font-size:12px; font-weight:900; color:var(--tx); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${cargoName}</span>
                             ${getDrivingStateBadge(telem.state, true)}
                           </div>
-                          <div style="font-size:10px; font-family:monospace; color:var(--gold); font-weight:800; margin-top:1px;">
+                          <div style="font-size:10px; font-family:var(--font-mono); color:var(--gold); font-weight:800; margin-top:1px;">
                             ${a.from} → ${a.to} <span style="color:var(--mu); font-weight:400;">(${a.km}km)</span>
                           </div>
                         </div>
                       </div>
-                      <button class="btn alt" style="padding:4px 8px; font-size:9px; font-weight:800; color:#38bdf8; border-color:rgba(56,189,248,0.3); display:flex; align-items:center; gap:4px; flex-shrink:0;" data-act="open-telematics" data-id="${a.truck}">
+                      <button class="btn alt" style="padding:4px 8px; font-size:9px; font-weight:800; color:var(--blu); border-color:rgba(56,189,248,0.3); display:flex; align-items:center; gap:4px; flex-shrink:0;" data-act="open-telematics" data-id="${a.truck}">
                         🛰️ <span data-truck-speed="${a.truck}">${telem.speedKmh > 0 ? `${telem.speedKmh} km/h` : '0 km/h'}</span>
                       </button>
                     </div>
 
-                    <div style="display:flex; justify-content:space-between; align-items:center; font-size:9px; color:var(--mu); font-family:monospace; margin-top:-2px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; font-size:9px; color:var(--mu); font-family:var(--font-mono); margin-top:-2px;">
                       <span>#${a.truck} · ${drv ? drv.name : 'Driver'} · 
                         ${telem.state === 'resting' 
                           ? `<b style="color:#c084fc;">☕ Rest Break (Resumes in <span data-rest-eta="${a.stageEndsAt || (now + telem.stopTimeRemainingMs)}">${dur(telem.stopTimeRemainingMs)}</span>)</b>`
                           : telem.state === 'refueling'
-                          ? `<b style="color:#eab308;">⛽ Refueling (<span data-rest-eta="${a.stageEndsAt || (now + telem.stopTimeRemainingMs)}">${dur(telem.stopTimeRemainingMs)}</span>)</b>`
-                          : `<b style="color:#38bdf8;">${telem.phase}</b>`}
+                          ? (isElectricTruckModel(TRUCK_MODELS[truckObj?.modelId])
+                            ? `<b style="color:var(--blu);">⚡ Charging (<span data-rest-eta="${a.stageEndsAt || (now + telem.stopTimeRemainingMs)}">${dur(telem.stopTimeRemainingMs)}</span>)</b>`
+                            : `<b style="color:#eab308;">⛽ Refueling (<span data-rest-eta="${a.stageEndsAt || (now + telem.stopTimeRemainingMs)}">${dur(telem.stopTimeRemainingMs)}</span>)</b>`)
+                          : `<b style="color:var(--blu);">${telem.phase}</b>`}
                       </span>
                       <span style="color:${isPaused ? 'var(--mu)' : 'var(--gold)'}; font-weight:800;" ${isPaused ? '' : `data-eta="${a.end}"`}>${isPaused ? '--:--' : dur(remainingMs)}</span>
                     </div>
 
-                    <div style="height:4px; background:rgba(255,255,255,0.06); border-radius:2px; overflow:hidden;">
-                      <div style="width:${pct}%; height:100%; background:${isPaused ? '#64748b' : 'linear-gradient(90deg, #0284c7, #38bdf8)'}; transition:${isPaused ? 'none' : 'width 0.5s ease'};"></div>
+                    <div style="height:4px; background:var(--s2); border-radius:2px; overflow:hidden;">
+                      <div style="width:${pct}%; height:100%; background:${isPaused ? '#64748b' : 'linear-gradient(90deg, #0284c7, var(--blu))'}; transition:${isPaused ? 'none' : 'width 0.5s ease'};"></div>
                     </div>
 
                     <!-- Live Event Stream Drawer -->
-                    <div style="border-top:1px dashed rgba(255,255,255,0.08); padding-top:4px; margin-top:2px;">
+                    <div style="border-top:1px dashed var(--line); padding-top:4px; margin-top:2px;">
                       <div style="display:flex; justify-content:space-between; align-items:center; font-size:8.5px; font-weight:800; color:var(--gold); cursor:pointer;" data-act="toggle-job-events" data-job-id="${a.id}">
                         <span>⚡ Live Event Log (${(a.events || []).length})</span>
                         <span>${a.showEvents ? '▲ Hide' : '▼ Details'}</span>
                       </div>
                       ${a.showEvents ? `
-                        <div style="background:rgba(0,0,0,0.35); border:1px solid #1f293d; border-radius:6px; padding:6px; margin-top:4px; max-height:130px; overflow-y:auto; display:flex; flex-direction:column; gap:4px;">
+                        <div style="background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:6px; margin-top:4px; max-height:130px; overflow-y:auto; display:flex; flex-direction:column; gap:4px;">
                           ${(!a.events || a.events.length === 0) ? `
                             <div style="text-align:center; color:var(--mu); font-size:8px; padding:4px;">No live events logged yet.</div>
                           ` : a.events.map((ev: any) => {
                             const timeStr = new Date(ev.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-                            const color = ev.type === 'danger' ? '#ef4444' : ev.type === 'warn' ? '#f59e0b' : ev.type === 'success' ? '#10b981' : '#38bdf8';
+                            const color = ev.type === 'danger' ? '#ef4444' : ev.type === 'warn' ? '#f59e0b' : ev.type === 'success' ? '#10b981' : 'var(--blu)';
                             return `
-                              <div style="font-size:8px; font-family:monospace; color:var(--tx); display:flex; align-items:flex-start; gap:6px; border-bottom:1px solid rgba(255,255,255,0.04); padding-bottom:3px;">
+                              <div style="font-size:8px; font-family:var(--font-mono); color:var(--tx); display:flex; align-items:flex-start; gap:6px; border-bottom:1px solid var(--line); padding-bottom:3px;">
                                 <span style="color:var(--mu); flex-shrink:0;">[${timeStr}]</span>
                                 <span style="flex-shrink:0;">${ev.icon || '📌'}</span>
                                 <span style="color:${color}; flex:1; line-height:1.2;">${ev.text}</span>
@@ -377,7 +380,7 @@ export default {
                   <button class="btn alt" style="padding:4px 10px; font-size:9px; font-weight:800;" data-act="transit-page" data-page="${currentPage - 1}" ${currentPage <= 1 ? 'disabled style="opacity:0.4; cursor:not-allowed;"' : ''}>
                     ← PREV
                   </button>
-                  <span style="font-size:9px; color:var(--mu); font-family:monospace;">
+                  <span style="font-size:9px; color:var(--mu); font-family:var(--font-mono);">
                     Showing ${startIdx + 1}-${Math.min(activeList.length, startIdx + TRANSIT_PER_PAGE)} of ${activeList.length}
                   </span>
                   <button class="btn alt" style="padding:4px 10px; font-size:9px; font-weight:800;" data-act="transit-page" data-page="${currentPage + 1}" ${currentPage >= totalPages ? 'disabled style="opacity:0.4; cursor:not-allowed;"' : ''}>
@@ -394,42 +397,42 @@ export default {
       <div style="padding:0 14px 14px;">
         <div class="sec" style="margin-bottom:8px;">
           <span style="font-size:11px; font-weight:800; color:var(--gold); letter-spacing:1px; text-transform:uppercase;">OPERATIONS & LOGISTICS DEPARTMENTS</span>
-          <span class="mu-tx" style="font-size:9px; font-family:monospace;">CARRIER INFRASTRUCTURE</span>
+          <span class="mu-tx" style="font-size:9px; font-family:var(--font-mono);">CARRIER INFRASTRUCTURE</span>
         </div>
 
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:8px;">
           <!-- 1. Dedicated Link: Drivers Management & Recruitment View -->
-          <div class="card" style="padding:8px 10px; margin:0; background:linear-gradient(135deg, #111827 0%, #1e293b 100%); border:1px solid #1f293d; border-radius:8px; cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:8px; transition:all 0.2s;" data-act="tab" data-id="drivers">
+          <div class="card" style="padding:10px 12px; margin:0; background:var(--s1); border:1px solid var(--line); border-radius:10px; cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:8px; transition:all 0.2s;" data-act="tab" data-id="drivers">
             <div style="display:flex; align-items:center; gap:9px; min-width:0;">
-              <div style="width:28px; height:28px; background:rgba(193,154,91,0.12); border:1px solid var(--gold); border-radius:6px; display:grid; place-items:center; color:var(--gold); font-size:13px; flex-shrink:0;">
+              <div style="width:28px; height:28px; background:rgba(13,148,136,0.1); border:1px solid var(--gold); border-radius:6px; display:grid; place-items:center; color:var(--gold); font-size:13px; flex-shrink:0;">
                 ${ic('user')}
               </div>
               <div style="min-width:0;">
-                <div style="font-size:11px; font-weight:900; color:var(--tx); letter-spacing:0.2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                <div style="font-size:11px; font-weight:800; color:var(--tx); letter-spacing:0.2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                   Commercial Drivers & CDL Academy
                 </div>
-                <div style="font-size:9px; color:var(--mu); margin-top:1px; font-family:monospace; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                <div style="font-size:9px; color:var(--mu); margin-top:1px; font-family:var(--font-mono); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                   <b style="color:var(--tx);">${S.drivers.length}</b> Employed · Avg <b style="color:var(--gold);">${avgSkill}★</b> · <b style="color:var(--grn);">${S.pool.length}</b> Recruits
                 </div>
               </div>
             </div>
-            <div style="display:flex; align-items:center; gap:4px; color:var(--gold); font-size:9px; font-weight:900; flex-shrink:0;">
+            <div style="display:flex; align-items:center; gap:4px; color:var(--gold); font-size:9px; font-weight:800; flex-shrink:0;">
               <span>CREW</span>
               ${ic('chev')}
             </div>
           </div>
 
           <!-- 2. Global Network & Regional Hubs Gateway Card -->
-          <div class="card" style="padding:8px 10px; margin:0; background:#0f172a; border:1px solid var(--gold); border-radius:8px; display:flex; justify-content:space-between; align-items:center; gap:8px; cursor:pointer;" data-act="tab" data-id="network">
+          <div class="card" style="padding:10px 12px; margin:0; background:linear-gradient(135deg, #ffffff, #f0fdfa); border:1px solid var(--gold); border-radius:10px; display:flex; justify-content:space-between; align-items:center; gap:8px; cursor:pointer;" data-act="tab" data-id="network">
             <div style="display:flex; align-items:center; gap:9px; min-width:0;">
-              <div style="width:28px; height:28px; background:var(--gold); color:#0a0f1d; border-radius:6px; display:grid; place-items:center; font-size:14px; flex-shrink:0;">
-                🌐
+              <div style="width:28px; height:28px; background:var(--gold); color:#ffffff; border-radius:6px; display:grid; place-items:center; font-size:14px; flex-shrink:0;">
+                ${ic('globe')}
               </div>
               <div style="min-width:0;">
                 <div style="font-size:11px; font-weight:900; color:var(--gold); text-transform:uppercase; letter-spacing:0.3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                   Global Network & Regional Hubs
                 </div>
-                <div style="font-size:9px; color:var(--mu); margin-top:1px; font-family:monospace; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                <div style="font-size:9px; color:var(--mu); margin-top:1px; font-family:var(--font-mono); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                   ${(S.unlockedRegions || ['Africa']).length} Regions · ${(S.depots || []).length} Hubs Acquired
                 </div>
               </div>
@@ -443,12 +446,12 @@ export default {
       <div style="padding:0 14px 14px;">
         <div class="sec" style="margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
           <span style="font-size:11px; font-weight:800; color:var(--gold); letter-spacing:1px; text-transform:uppercase;">OPERATIONS & DISPATCH LOG</span>
-          <span class="mu-tx" style="font-size:9px; font-family:monospace;">${(S.logs || []).length} ENTRIES REGISTERED</span>
+          <span class="mu-tx" style="font-size:9px; font-family:var(--font-mono);">${(S.logs || []).length} ENTRIES REGISTERED</span>
         </div>
 
-        <div style="background:#050811; border:1px solid #1a2336; border-radius:10px; overflow:hidden; box-shadow:0 10px 25px rgba(0,0,0,0.4); font-family:monospace;">
+        <div style="background:var(--s1); border:1px solid var(--line); border-radius:10px; overflow:hidden; box-shadow:var(--shadow-md); font-family:var(--font-mono);">
           <!-- Console Title Bar -->
-          <div style="background:#090d18; border-bottom:1px solid #141c2c; padding:8px 12px; display:flex; justify-content:space-between; align-items:center;">
+          <div style="background:var(--s2); border-bottom:1px solid var(--line); padding:8px 12px; display:flex; justify-content:space-between; align-items:center;">
             <div style="display:flex; align-items:center; gap:6px;">
               <span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:#ef4444; opacity:0.85;"></span>
               <span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:#f59e0b; opacity:0.85;"></span>
@@ -471,7 +474,7 @@ export default {
               let color = 'var(--grn)';
               if (type === 'finance') color = 'var(--gold)';
               if (type === 'compliance' || type === 'alert') color = '#ef4444';
-              if (type === 'tender') color = '#38bdf8';
+              if (type === 'tender') color = 'var(--blu)';
 
               return `
                 <div style="display:flex; align-items:flex-start; gap:8px; padding:2px 4px;">
@@ -497,10 +500,10 @@ export default {
       </div>
 
       <!-- System Footer & Reset Option -->
-      <div style="padding:10px 14px; margin-top:20px; border-top:1px dashed rgba(255,255,255,0.08); display:flex; justify-content:space-between; align-items:center;">
-        <span style="font-size:9px; color:var(--mu); font-family:monospace;">NEXHAUL CORE v2.4.0</span>
+      <div style="padding:10px 14px; margin-top:20px; border-top:1px dashed var(--line); display:flex; justify-content:space-between; align-items:center;">
+        <span style="font-size:9px; color:var(--mu); font-family:var(--font-mono);">NEXHAUL CORE v2.4.0</span>
         <button class="btn alt" 
-          style="padding:4px 8px; font-size:8px; font-weight:700; color:${resetConfirm ? '#ef4444' : 'var(--mu)'}; border-color:${resetConfirm ? 'rgba(239,68,68,0.4)' : 'rgba(255,255,255,0.08)'}; background:transparent; border-radius:4px; text-transform:uppercase;" 
+          style="padding:4px 8px; font-size:8px; font-weight:700; color:${resetConfirm ? '#ef4444' : 'var(--mu)'}; border-color:${resetConfirm ? 'rgba(239,68,68,0.4)' : 'var(--line)'}; background:transparent; border-radius:4px; text-transform:uppercase;" 
           data-act="reset-game">
           ${resetConfirm ? '⚠️ Confirm Reset' : 'Reset Carrier Data'}
         </button>

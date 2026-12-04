@@ -1,4 +1,5 @@
 import { TRUCK_MODELS } from '../domain/trucks/trucks.data';
+import { getEvBatteryCapacityKwh, isElectricTruckModel } from '../domain/trucks/ev-charging';
 import { calculatePerformance, calculateUsage, applyTripWear, EnvironmentalConditions, fuelCostForTrip } from '../domain/trucks/trucks.physics';
 import { CITIES, LOCATIONS } from '../data/world';
 import { pushNote } from './notify';
@@ -147,18 +148,32 @@ export function applyWear(t: any, km: number, payload = 0, env?: EnvironmentalCo
 }
 
 export function syncUsage(t: any, km: number, metrics: any, env?: EnvironmentalConditions, S?: any) {
+  const model = TRUCK_MODELS[t.modelId];
+  const isEv = isElectricTruckModel(model);
+  const tankCap = isEv ? getEvBatteryCapacityKwh(model) : (model?.tankSize || 800);
   const usage = calculateUsage(t, km, metrics);
-  const startFuel = t.fluids?.fuel !== undefined ? t.fluids.fuel : 800;
+  const startFuel = t.fluids?.fuel !== undefined ? t.fluids.fuel : tankCap;
 
   if (usage.fuelUsed > startFuel) {
-    const roadsideLiters = Math.ceil(usage.fuelUsed - startFuel);
-    const roadsideRate = 1.65;
-    const roadsideCost = Math.round(roadsideLiters * roadsideRate);
-    if (S) {
-      S.money = Math.max(0, (S.money || 0) - roadsideCost);
-      pushNote(S, `${t.name} ran low on diesel en-route and bought ${roadsideLiters}L roadside fuel at $${roadsideRate}/L (-$${roadsideCost.toLocaleString()}).`, { title: 'ROADSIDE ASSISTANCE', type: 'ops', priority: 1 });
+    if (isEv) {
+      const emergencyKwh = Math.ceil(usage.fuelUsed - startFuel);
+      const mobileRate = 0.45;
+      const mobileCost = Math.round(emergencyKwh * mobileRate);
+      if (S) {
+        S.money = Math.max(0, (S.money || 0) - mobileCost);
+        pushNote(S, `⚡ ${t.name} ran low on battery en-route and used mobile MCS rescue charging (+${emergencyKwh} kWh @ $${mobileRate}/kWh = -$${mobileCost.toLocaleString()}).`, { title: 'ROADSIDE EV CHARGE', type: 'ops', priority: 1 });
+      }
+      t.fluids.fuel = Math.max(80, Math.min(tankCap, tankCap - Math.round(usage.fuelUsed % tankCap)));
+    } else {
+      const roadsideLiters = Math.ceil(usage.fuelUsed - startFuel);
+      const roadsideRate = 1.65;
+      const roadsideCost = Math.round(roadsideLiters * roadsideRate);
+      if (S) {
+        S.money = Math.max(0, (S.money || 0) - roadsideCost);
+        pushNote(S, `${t.name} ran low on diesel en-route and bought ${roadsideLiters}L roadside fuel at $${roadsideRate}/L (-$${roadsideCost.toLocaleString()}).`, { title: 'ROADSIDE ASSISTANCE', type: 'ops', priority: 1 });
+      }
+      t.fluids.fuel = Math.max(120, Math.min(tankCap, tankCap - Math.round(usage.fuelUsed % tankCap)));
     }
-    t.fluids.fuel = Math.max(120, Math.min(800, 800 - Math.round(usage.fuelUsed % 800)));
   } else {
     t.fluids.fuel = Math.max(0, Math.round(startFuel - usage.fuelUsed));
   }
@@ -167,11 +182,15 @@ export function syncUsage(t: any, km: number, metrics: any, env?: EnvironmentalC
   if (t._liveFluidsSynced !== undefined) delete t._liveFluidsSynced;
 
   if (!liveSynced) {
-    t.fluids.oil = Math.max(0, parseFloat((t.fluids.oil - usage.oilUsed).toFixed(2)));
+    if (!isEv || (model?.oilCapacity || 0) > 0) {
+      t.fluids.oil = Math.max(0, parseFloat((t.fluids.oil - usage.oilUsed).toFixed(2)));
+    }
 
-    // AdBlue / DEF consumption (~4.5% of diesel fuel)
-    const adBlueUsedPct = parseFloat(((km / 100) * (metrics.fuelConsumption * 0.045) / 0.8).toFixed(1));
-    t.fluids.adBlue = Math.max(0, Math.round((t.fluids.adBlue !== undefined ? t.fluids.adBlue : 100) - adBlueUsedPct));
+    if (!isEv) {
+      // AdBlue / DEF consumption (~4.5% of diesel fuel)
+      const adBlueUsedPct = parseFloat(((km / 100) * (metrics.fuelConsumption * 0.045) / 0.8).toFixed(1));
+      t.fluids.adBlue = Math.max(0, Math.round((t.fluids.adBlue !== undefined ? t.fluids.adBlue : 100) - adBlueUsedPct));
+    }
 
     // Coolant depletion (higher under desert heatwave or mountain grades)
     const isHeatwave = env?.weather === 'heatwave';
@@ -179,7 +198,7 @@ export function syncUsage(t: any, km: number, metrics: any, env?: EnvironmentalC
     t.fluids.coolant = Math.max(0, Math.round((t.fluids.coolant !== undefined ? t.fluids.coolant : 100) - coolantLoss));
 
     // Transmission oil breakdown
-    const transLoss = parseFloat(((km / 1000) * 0.8).toFixed(1));
+    const transLoss = parseFloat(((km / 1000) * (isEv ? 0.3 : 0.8)).toFixed(1));
     t.fluids.transmissionOil = Math.max(0, Math.round((t.fluids.transmissionOil !== undefined ? t.fluids.transmissionOil : 100) - transLoss));
   }
 

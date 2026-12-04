@@ -58,33 +58,33 @@ export function renderUpgradesAndConsumablesPanel(S: any, truck: any, model: any
 
   return `
     <!-- LIVE DYNO & CHASSIS SPEC HEADER -->
-    <div class="card" style="margin-bottom:14px; padding:12px 14px; background:#0b101d; border:1px solid #1e2638;">
+    <div class="card" style="margin-bottom:14px; padding:12px 14px; background:var(--bg); border:1px solid var(--line);">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-        <span style="font-size:10px; font-weight:900; color:#38bdf8; text-transform:uppercase; letter-spacing:0.6px;">📊 LIVE DYNO & CHASSIS TELEMETRY</span>
-        <span style="font-size:9px; font-weight:800; font-family:monospace; color:var(--gold); padding:2px 8px; border:1px solid rgba(245,158,11,0.35); border-radius:4px;">
+        <span style="font-size:10px; font-weight:900; color:var(--blu); text-transform:uppercase; letter-spacing:0.6px;">📊 LIVE DYNO & CHASSIS TELEMETRY</span>
+        <span style="font-size:9px; font-weight:800; font-family:var(--font-mono); color:var(--gold); padding:2px 8px; border:1px solid rgba(245,158,11,0.35); border-radius:4px;">
           ${limits.classLabel} · Max Stage ${limits.maxEngineStage} · Max ${limits.allowedAxleConfigs[limits.allowedAxleConfigs.length - 1]}
         </span>
       </div>
       <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); gap:8px;">
         <div style="background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:8px;">
-          <div style="font-size:8px; color:var(--mu); font-family:monospace;">ENGINE OUTPUT</div>
-          <div style="font-size:13px; font-weight:900; color:var(--tx); font-family:monospace;">
+          <div style="font-size:8px; color:var(--mu); font-family:var(--font-mono);">ENGINE OUTPUT</div>
+          <div style="font-size:13px; font-weight:900; color:var(--tx); font-family:var(--font-mono);">
             ${specs.hp} HP ${specs.hp > stockHp ? `<span style="color:var(--grn); font-size:10px;">(+${specs.hp - stockHp})</span>` : ''}
           </div>
         </div>
         <div style="background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:8px;">
-          <div style="font-size:8px; color:var(--mu); font-family:monospace;">PEAK TORQUE</div>
-          <div style="font-size:13px; font-weight:900; color:var(--tx); font-family:monospace;">
+          <div style="font-size:8px; color:var(--mu); font-family:var(--font-mono);">PEAK TORQUE</div>
+          <div style="font-size:13px; font-weight:900; color:var(--tx); font-family:var(--font-mono);">
             ${specs.torque.toLocaleString()} Nm ${specs.torque > stockTorque ? `<span style="color:var(--grn); font-size:10px;">(+${(specs.torque - stockTorque).toLocaleString()})</span>` : ''}
           </div>
         </div>
         <div style="background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:8px;">
-          <div style="font-size:8px; color:var(--mu); font-family:monospace;">AXLE CHASSIS</div>
-          <div style="font-size:13px; font-weight:900; color:var(--gold); font-family:monospace;">${curAxleConfig}</div>
+          <div style="font-size:8px; color:var(--mu); font-family:var(--font-mono);">AXLE CHASSIS</div>
+          <div style="font-size:13px; font-weight:900; color:var(--gold); font-family:var(--font-mono);">${curAxleConfig}</div>
         </div>
         <div style="background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:8px;">
-          <div style="font-size:8px; color:var(--mu); font-family:monospace;">MAX COMBINATION GVW</div>
-          <div style="font-size:13px; font-weight:900; color:var(--tx); font-family:monospace;">
+          <div style="font-size:8px; color:var(--mu); font-family:var(--font-mono);">MAX COMBINATION GVW</div>
+          <div style="font-size:13px; font-weight:900; color:var(--tx); font-family:var(--font-mono);">
             ${specs.maxGVW}t ${specs.maxGVW > stockGvw ? `<span style="color:var(--grn); font-size:10px;">(+${specs.maxGVW - stockGvw}t)</span>` : ''}
           </div>
         </div>
@@ -98,18 +98,18 @@ export function renderUpgradesAndConsumablesPanel(S: any, truck: any, model: any
       </div>
       <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px;">
         <div style="background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:8px; text-align:center;">
-          <div style="font-size:8px; color:var(--mu); font-family:monospace;">ENGINE OIL</div>
-          <div style="font-size:11px; font-weight:900; color:${oilPct < 30 ? 'var(--red)' : 'var(--tx)'}; font-family:monospace;">${oilPct}%</div>
+          <div style="font-size:8px; color:var(--mu); font-family:var(--font-mono);">ENGINE OIL</div>
+          <div style="font-size:11px; font-weight:900; color:${oilPct < 30 ? 'var(--red)' : 'var(--tx)'}; font-family:var(--font-mono);">${oilPct}%</div>
           <button class="btn alt" style="width:100%; padding:3px; font-size:8px; margin-top:4px;" data-act="repair-refill-oil" data-id="${truck.id}">TOP UP ($180)</button>
         </div>
         <div style="background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:8px; text-align:center;">
-          <div style="font-size:8px; color:var(--mu); font-family:monospace;">COOLANT</div>
-          <div style="font-size:11px; font-weight:900; color:${coolPct < 30 ? 'var(--red)' : 'var(--tx)'}; font-family:monospace;">${coolPct}%</div>
+          <div style="font-size:8px; color:var(--mu); font-family:var(--font-mono);">COOLANT</div>
+          <div style="font-size:11px; font-weight:900; color:${coolPct < 30 ? 'var(--red)' : 'var(--tx)'}; font-family:var(--font-mono);">${coolPct}%</div>
           <button class="btn alt" style="width:100%; padding:3px; font-size:8px; margin-top:4px;" data-act="repair-refill-coolant" data-id="${truck.id}">TOP UP ($120)</button>
         </div>
         <div style="background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:8px; text-align:center;">
-          <div style="font-size:8px; color:var(--mu); font-family:monospace;">ADBLUE / DEF</div>
-          <div style="font-size:11px; font-weight:900; color:${adBluePct < 25 ? '#eab308' : 'var(--tx)'}; font-family:monospace;">${adBluePct}%</div>
+          <div style="font-size:8px; color:var(--mu); font-family:var(--font-mono);">ADBLUE / DEF</div>
+          <div style="font-size:11px; font-weight:900; color:${adBluePct < 25 ? '#eab308' : 'var(--tx)'}; font-family:var(--font-mono);">${adBluePct}%</div>
           <button class="btn alt" style="width:100%; padding:3px; font-size:8px; margin-top:4px;" data-act="repair-refill-adblue" data-id="${truck.id}">TOP UP ($95)</button>
         </div>
       </div>
@@ -119,7 +119,7 @@ export function renderUpgradesAndConsumablesPanel(S: any, truck: any, model: any
     <div class="card" style="margin-bottom:14px; padding:12px;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
         <span style="font-size:10px; font-weight:800; color:var(--gold); text-transform:uppercase; letter-spacing:0.6px;">🦾 CHASSIS & AXLE CONFIGURATION</span>
-        <span style="font-size:9px; color:var(--mu); font-family:monospace;">Current: ${curAxleConfig} (${specs.maxGVW}t GVW)</span>
+        <span style="font-size:9px; color:var(--mu); font-family:var(--font-mono);">Current: ${curAxleConfig} (${specs.maxGVW}t GVW)</span>
       </div>
       <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:8px;">
         ${axleOrder.map((axle, idx) => {
@@ -133,7 +133,7 @@ export function renderUpgradesAndConsumablesPanel(S: any, truck: any, model: any
               <div>
                 <div style="display:flex; justify-content:space-between; align-items:center;">
                   <span style="font-size:12px; font-weight:900; color:${isCurrent ? 'var(--grn)' : 'var(--tx)'};">${axle}</span>
-                  <span style="font-size:9px; font-weight:800; color:var(--gold); font-family:monospace;">+${spec.gvwBonusTonnes}t GVW</span>
+                  <span style="font-size:9px; font-weight:800; color:var(--gold); font-family:var(--font-mono);">+${spec.gvwBonusTonnes}t GVW</span>
                 </div>
                 <div style="font-size:9px; font-weight:700; color:var(--tx); margin-top:2px;">${spec.name}</div>
                 <div style="font-size:8px; color:var(--mu); line-height:1.35; margin-top:2px;">${spec.description}</div>
@@ -141,9 +141,9 @@ export function renderUpgradesAndConsumablesPanel(S: any, truck: any, model: any
               ${isCurrent ? `
                 <div style="text-align:center; font-size:9px; font-weight:900; color:var(--grn); padding:4px; border:1px solid rgba(34,197,94,0.3); border-radius:4px;">INSTALLED</div>
               ` : isLower ? `
-                <div style="text-align:center; font-size:8px; color:var(--mu); padding:4px; font-family:monospace;">SUPERSEDED</div>
+                <div style="text-align:center; font-size:8px; color:var(--mu); padding:4px; font-family:var(--font-mono);">SUPERSEDED</div>
               ` : !isAllowed ? `
-                <div style="text-align:center; font-size:8px; color:#ef4444; padding:4px; border:1px dashed rgba(239,68,68,0.3); border-radius:4px; font-family:monospace;">CHASSIS LIMIT</div>
+                <div style="text-align:center; font-size:8px; color:#ef4444; padding:4px; border:1px dashed rgba(239,68,68,0.3); border-radius:4px; font-family:var(--font-mono);">CHASSIS LIMIT</div>
               ` : `
                 <button class="btn gold" style="width:100%; padding:5px; font-size:9px; font-weight:900;" data-act="repair-set-axle-config" data-id="${truck.id}" data-axle="${axle}">
                   CONVERT (${fmt(spec.cost)})
@@ -197,7 +197,7 @@ export function renderUpgradesAndConsumablesPanel(S: any, truck: any, model: any
           <div>
             <div style="display:flex; justify-content:space-between; align-items:center;">
               <span style="font-size:10px; font-weight:800;">Performance Chip</span>
-              <span style="font-size:10px; font-weight:900; color:#38bdf8;">Lv.${chipLvl}/${limits.maxPerformanceChip}</span>
+              <span style="font-size:10px; font-weight:900; color:var(--blu);">Lv.${chipLvl}/${limits.maxPerformanceChip}</span>
             </div>
             <div style="font-size:9px; color:var(--mu); margin-top:3px;">+5% HP, +6% Torque & +3 km/h cruise per level (+2.5% fuel).</div>
           </div>

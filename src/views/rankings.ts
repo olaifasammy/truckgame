@@ -48,7 +48,7 @@ export default {
         ${leaderboard.slice(0, 50).map((c, i) => {
           const isPlayer = c.id === 'player';
           return `
-            <div class="card row" style="margin: 0 0 8px 0; padding: 12px; ${isPlayer ? 'border-color: var(--gold); background: rgba(193, 154, 91, 0.1);' : 'border-color: var(--line);'}">
+            <div class="card row" style="margin: 0 0 8px 0; padding: 12px; ${isPlayer ? 'border-color: var(--gold); background: rgba(13, 148, 136, 0.1);' : 'border-color: var(--line);'}">
               <div style="width: 30px; font-weight: 900; color: ${i < 3 ? 'var(--gold)' : 'var(--mu)'}; font-size: 14px;">#${i + 1}</div>
               <div class="info">
                 <div class="c" style="font-size: 13px; color: ${isPlayer ? 'var(--gold)' : 'var(--tx)'}">${c.name}</div>
@@ -64,7 +64,7 @@ export default {
         
         ${playerRank > 50 ? `
           <div style="text-align: center; padding: 10px; color: var(--mu); font-size: 11px;">...</div>
-          <div class="card row" style="margin: 0; padding: 12px; border-color: var(--gold); background: rgba(193, 154, 91, 0.1);">
+          <div class="card row" style="margin: 0; padding: 12px; border-color: var(--gold); background: rgba(13, 148, 136, 0.1);">
             <div style="width: 30px; font-weight: 900; color: var(--gold); font-size: 14px;">#${playerRank}</div>
             <div class="info">
               <div class="c" style="font-size: 13px; color: var(--gold)">${S.company}</div>

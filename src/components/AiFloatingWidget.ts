@@ -29,11 +29,11 @@ export function renderAiFloatingWidget(S: any): string {
       onmousedown="window.__aiWidgetStart(event)"
       ontouchstart="window.__aiWidgetStart(event)"
       onclick="window.__aiWidgetClick(event)">
-      <div style="background:linear-gradient(135deg, #0f172a, #1e293b); border:2px solid var(--gold); border-radius:50%; width:54px; height:54px; display:flex; align-items:center; justify-content:center; box-shadow:0 8px 24px rgba(0,0,0,0.6); position:relative;">
+      <div style="background:linear-gradient(135deg, #ffffff, #f0fdfa); border:2px solid var(--gold); border-radius:50%; width:54px; height:54px; display:flex; align-items:center; justify-content:center; box-shadow:0 8px 24px rgba(10,45,70,0.16); position:relative;">
         <div style="color:var(--gold); font-size:22px; display:flex; align-items:center; justify-content:center;">
           ${ic('cpu')}
         </div>
-        <div style="position:absolute; top:-2px; right:-2px; background:var(--grn); width:12px; height:12px; border-radius:50%; border:2px solid #0f172a;"></div>
+        <div style="position:absolute; top:-2px; right:-2px; background:var(--grn); width:12px; height:12px; border-radius:50%; border:2px solid #ffffff;"></div>
       </div>
     </div>
   `;

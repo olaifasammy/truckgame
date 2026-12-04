@@ -274,7 +274,7 @@ export function syncLeafletMap(S: any) {
     }).addTo(leafletLinesGroup);
 
     L.polyline(pts, {
-      color: '#38bdf8',
+      color: 'var(--blu)',
       weight: 1.4,
       opacity: 0.32
     }).addTo(leafletLinesGroup);
@@ -337,7 +337,7 @@ export function syncLeafletMap(S: any) {
     }
     if (remainingPts.length >= 2) {
       L.polyline(remainingPts, {
-        color: '#34d399',
+        color: 'var(--grn)',
         weight: 2,
         opacity: 0.55,
         dashArray: '6, 6'
@@ -370,24 +370,24 @@ export function syncLeafletMap(S: any) {
     });
 
     const popupHtml = `
-      <div style="font-family:sans-serif; padding:4px; color:#f1f5f9; min-width:190px;">
+      <div style="font-family:sans-serif; padding:4px; color:var(--tx); min-width:190px;">
         <div style="font-size:11px; font-weight:900; color:#10b981; text-transform:uppercase; display:flex; justify-content:space-between; align-items:center;">
           <span>🚚 ${driverName}</span>
-          <span style="font-family:monospace; font-size:9px; color:#c19a5b;">${pctDisplay}%</span>
+          <span style="font-family:var(--font-mono); font-size:9px; color:#0d9488;">${pctDisplay}%</span>
         </div>
-        <div style="font-size:10px; color:#94a3b8; margin-top:2px; font-weight:700;">
+        <div style="font-size:10px; color:var(--mu); margin-top:2px; font-weight:700;">
           Unit ${truckObj ? getTruckCode(truckObj) : truckId} · ${truckObj ? truckObj.name : 'Heavy Duty Rig'} ${truckObj?.regNo ? `[${truckObj.regNo}]` : ''}
         </div>
-        <div style="font-size:9px; color:#cbd5e1; margin-top:4px;">
-          Assigned Driver: <b style="color:#f1f5f9;">${driverName}</b>
+        <div style="font-size:9px; color:var(--mu); margin-top:4px;">
+          Assigned Driver: <b style="color:var(--tx);">${driverName}</b>
         </div>
-        <div style="font-size:9px; color:#cbd5e1; margin-top:2px;">
-          Consignment: <b style="color:#c19a5b;">${j.cargo || 'Freight'}</b> (${j.from} → ${j.to})
+        <div style="font-size:9px; color:var(--mu); margin-top:2px;">
+          Consignment: <b style="color:#0d9488;">${j.cargo || 'Freight'}</b> (${j.from} → ${j.to})
         </div>
-        <div style="margin-top:6px; height:4px; background:rgba(255,255,255,0.1); border-radius:2px; overflow:hidden;">
+        <div style="margin-top:6px; height:4px; background:var(--s2); border-radius:2px; overflow:hidden;">
           <div style="width:${pctDisplay}%; height:100%; background:#10b981;"></div>
         </div>
-        <button style="margin-top:8px; width:100%; padding:6px; background:#c19a5b; color:#0a0f1d; border:none; border-radius:4px; font-size:9px; font-weight:900; cursor:pointer; font-family:monospace;" onclick="window.__openTelem?.(${truckId})">
+        <button style="margin-top:8px; width:100%; padding:6px; background:#0d9488; color:#ffffff; border:none; border-radius:4px; font-size:9px; font-weight:800; cursor:pointer; font-family:var(--font-mono);" onclick="window.__openTelem?.(${truckId})">
           🛰️ OPEN TELEMATICS
         </button>
       </div>
@@ -419,7 +419,7 @@ export function syncLeafletMap(S: any) {
         : `<div style="width:7px; height:7px; margin:auto; border-radius:50%; background:${isActiveEnd ? '#10b981' : '#60a5fa'}; border:1.5px solid rgba(255,255,255,0.85); box-shadow:0 1px 4px rgba(0,0,0,0.7);"></div>`;
 
     const labelHtml = showLabel
-      ? `<div style="display:inline-block; font-size:8.5px; font-weight:800; letter-spacing:0.2px; color:${isOwnedHub ? '#fbbf24' : isSelectedEnd ? '#fde68a' : '#e2e8f0'}; background:rgba(8,13,26,0.78); border:1px solid ${isOwnedHub ? 'rgba(245,158,11,0.45)' : 'rgba(148,163,184,0.22)'}; padding:1px 5px; border-radius:4px; font-family:monospace; margin-top:2px; white-space:nowrap; pointer-events:none;">${loc.name}${activeLayer === 'weather' ? ` ${weatherIcon}` : ''}</div>`
+      ? `<div style="display:inline-block; font-size:8.5px; font-weight:800; letter-spacing:0.2px; color:${isOwnedHub ? 'var(--gold)' : isSelectedEnd ? 'var(--gold-dim)' : 'var(--tx)'}; background:var(--glass-bg); border:1px solid ${isOwnedHub ? 'var(--gold)' : 'var(--line)'}; padding:1px 5px; border-radius:4px; font-family:var(--font-mono); margin-top:2px; white-space:nowrap; pointer-events:none; box-shadow:var(--shadow-sm);">${loc.name}${activeLayer === 'weather' ? ` ${weatherIcon}` : ''}</div>`
       : '';
 
     const markerIcon = L.divIcon({
@@ -461,26 +461,26 @@ export function renderMap(S: any) {
   }, 50);
 
   return `
-    <div class="mapc" style="position:relative; background:#080d1a; border:1px solid rgba(148,163,184,0.14); border-radius:18px; margin-bottom:16px; overflow:hidden; box-shadow:0 16px 40px rgba(0,0,0,0.45);">
+    <div class="mapc" style="position:relative; background:var(--bg); border:1px solid var(--line); border-radius:18px; margin-bottom:16px; overflow:hidden; box-shadow:var(--shadow-md);">
       <div style="position:relative;">
-        <div id="leaflet-map-container" style="width: 100%; height: ${mapHeight}; background: #080d1a; transition: height 0.2s ease;"></div>
+        <div id="leaflet-map-container" style="width: 100%; height: ${mapHeight}; background:var(--bg); transition: height 0.2s ease;"></div>
 
         <!-- Top-Left Floating App Controls -->
         <div style="position:absolute; top:12px; left:12px; z-index:460; display:flex; align-items:center; gap:6px;">
-          <button class="btn ${mapStyle === 'dark' ? 'gold' : 'alt'}" style="padding:7px 11px; font-size:11px; font-weight:800; border-radius:999px; box-shadow:0 6px 18px rgba(0,0,0,0.45); backdrop-filter:blur(8px);" data-act="set-map-style" data-style="${mapStyle === 'dark' ? 'satellite' : 'dark'}">${mapStyle === 'dark' ? '🗺️ DARK' : '⛰️ TOPO'}</button>
-          <button class="btn alt" style="padding:7px 11px; font-size:11px; font-weight:800; border-radius:999px; box-shadow:0 6px 18px rgba(0,0,0,0.45); backdrop-filter:blur(8px);" data-act="toggle-map-expand" title="Expand / Collapse Map">${homeState.mapExpanded ? '⤡ COMPACT' : '⤢ EXPAND'}</button>
+          <button class="btn ${mapStyle === 'dark' ? 'gold' : 'alt'}" style="padding:7px 11px; font-size:11px; font-weight:800; border-radius:999px; box-shadow:var(--shadow-sm); backdrop-filter:blur(8px);" data-act="set-map-style" data-style="${mapStyle === 'dark' ? 'satellite' : 'dark'}">${mapStyle === 'dark' ? '🗺️ MAP' : '⛰️ TOPO'}</button>
+          <button class="btn alt" style="padding:7px 11px; font-size:11px; font-weight:800; border-radius:999px; box-shadow:var(--shadow-sm); backdrop-filter:blur(8px);" data-act="toggle-map-expand" title="Expand / Collapse Map">${homeState.mapExpanded ? '⤡ COMPACT' : '⤢ EXPAND'}</button>
         </div>
 
         <!-- Top-Right Floating Live Fleet Status Pill -->
-        <div style="position:absolute; top:12px; right:12px; z-index:460; display:flex; align-items:center; gap:7px; background:rgba(11,17,32,0.88); backdrop-filter:blur(10px); border:1px solid rgba(16,185,129,0.35); border-radius:999px; padding:7px 12px; box-shadow:0 6px 20px rgba(0,0,0,0.45);">
-          <span style="width:8px; height:8px; border-radius:50%; background:#10b981; display:inline-block;" class="map-pulse"></span>
-          <span style="font-size:11px; font-weight:800; color:#f8fafc; letter-spacing:0.3px;">
+        <div style="position:absolute; top:12px; right:12px; z-index:460; display:flex; align-items:center; gap:7px; background:var(--glass-bg); backdrop-filter:blur(10px); border:1px solid var(--line); border-radius:999px; padding:7px 12px; box-shadow:var(--shadow-sm);">
+          <span style="width:8px; height:8px; border-radius:50%; background:var(--grn); display:inline-block;" class="map-pulse"></span>
+          <span style="font-size:11px; font-weight:800; color:var(--tx); letter-spacing:0.3px;">
             ${oj ? `${oj.from} → ${oj.to}` : `${activeCount} EN ROUTE`}
           </span>
         </div>
 
         <!-- Bottom-Left Floating Auctions Jump Pill -->
-        <button onclick="document.getElementById('auctions-section')?.scrollIntoView({behavior:'smooth'})" style="position:absolute; bottom:12px; left:12px; z-index:460; display:flex; align-items:center; gap:6px; background:rgba(15,23,42,0.9); backdrop-filter:blur(10px); border:1px solid rgba(245,158,11,0.4); border-radius:999px; padding:7px 13px; font-size:11px; font-weight:800; color:#fbbf24; box-shadow:0 6px 18px rgba(0,0,0,0.45); cursor:pointer;">
+        <button onclick="document.getElementById('auctions-section')?.scrollIntoView({behavior:'smooth'})" style="position:absolute; bottom:12px; left:12px; z-index:460; display:flex; align-items:center; gap:6px; background:var(--glass-bg); backdrop-filter:blur(10px); border:1px solid var(--gold); border-radius:999px; padding:7px 13px; font-size:11px; font-weight:800; color:var(--gold); box-shadow:var(--shadow-sm); cursor:pointer;">
           📋 Auctions (${auctionCount}) ↓
         </button>
       </div>
@@ -506,39 +506,39 @@ function renderCityInspectPanel(S: any): string {
   const jobsHere = (S.jobs || []).filter((j: any) => j.from === cityKey || j.to === cityKey).length;
 
   return `
-    <div style="padding:10px 12px; background:#0f172a; border-top:1px solid #1e293b;">
+    <div style="padding:10px 12px; background:var(--s1); border-top:1px solid var(--line);">
       <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
         <div>
           <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-            <span style="font-size:13px; font-weight:900; color:#f8fafc;">${loc.name}</span>
-            <span style="font-size:10px; color:#94a3b8;">${loc.country} · ${loc.region}</span>
+            <span style="font-size:13px; font-weight:800; color:var(--tx);">${loc.name}</span>
+            <span style="font-size:10px; color:var(--mu);">${loc.country} · ${loc.region}</span>
             ${isOwnedHub
-              ? `<span style="font-size:8.5px; font-weight:800; color:#0a0f1d; background:#f59e0b; padding:1px 6px; border-radius:4px;">${matchingHub?.icon || '🏛️'} OWNED HUB</span>`
+              ? `<span style="font-size:8.5px; font-weight:800; color:#ffffff; background:#0d9488; padding:1px 6px; border-radius:4px;">${matchingHub?.icon || '🏛️'} OWNED HUB</span>`
               : matchingHub
-                ? `<span style="font-size:8.5px; font-weight:800; color:#fbbf24; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.35); padding:1px 6px; border-radius:4px;">${matchingHub.icon} REGIONAL HUB</span>`
+                ? `<span style="font-size:8.5px; font-weight:800; color:#0f766e; background:rgba(13,148,136,0.12); border:1px solid rgba(13,148,136,0.35); padding:1px 6px; border-radius:4px;">${matchingHub.icon} REGIONAL HUB</span>`
                 : ''}
           </div>
-          ${loc.description ? `<div style="font-size:10px; color:#cbd5e1; margin-top:4px; line-height:1.4;">${loc.description}</div>` : ''}
+          ${loc.description ? `<div style="font-size:10px; color:var(--mu); margin-top:4px; line-height:1.4;">${loc.description}</div>` : ''}
         </div>
         <button class="btn alt" style="padding:2px 7px; font-size:10px; border-radius:4px; flex-shrink:0;" data-act="close-city-inspect">✕</button>
       </div>
 
       <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin-top:8px;">
-        <div style="background:#080d1a; border:1px solid #1e293b; border-radius:6px; padding:5px 7px;">
-          <div style="font-size:8px; color:#64748b; text-transform:uppercase;">Weather</div>
-          <div style="font-size:10px; font-weight:800; color:#e2e8f0; margin-top:1px;">${weatherIcon} ${loc.avgTemp ?? 22}°C</div>
+        <div style="background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:5px 7px;">
+          <div style="font-size:8px; color:var(--mu); text-transform:uppercase;">Weather</div>
+          <div style="font-size:10px; font-weight:800; color:var(--tx); margin-top:1px;">${weatherIcon} ${loc.avgTemp ?? 22}°C</div>
         </div>
-        <div style="background:#080d1a; border:1px solid #1e293b; border-radius:6px; padding:5px 7px;">
-          <div style="font-size:8px; color:#64748b; text-transform:uppercase;">Terrain</div>
-          <div style="font-size:10px; font-weight:800; color:#e2e8f0; margin-top:1px;">${loc.elevation ?? 0}m · ${loc.roadGrade ?? 1}%</div>
+        <div style="background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:5px 7px;">
+          <div style="font-size:8px; color:var(--mu); text-transform:uppercase;">Terrain</div>
+          <div style="font-size:10px; font-weight:800; color:var(--tx); margin-top:1px;">${loc.elevation ?? 0}m · ${loc.roadGrade ?? 1}%</div>
         </div>
-        <div style="background:#080d1a; border:1px solid #1e293b; border-radius:6px; padding:5px 7px;">
-          <div style="font-size:8px; color:#64748b; text-transform:uppercase;">Idle Rigs</div>
-          <div style="font-size:10px; font-weight:800; color:#38bdf8; margin-top:1px;">${trucksHere} unit(s)</div>
+        <div style="background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:5px 7px;">
+          <div style="font-size:8px; color:var(--mu); text-transform:uppercase;">Idle Rigs</div>
+          <div style="font-size:10px; font-weight:800; color:var(--blu); margin-top:1px;">${trucksHere} unit(s)</div>
         </div>
-        <div style="background:#080d1a; border:1px solid #1e293b; border-radius:6px; padding:5px 7px;">
-          <div style="font-size:8px; color:#64748b; text-transform:uppercase;">Traffic</div>
-          <div style="font-size:10px; font-weight:800; color:#10b981; margin-top:1px;">${activeToOrFrom} active · ${jobsHere} jobs</div>
+        <div style="background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:5px 7px;">
+          <div style="font-size:8px; color:var(--mu); text-transform:uppercase;">Traffic</div>
+          <div style="font-size:10px; font-weight:800; color:var(--grn); margin-top:1px;">${activeToOrFrom} active · ${jobsHere} jobs</div>
         </div>
       </div>
     </div>

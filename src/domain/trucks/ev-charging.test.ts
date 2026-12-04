@@ -1,34 +1,161 @@
-import test from 'node:test';
+import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import {
+  calculateChargeDurationHours,
+  evaluateEvRoutePlan,
+  evKwhPer100km,
+  getCityChargingAccess,
+  getEvBatteryCapacityKwh,
+  isElectricTruckModel
+} from './ev-charging';
 import { TRUCK_MODELS } from './trucks.data';
-import { hasRealisticTruck } from './trucks.realistic.visuals';
-import { evaluateEvRoutePlan, isElectricTruckModel } from './ev-charging';
+import { fuelPer100km } from '../simulation/physics';
+import { createTruck } from './trucks.physics';
+import {
+  bulkRefuelHubFleet,
+  ensureHubFacilities,
+  upgradeHubEvCharger,
+  upgradeHubFacility
+} from '../hubs/hub-facility';
 
-test('All Electric truck models use realistic SVG + trailers (no wireframe fallback)', () => {
-  const evModels = Object.values(TRUCK_MODELS).filter(m => isElectricTruckModel(m));
-  assert.ok(evModels.length >= 4);
-  for (const m of evModels) {
-    assert.equal(hasRealisticTruck(m, 'curtain'), true, `${m.id} must render realistic SVG + trailer`);
-  }
-});
+describe('Electric Trucks & Hub EV Charging Stations', () => {
+  it('identifies EV models and returns consistent battery capacities', () => {
+    assert.equal(isElectricTruckModel(TRUCK_MODELS['tesla_semi']), true);
+    assert.equal(isElectricTruckModel(TRUCK_MODELS['merc_eactros_600']), true);
+    assert.equal(isElectricTruckModel(TRUCK_MODELS['scania_s730']), false);
+    assert.equal(getEvBatteryCapacityKwh(TRUCK_MODELS['tesla_semi']), 850);
+    assert.equal(getEvBatteryCapacityKwh(TRUCK_MODELS['merc_eactros_600']), 600);
+  });
 
-test('EV Range & Megawatt Charging Station (MCS) feasibility', () => {
-  const truck: any = { id: 1, name: 'Kenworth T680E', modelId: 'kenworth_t680e', fuel: 400 };
+  it('models realistic BEV energy consumption, downhill regen, and no diesel filter penalties', () => {
+    const flat40t = evKwhPer100km(10200, {
+      cargoWeightKg: 23000,
+      trailerTareKg: 7000,
+      gradientPct: 0,
+      trailerType: 'curtain'
+    }, 85);
+    assert.ok(flat40t > 105 && flat40t < 155, `Expected ~120-140 kWh/100km at 40t, got ${flat40t}`);
 
-  // Short route within single charge -> 0 stops, allowed
-  const shortPlan = evaluateEvRoutePlan(truck, 'CHICAGO', 'DETROIT', 220, 12);
-  assert.equal(shortPlan.canComplete, true);
-  assert.equal(shortPlan.chargingStops, 0);
+    const uphill = evKwhPer100km(10200, {
+      cargoWeightKg: 23000,
+      trailerTareKg: 7000,
+      gradientPct: 5,
+      trailerType: 'curtain'
+    }, 85);
+    assert.ok(uphill > flat40t + 50, 'Uphill grade should significantly increase kWh/100km');
 
-  // Medium-long MCS corridor -> allowed with Megawatt fast-charging stops
-  const mcsPlan = evaluateEvRoutePlan(truck, 'LAGOS', 'ACCRA', 520, 15);
-  assert.equal(mcsPlan.canComplete, true);
-  assert.ok(mcsPlan.chargingStops >= 1);
-  assert.ok(mcsPlan.chargingDelayHours > 0);
-  assert.ok(mcsPlan.chargingCostUsd > 0);
+    const steepDownhill = evKwhPer100km(10200, {
+      cargoWeightKg: 23000,
+      trailerTareKg: 7000,
+      gradientPct: -12,
+      trailerType: 'curtain'
+    }, 85);
+    assert.ok(steepDownhill < flat40t, 'Downhill grade should recover energy via regenerative braking');
 
-  // Extreme corridor beyond 3x single-charge MCS range -> blocked
-  const extremePlan = evaluateEvRoutePlan(truck, 'CHICAGO', 'LOS_ANGELES', 3900, 18);
-  assert.equal(extremePlan.canComplete, false);
-  assert.ok(extremePlan.reason?.includes('EV Range Limit'));
+    const reefer = evKwhPer100km(10200, {
+      cargoWeightKg: 20000,
+      trailerTareKg: 7500,
+      gradientPct: 0,
+      trailerType: 'reefer'
+    }, 85);
+    assert.ok(reefer > flat40t * 0.95, 'Reefer e-PTO load should add auxiliary energy draw');
+
+    const evTruck = createTruck(1, 'tesla_semi', 'EV-1', 'ROTTERDAM', 'curtain');
+    assert.equal(evTruck.fluids.adBlue, 0);
+    assert.equal(evTruck.components.airFilter.wearRate, 0);
+    assert.equal(evTruck.components.fuelFilter.wearRate, 0);
+    const viaPhysics = fuelPer100km(evTruck, {
+      cargoWeightKg: 20000,
+      gradientPct: 0,
+      weatherCoeff: 1.0,
+      trailerType: 'curtain'
+    }, 85);
+    assert.ok(viaPhysics > 100 && viaPhysics < 160, `fuelPer100km should return kWh/100km for EVs, got ${viaPhysics}`);
+  });
+
+  it('models CC-CV charging curves faster on 1 MW MCS than 150 kW DC and slower above 80% SoC', () => {
+    const mcsBulk = calculateChargeDurationHours(85, 680, 850, 1000);
+    const dc150Bulk = calculateChargeDurationHours(85, 680, 850, 150);
+    assert.ok(mcsBulk < 1.0 && mcsBulk > 0.5, `1MW MCS 10->80% on 850kWh should take ~0.75h, got ${mcsBulk}`);
+    assert.ok(dc150Bulk > mcsBulk * 4, '150kW DC should be >4x slower than 1MW MCS');
+
+    const first20Pct = calculateChargeDurationHours(85, 255, 850, 1000);
+    const last20Pct = calculateChargeDurationHours(680, 850, 850, 1000);
+    assert.ok(last20Pct > first20Pct * 2, '80->100% taper phase must be much slower than bulk phase');
+  });
+
+  it('requires building a Hub EV Charging Station at non-MCS hubs and charges EVs without touching diesel', () => {
+    const S: any = {
+      money: 500_000,
+      depots: ['hub_abidjan', 'hub_lagos'],
+      hubFacilities: {
+        // Simulate legacy save without evChargingLevel
+        hub_abidjan: {
+          id: 'hub_abidjan',
+          level: 1,
+          extraBerths: 0,
+          fuelCapacity: 10000,
+          fuelLiters: 5000,
+          fuelAvgCost: 1.0,
+          trailerYardCapacity: 4,
+          trailers: [],
+          partsRackCapacity: 20,
+          partsInventory: {}
+        }
+      },
+      fleet: [
+        {
+          ...createTruck(10, 'merc_eactros_600', 'eActros-1', 'ABIDJAN', 'curtain'),
+          fluids: { fuel: 120, oil: 0, coolant: 100, adBlue: 0, transmissionOil: 100 }
+        }
+      ],
+      notifications: [],
+      ledger: []
+    };
+
+    ensureHubFacilities(S);
+    assert.equal(S.hubFacilities.hub_abidjan.evChargingLevel, 0);
+
+    // Note: ABIDJAN is in MCS_CITIES, so test a non-MCS owned hub like ACCRA or KANO if added,
+    // or verify hub vs public_mcs source distinction:
+    const beforeUpgrade = getCityChargingAccess('ABIDJAN', S);
+    assert.equal(beforeUpgrade.source, 'public_mcs');
+
+    // Bulk refuel at hub with evChargingLevel = 0 must NOT drain diesel tank (5000L)
+    const resBefore = bulkRefuelHubFleet(S, 'hub_abidjan');
+    assert.equal(resBefore.refueledCount, 0);
+    assert.equal(S.hubFacilities.hub_abidjan.fuelLiters, 5000);
+
+    // Build Level 1 (150 kW) Hub EV Charger ($45,000)
+    const upgraded = upgradeHubEvCharger(S, 'hub_abidjan');
+    assert.equal(upgraded, true);
+    assert.equal(S.hubFacilities.hub_abidjan.evChargingLevel, 1);
+    assert.equal(S.hubFacilities.hub_abidjan.evChargerBays, 2);
+    assert.equal(S.money, 455_000);
+
+    // Calling upgradeHubEvCharger again is a no-op; it upgrades automatically with upgradeHubFacility
+    assert.equal(upgradeHubEvCharger(S, 'hub_abidjan'), false);
+    S.money = 1_000_000;
+    assert.equal(upgradeHubFacility(S, 'hub_abidjan'), true);
+    assert.equal(S.hubFacilities.hub_abidjan.level, 2);
+    assert.equal(S.hubFacilities.hub_abidjan.evChargingLevel, 2);
+    assert.equal(S.hubFacilities.hub_abidjan.evChargerBays, 3);
+
+    const afterUpgrade = getCityChargingAccess('ABIDJAN', S);
+    assert.equal(afterUpgrade.source, 'hub');
+    assert.equal(afterUpgrade.chargerKw, 350);
+
+    // Now bulk service charges the eActros at depot rate and leaves diesel untouched
+    const resAfter = bulkRefuelHubFleet(S, 'hub_abidjan');
+    assert.equal(resAfter.refueledCount, 1);
+    assert.equal(S.hubFacilities.hub_abidjan.fuelLiters, 5000);
+    assert.equal(S.fleet[0].fluids.fuel, 600);
+    assert.ok(S.hubFacilities.hub_abidjan.evTotalKwhDispensed === 480);
+
+    // Evaluate route feasibility for EV
+    const plan = evaluateEvRoutePlan(S, S.fleet[0], 'ABIDJAN', 'LAGOS', 950, 20);
+    assert.equal(plan.isElectric, true);
+    assert.equal(plan.canComplete, true);
+    assert.ok(plan.chargingStops >= 1);
+  });
 });

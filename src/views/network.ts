@@ -137,14 +137,14 @@ export default {
 
     return `
       <!-- Header Banner -->
-      <div style="padding:24px 16px; background:linear-gradient(180deg, #111827 0%, #0a0f1d 100%); border-bottom:1px solid #1f293d; text-align:center;">
+      <div style="padding:24px 16px; background:linear-gradient(180deg, #ffffff 0%, var(--bg) 100%); border-bottom:1px solid var(--line); text-align:center;">
         <div style="font-size:10px; font-weight:900; color:var(--gold); letter-spacing:1.5px; text-transform:uppercase; margin-bottom:4px;">
           GLOBAL INFRASTRUCTURE & AUTHORITY
         </div>
         <div style="font-size:20px; font-weight:900; color:var(--tx); text-transform:uppercase; letter-spacing:0.5px;">
           Global Network & Regional Hubs
         </div>
-        <div style="font-size:11px; color:var(--mu); margin-top:4px; font-family:monospace;">
+        <div style="font-size:11px; color:var(--mu); margin-top:4px; font-family:var(--font-mono);">
           ${unlockedCount} Operating Regions · ${ownedHubsCount} Terminal Depots Acquired
         </div>
 
@@ -184,18 +184,18 @@ export default {
               const ownedCount = hubsInRegion.filter(h => (S.depots || []).includes(h.id)).length;
 
               return `
-                <div style="background:#111827; border:1px solid ${isUnlocked ? 'rgba(16,185,129,0.3)' : '#1f293d'}; border-radius:10px; padding:14px;">
+                <div style="background:var(--bg); border:1px solid ${isUnlocked ? 'rgba(16,185,129,0.3)' : 'var(--line)'}; border-radius:10px; padding:14px;">
                   <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:8px;">
                     <div style="display:flex; align-items:center; gap:10px;">
                       <span style="font-size:24px;">${auth.flag}</span>
                       <div>
                         <div style="font-size:13px; font-weight:900; color:var(--tx);">${auth.name}</div>
-                        <div style="font-size:9px; color:var(--gold); font-family:monospace; margin-top:1px;">PERMIT: ${auth.code} · ${rName.toUpperCase()}</div>
+                        <div style="font-size:9px; color:var(--gold); font-family:var(--font-mono); margin-top:1px;">PERMIT: ${auth.code} · ${rName.toUpperCase()}</div>
                       </div>
                     </div>
                     <div>
                       ${isUnlocked ? `
-                        <span style="font-size:9px; font-weight:900; color:var(--grn); background:rgba(16,185,129,0.12); border:1px solid var(--grn); padding:4px 8px; border-radius:4px; font-family:monospace;">
+                        <span style="font-size:9px; font-weight:900; color:var(--grn); background:rgba(16,185,129,0.12); border:1px solid var(--grn); padding:4px 8px; border-radius:4px; font-family:var(--font-mono);">
                           ✓ ACTIVE
                         </span>
                       ` : `
@@ -208,7 +208,7 @@ export default {
                   <div style="font-size:10px; color:var(--mu); line-height:1.4; margin-bottom:8px;">
                     ${auth.description}
                   </div>
-                  <div style="font-size:9px; font-family:monospace; color:rgba(255,255,255,0.5); display:flex; justify-content:space-between; align-items:center; border-top:1px solid rgba(255,255,255,0.06); padding-top:8px;">
+                  <div style="font-size:9px; font-family:var(--font-mono); color:var(--mu); display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--line); padding-top:8px;">
                     <span>Cities: ${citiesInRegion}</span>
                     <span style="color:${ownedCount > 0 ? 'var(--grn)' : 'var(--mu)'};">${ownedCount}/${hubsInRegion.length} Hubs Owned</span>
                   </div>
@@ -228,7 +228,7 @@ export default {
                 hubFilterRegion = 'ALL';
               }
               return `
-                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; background:#0e1320; padding:10px; border-radius:8px; border:1px solid rgba(255,255,255,0.08);">
+                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; background:var(--s1); padding:10px; border-radius:8px; border:1px solid var(--line);">
                   <div style="display:flex; gap:4px; flex-wrap:wrap; flex:1;">
                     ${['ALL', ...unlockedRegions].map(r => `
                       <button class="btn ${hubFilterRegion === r ? 'gold' : 'alt'}" style="padding:4px 10px; font-size:9px; font-weight:800;" data-act="set-hub-filter" data-region="${r}">
@@ -236,7 +236,7 @@ export default {
                       </button>
                     `).join('')}
                   </div>
-                  <input type="text" placeholder="Search hub name or city..." value="${hubSearchQuery}" data-act="set-hub-search" style="background:#0b0f19; border:1px solid rgba(255,255,255,0.15); color:var(--tx); padding:6px 10px; border-radius:6px; font-size:11px; width:220px;" />
+                  <input type="text" placeholder="Search hub name or city..." value="${hubSearchQuery}" data-act="set-hub-search" style="background:var(--bg); border:1px solid var(--line); color:var(--tx); padding:6px 10px; border-radius:6px; font-size:11px; width:220px;" />
                 </div>
               `;
             })()}
@@ -256,7 +256,7 @@ export default {
               const char = getHubCharacteristics(hub.id);
 
               return `
-                <div style="background:#111827; border:1px solid ${isOwned ? 'rgba(16,185,129,0.3)' : regionUnlocked ? '#1f293d' : 'rgba(239,68,68,0.2)'}; border-radius:10px; padding:14px; display:flex; flex-direction:column; gap:10px;">
+                <div style="background:var(--bg); border:1px solid ${isOwned ? 'rgba(16,185,129,0.3)' : regionUnlocked ? 'var(--line)' : 'rgba(239,68,68,0.2)'}; border-radius:10px; padding:14px; display:flex; flex-direction:column; gap:10px;">
                   <!-- Top Row: Icon, Name, Tier Badge, Action -->
                   <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px;">
                     <div style="display:flex; align-items:center; gap:12px; min-width:0; flex:1;">
@@ -264,7 +264,7 @@ export default {
                       <div style="min-width:0;">
                         <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                           <span style="font-size:14px; font-weight:900; color:var(--tx); white-space:nowrap;">${hub.name}</span>
-                          <span style="font-size:8px; font-weight:900; color:${char.tier === 1 ? 'var(--gold)' : char.tier === 2 ? '#38bdf8' : 'var(--mu)'}; font-family:monospace; background:#0e1320; border:1px solid ${char.tier === 1 ? 'rgba(193,154,91,0.4)' : 'rgba(56,189,248,0.3)'}; padding:2px 6px; border-radius:3px;">
+                          <span style="font-size:8px; font-weight:900; color:${char.tier === 1 ? 'var(--gold)' : char.tier === 2 ? 'var(--blu)' : 'var(--mu)'}; font-family:var(--font-mono); background:var(--s1); border:1px solid ${char.tier === 1 ? 'rgba(13, 148, 136,0.4)' : 'rgba(56,189,248,0.3)'}; padding:2px 6px; border-radius:3px;">
                             ${char.tierLabel}
                           </span>
                         </div>
@@ -273,11 +273,11 @@ export default {
                     </div>
                     <div style="flex-shrink:0;">
                       ${isOwned ? `
-                        <span style="font-size:9px; font-weight:900; color:var(--grn); background:rgba(16,185,129,0.12); border:1px solid var(--grn); padding:6px 10px; border-radius:4px; font-family:monospace; white-space:nowrap;">
+                        <span style="font-size:9px; font-weight:900; color:var(--grn); background:rgba(16,185,129,0.12); border:1px solid var(--grn); padding:6px 10px; border-radius:4px; font-family:var(--font-mono); white-space:nowrap;">
                           ✓ OPERATIONAL
                         </span>
                       ` : !regionUnlocked ? `
-                        <span style="font-size:9px; font-weight:800; color:#ef4444; background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.3); padding:6px 10px; border-radius:4px; font-family:monospace; white-space:nowrap;">
+                        <span style="font-size:9px; font-weight:800; color:#ef4444; background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.3); padding:6px 10px; border-radius:4px; font-family:var(--font-mono); white-space:nowrap;">
                           🔒 ${hub.region} LOCKED
                         </span>
                       ` : `
@@ -289,10 +289,10 @@ export default {
                   </div>
 
                   <!-- Middle Row: Capabilities & Capacities Grid -->
-                  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:6px; background:#0b0f19; border:1px solid rgba(255,255,255,0.06); border-radius:6px; padding:8px; font-size:9px; font-family:monospace;">
+                  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:6px; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:8px; font-size:9px; font-family:var(--font-mono);">
                     <div>
                       <span style="color:var(--mu);">Daily Job Limit: </span>
-                      <b style="color:#38bdf8;">⚡ ${char.dailyJobLimit} Jobs/Day</b>
+                      <b style="color:var(--blu);">⚡ ${char.dailyJobLimit} Jobs/Day</b>
                     </div>
                     <div>
                       <span style="color:var(--mu);">Payload Tonnage: </span>
@@ -309,10 +309,10 @@ export default {
                   </div>
 
                   <!-- Bottom Row: Specialties & Cargo Bonuses -->
-                  <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:8px; font-family:monospace; margin-bottom:4px;">
+                  <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:8px; font-family:var(--font-mono); margin-bottom:4px;">
                     <span style="color:var(--mu); font-weight:800; text-transform:uppercase;">Specialties:</span>
                     ${char.specialties.map(spec => `
-                      <span style="background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:var(--tx); padding:2px 6px; border-radius:4px; display:inline-flex; align-items:center; gap:3px;">
+                      <span style="background:var(--s2); border:1px solid rgba(255,255,255,0.1); color:var(--tx); padding:2px 6px; border-radius:4px; display:inline-flex; align-items:center; gap:3px;">
                         <span>${spec.icon}</span>
                         <b>${spec.name}</b>
                         <span style="color:#10b981;">(+${spec.rateBonusPct}%)</span>
@@ -322,7 +322,7 @@ export default {
 
                   <!-- Management Actions -->
                   ${isOwned ? `
-                    <div style="display:flex; gap:8px; border-top:1px solid rgba(255,255,255,0.06); padding-top:10px; margin-top:4px;">
+                    <div style="display:flex; gap:8px; border-top:1px solid var(--line); padding-top:10px; margin-top:4px;">
                       <button class="btn gold" style="flex:1; padding:10px; font-size:10px; font-weight:900; letter-spacing:0.5px;" data-act="view-hub-jobs" data-id="${hub.id}">
                         📂 MANAGE HUB JOBS
                       </button>
@@ -359,25 +359,25 @@ export default {
               ).length;
 
               return `
-                <div style="background:#111827; border:1px solid ${isUnlocked ? '#1f293d' : 'rgba(255,255,255,0.05)'}; opacity:${isUnlocked ? 1 : 0.6}; border-radius:8px; padding:12px;">
+                <div style="background:var(--bg); border:1px solid ${isUnlocked ? 'var(--line)' : 'var(--line)'}; opacity:${isUnlocked ? 1 : 0.6}; border-radius:8px; padding:12px;">
                   <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-                    <div style="font-size:11px; font-weight:800; color:var(--tx); font-family:monospace;">
+                    <div style="font-size:11px; font-weight:800; color:var(--tx); font-family:var(--font-mono);">
                       <span style="color:var(--gold);">${LOCATIONS[corridor.from]?.name || corridor.from}</span>
                       <span> ↔ </span>
                       <span style="color:var(--gold);">${LOCATIONS[corridor.to]?.name || corridor.to}</span>
                     </div>
                     <div style="display:flex; align-items:center; gap:6px;">
-                      <span style="font-size:9px; color:var(--mu); font-family:monospace;">${corridor.km} km</span>
-                      <span style="font-size:9px; font-weight:800; color:${isUnlocked ? 'var(--grn)' : '#ef4444'}; font-family:monospace;">
+                      <span style="font-size:9px; color:var(--mu); font-family:var(--font-mono);">${corridor.km} km</span>
+                      <span style="font-size:9px; font-weight:800; color:${isUnlocked ? 'var(--grn)' : '#ef4444'}; font-family:var(--font-mono);">
                         ${isUnlocked ? '● ACTIVE' : '🔒 LOCKED'}
                       </span>
                     </div>
                   </div>
                   <div style="font-size:10px; color:var(--mu); display:flex; justify-content:space-between; align-items:center;">
                     <span>${corridor.type} (${corridor.grade})</span>
-                    ${activeCount > 0 ? `<span style="color:#38bdf8; font-weight:800; font-size:9px; font-family:monospace;">${activeCount} FLEET EN-ROUTE</span>` : ''}
+                    ${activeCount > 0 ? `<span style="color:var(--blu); font-weight:800; font-size:9px; font-family:var(--font-mono);">${activeCount} FLEET EN-ROUTE</span>` : ''}
                   </div>
-                  <div style="font-size:9px; color:rgba(255,255,255,0.4); margin-top:3px;">
+                  <div style="font-size:9px; color:var(--mu); margin-top:3px;">
                     ${corridor.note}
                   </div>
                 </div>
@@ -394,10 +394,10 @@ export default {
             <div>
               <div class="sec" style="margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
                 <span style="font-size:11px; font-weight:800; color:var(--tx); text-transform:uppercase;">Enterprise 30-Day Linehaul Contracts (RFPs)</span>
-                <span style="font-size:9px; color:var(--gold); font-family:monospace;">DEDICATED CORRIDOR TENDERS</span>
+                <span style="font-size:9px; color:var(--gold); font-family:var(--font-mono);">DEDICATED CORRIDOR TENDERS</span>
               </div>
 
-              <div style="background:#0f172a; border:1px solid #1e293b; border-radius:10px; padding:12px; margin-bottom:12px; font-size:10px; color:var(--mu); line-height:1.4;">
+              <div style="background:var(--s1); border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:12px; font-size:10px; color:var(--mu); line-height:1.4;">
                 Commit capacity to high-volume commercial shippers on dedicated multi-load freight corridors. Fulfill consignments on time within contract SLA to unlock major volume completion bonuses.
               </div>
 
@@ -421,14 +421,14 @@ export default {
                   const progressPct = Math.round((completed / Math.max(1, total)) * 100);
 
                   return `
-                    <div style="background:#111827; border:1px solid ${isSigned ? 'var(--gold)' : isCompliant ? '#1f293d' : 'rgba(239,68,68,0.25)'}; border-radius:10px; padding:14px; box-shadow:0 4px 14px rgba(0,0,0,0.3);">
+                    <div style="background:var(--bg); border:1px solid ${isSigned ? 'var(--gold)' : isCompliant ? 'var(--line)' : 'rgba(239,68,68,0.25)'}; border-radius:10px; padding:14px; box-shadow:0 4px 14px rgba(0,0,0,0.3);">
                       
                       <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px; flex-wrap:wrap; gap:8px;">
                         <div style="display:flex; align-items:center; gap:10px;">
                           <span style="font-size:26px;">${tender.icon}</span>
                           <div>
                             <div style="font-size:13px; font-weight:900; color:var(--tx);">${tender.client}</div>
-                            <div style="font-size:9.5px; color:var(--gold); font-family:monospace; margin-top:1px;">
+                            <div style="font-size:9.5px; color:var(--gold); font-family:var(--font-mono); margin-top:1px;">
                               ${tender.industry} · Lane: <b>${tender.lane}</b>
                             </div>
                           </div>
@@ -437,7 +437,7 @@ export default {
                         <div>
                           ${isSigned ? `
                             <div style="display:flex; align-items:center; gap:6px;">
-                              <span style="font-size:9px; font-weight:900; color:var(--grn); background:rgba(16,185,129,0.12); border:1px solid var(--grn); padding:4px 8px; border-radius:4px; font-family:monospace;">
+                              <span style="font-size:9px; font-weight:900; color:var(--grn); background:rgba(16,185,129,0.12); border:1px solid var(--grn); padding:4px 8px; border-radius:4px; font-family:var(--font-mono);">
                                 ✓ ACTIVE LINEHAUL
                               </span>
                               <button class="btn alt" style="padding:4px 8px; font-size:9px; font-weight:700; color:#ef4444;" data-act="cancel-tender" data-id="${tender.id}">
@@ -457,19 +457,19 @@ export default {
                       </div>
 
                       ${isSigned ? `
-                        <div style="background:#0a0f1d; padding:10px 12px; border-radius:6px; border:1px solid #1f293d; margin-bottom:10px;">
-                          <div style="display:flex; justify-content:space-between; font-size:9.5px; margin-bottom:4px; font-weight:700; font-family:monospace;">
+                        <div style="background:var(--bg); padding:10px 12px; border-radius:6px; border:1px solid var(--line); margin-bottom:10px;">
+                          <div style="display:flex; justify-content:space-between; font-size:9.5px; margin-bottom:4px; font-weight:700; font-family:var(--font-mono);">
                             <span style="color:var(--mu); text-transform:uppercase;">DELIVERY PROGRESS (${progressPct}%)</span>
                             <span style="color:var(--gold);">${completed} / ${total} LOADS DELIVERED (${remaining} REMAINING)</span>
                           </div>
-                          <div style="height:6px; background:rgba(255,255,255,0.08); border-radius:3px; overflow:hidden;">
+                          <div style="height:6px; background:var(--s2); border-radius:3px; overflow:hidden;">
                             <div style="width:${progressPct}%; height:100%; background:var(--gold); border-radius:3px; transition:width 0.3s;"></div>
                           </div>
                         </div>
                       ` : ''}
 
                       <!-- Metrics Row -->
-                      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(110px, 1fr)); gap:6px; background:#060a14; padding:8px 10px; border-radius:6px; margin-bottom:8px; font-family:monospace;">
+                      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(110px, 1fr)); gap:6px; background:var(--bg); padding:8px 10px; border-radius:6px; margin-bottom:8px; font-family:var(--font-mono);">
                         <div>
                           <div style="font-size:8px; color:var(--mu); text-transform:uppercase;">PAY PER LOAD</div>
                           <div style="font-size:12px; font-weight:900; color:var(--grn);">${fmt(tender.ratePerDelivery)}</div>
@@ -489,7 +489,7 @@ export default {
                       </div>
 
                       <!-- Shipper Prerequisites -->
-                      <div style="display:flex; flex-wrap:wrap; gap:8px; font-size:9px; font-family:monospace; color:var(--mu);">
+                      <div style="display:flex; flex-wrap:wrap; gap:8px; font-size:9px; font-family:var(--font-mono); color:var(--mu);">
                         <span style="color:${hasFleet ? 'var(--grn)' : '#ef4444'};">
                           ${hasFleet ? '✓' : '✕'} Min Fleet: ${tender.minFleetSize} ${tender.minFleetSize === 1 ? 'Tractor' : 'Tractors'} (${S.fleet?.length || 0} owned)
                         </span>
@@ -524,13 +524,13 @@ function renderHubJobsView(S: any, hub: any) {
 
   return `
     <div style="padding:16px;">
-      <div style="background:#111827; border:1px solid var(--gold); border-radius:12px; padding:20px; margin-bottom:16px;">
+      <div style="background:var(--bg); border:1px solid var(--gold); border-radius:12px; padding:20px; margin-bottom:16px;">
         <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px;">
           <div style="display:flex; align-items:center; gap:14px;">
             <span style="font-size:32px;">${hub.icon}</span>
             <div>
               <div style="font-size:18px; font-weight:900; color:var(--tx);">${hub.name} Dispatch Office</div>
-              <div style="font-size:11px; color:var(--gold); font-family:monospace; margin-top:2px;">
+              <div style="font-size:11px; color:var(--gold); font-family:var(--font-mono); margin-top:2px;">
                 ${hub.city}, ${hub.region.toUpperCase()} · TERMINAL HUB
               </div>
             </div>
@@ -541,15 +541,15 @@ function renderHubJobsView(S: any, hub: any) {
         </div>
 
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:10px; margin-top:16px;">
-          <div style="background:#0b0f19; border:1px solid rgba(255,255,255,0.06); padding:10px; border-radius:8px; text-align:center;">
+          <div style="background:var(--bg); border:1px solid var(--line); padding:10px; border-radius:8px; text-align:center;">
             <div style="font-size:9px; color:var(--mu); text-transform:uppercase; margin-bottom:4px;">Available Loads</div>
             <div style="font-size:16px; font-weight:900; color:var(--tx);">${jobs.length} / 10</div>
           </div>
-          <div style="background:#0b0f19; border:1px solid rgba(255,255,255,0.06); padding:10px; border-radius:8px; text-align:center;">
+          <div style="background:var(--bg); border:1px solid var(--line); padding:10px; border-radius:8px; text-align:center;">
             <div style="font-size:9px; color:var(--mu); text-transform:uppercase; margin-bottom:4px;">Hub Capacity</div>
-            <div style="font-size:16px; font-weight:900; color:#38bdf8;">${char.dailyJobLimit} J/D</div>
+            <div style="font-size:16px; font-weight:900; color:var(--blu);">${char.dailyJobLimit} J/D</div>
           </div>
-          <div style="background:#0b0f19; border:1px solid rgba(255,255,255,0.06); padding:10px; border-radius:8px; text-align:center;">
+          <div style="background:var(--bg); border:1px solid var(--line); padding:10px; border-radius:8px; text-align:center;">
             <div style="font-size:9px; color:var(--mu); text-transform:uppercase; margin-bottom:4px;">Tonnage Capacity</div>
             <div style="font-size:16px; font-weight:900; color:#10b981;">${char.dailyTonnageCapacity} T</div>
           </div>
@@ -566,7 +566,7 @@ function renderHubJobsView(S: any, hub: any) {
       </div>
 
       ${jobs.length > 0 ? jobs.map((j: any) => renderJobCard(S, j)).join('') : `
-        <div style="background:#0e1320; border:1px solid #1e2638; border-radius:10px; padding:32px; text-align:center; color:var(--mu); font-size:11px; font-family:monospace;">
+        <div style="background:var(--s1); border:1px solid var(--line); border-radius:10px; padding:32px; text-align:center; color:var(--mu); font-size:11px; font-family:var(--font-mono);">
           NO HUB-ORIGINATED LOADS CURRENTLY AVAILABLE AT THIS TERMINAL.
           <br/><br/>
           <button class="btn gold" style="padding:8px 16px; font-size:10px; font-weight:900;" data-act="refresh-hub-jobs" data-id="${hub.id}">

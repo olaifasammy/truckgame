@@ -416,6 +416,11 @@ action('crypto-sub-tab', d => {
   refresh();
 });
 
+action('crypto-trade-side', d => {
+  (window as any).cryptoTradeSide = (d as any).side === 'sell' ? 'sell' : 'buy';
+  refresh();
+});
+
 action('open-ai-dispatch', () => {
   set(S => { S.tab = 'dispatch'; });
   refresh();

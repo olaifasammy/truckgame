@@ -1,6 +1,7 @@
 import { action, dur, toast } from '../core/ui';
 import { refresh, set } from '../core/store';
 import { TRUCK_MODELS } from '../domain/trucks/trucks.data';
+import { isElectricTruckModel } from '../domain/trucks/ev-charging';
 import { LOCATIONS, REGIONS, RegionName, resolveTruckRegion } from '../data/world';
 import { refuel, inspect, transport, expediteTruckDelivery, expediteTrailerDelivery } from '../systems/fleet';
 import { upgradeGarage, upgradeGarageCost } from '../systems/offices';
@@ -326,7 +327,11 @@ export default {
       const compValues = Object.values(t.components || {}).map((c: any) => typeof c === 'number' ? c : c?.health ?? 100);
       const minHealth = compValues.length > 0 ? Math.min(...compValues) : 100;
       const avgHealth = compValues.length > 0 ? compValues.reduce((a: number, b: number) => a + b, 0) / compValues.length : 100;
-      const lowFluids = (t.fluids?.coolant || 100) < 60 || (t.fluids?.oil || 40) < 25 || (t.fluids?.adBlue || 100) < 50;
+      const isEv = isElectricTruckModel(TRUCK_MODELS[t.modelId]);
+      const oilCap = TRUCK_MODELS[t.modelId]?.oilCapacity ?? 40;
+      const lowFluids = (t.fluids?.coolant || 100) < 60
+        || (!isEv && oilCap > 0 && (t.fluids?.oil || 40) < 25)
+        || (!isEv && (t.fluids?.adBlue || 100) < 50);
       return avgHealth < 85 || minHealth < 65 || lowFluids;
     };
 
@@ -385,10 +390,10 @@ export default {
     }
 
     return `
-      <div style="background:#0e1320; border:1px solid #1f293d; border-radius:12px; padding:14px; margin-bottom:12px; box-shadow:0 8px 24px rgba(0,0,0,0.5);">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; border-bottom:1px solid rgba(255,255,255,0.06); padding-bottom:10px;">
+      <div style="background:var(--s1); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:12px; box-shadow:0 8px 24px rgba(0,0,0,0.5);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; border-bottom:1px solid var(--line); padding-bottom:10px;">
           <div>
-            <div style="font-size:9px; font-weight:800; color:var(--gold); letter-spacing:1px; text-transform:uppercase; font-family:monospace;">FLEET LOGISTICS COMMAND</div>
+            <div style="font-size:9px; font-weight:800; color:var(--gold); letter-spacing:1px; text-transform:uppercase; font-family:var(--font-mono);">FLEET LOGISTICS COMMAND</div>
             <h2 style="margin:2px 0 0; font-size:16px; font-weight:900; color:var(--tx);">Commercial Fleet Depot</h2>
           </div>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
@@ -407,27 +412,27 @@ export default {
         </div>
 
         <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px;">
-          <div style="background:#080c16; border:1px solid #1a2336; border-radius:8px; padding:8px 6px; text-align:center;">
+          <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 6px; text-align:center;">
             <div style="font-size:7px; font-weight:800; color:var(--mu); text-transform:uppercase;">REGION UNITS</div>
-            <div style="font-size:13px; font-weight:900; color:var(--tx); font-family:monospace; margin-top:2px;">
+            <div style="font-size:13px; font-weight:900; color:var(--tx); font-family:var(--font-mono); margin-top:2px;">
               ${S.fleet.filter((t: any) => resolveTruckRegion(t) === garageRegionFilter).length}
             </div>
           </div>
-          <div style="background:#080c16; border:1px solid #1a2336; border-radius:8px; padding:8px 6px; text-align:center;">
+          <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 6px; text-align:center;">
             <div style="font-size:7px; font-weight:800; color:var(--mu); text-transform:uppercase;">PARKED</div>
-            <div style="font-size:13px; font-weight:900; color:var(--grn); font-family:monospace; margin-top:2px;">
+            <div style="font-size:13px; font-weight:900; color:var(--grn); font-family:var(--font-mono); margin-top:2px;">
               ${S.fleet.filter((t: any) => resolveTruckRegion(t) === garageRegionFilter && t.status === 'idle').length}
             </div>
           </div>
-          <div style="background:#080c16; border:1px solid #1a2336; border-radius:8px; padding:8px 6px; text-align:center;">
+          <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 6px; text-align:center;">
             <div style="font-size:7px; font-weight:800; color:var(--mu); text-transform:uppercase;">EN-ROUTE</div>
-            <div style="font-size:13px; font-weight:900; color:#38bdf8; font-family:monospace; margin-top:2px;">
+            <div style="font-size:13px; font-weight:900; color:var(--blu); font-family:var(--font-mono); margin-top:2px;">
               ${activeList.length}
             </div>
           </div>
-          <div style="background:#080c16; border:1px solid #1a2336; border-radius:8px; padding:8px 6px; text-align:center;">
+          <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 6px; text-align:center;">
             <div style="font-size:7px; font-weight:800; color:var(--mu); text-transform:uppercase;">READINESS</div>
-            <div style="font-size:13px; font-weight:900; color:var(--grn); font-family:monospace; margin-top:2px;">
+            <div style="font-size:13px; font-weight:900; color:var(--grn); font-family:var(--font-mono); margin-top:2px;">
               ${selectedHub ? readiness : 100}%
             </div>
           </div>
@@ -449,7 +454,7 @@ export default {
 
       ${!selectedHub ? `
         <!-- Regional Logistics Strategic Overview -->
-        <div style="background:#0e1320; border:1px solid #1f293d; border-radius:10px; padding:16px; margin-bottom:14px; position:relative; overflow:hidden;">
+        <div style="background:var(--s1); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:14px; position:relative; overflow:hidden;">
           <div style="display:flex; justify-content:space-between; align-items:flex-end;">
             <div>
               <div style="display:flex; align-items:center; gap:8px; font-size:10px; font-weight:800; color:var(--gold); letter-spacing:1.2px; text-transform:uppercase; margin-bottom:4px;">
@@ -461,25 +466,25 @@ export default {
               </div>
             </div>
             <div style="text-align:right;">
-              <div style="font-size:8px; color:var(--mu); text-transform:uppercase; font-family:monospace; font-weight:700; letter-spacing:0.5px; margin-bottom:2px;">FLEET DEPLOYMENT</div>
-              <div style="font-size:16px; font-weight:900; color:var(--tx); font-family:monospace;">
+              <div style="font-size:8px; color:var(--mu); text-transform:uppercase; font-family:var(--font-mono); font-weight:700; letter-spacing:0.5px; margin-bottom:2px;">FLEET DEPLOYMENT</div>
+              <div style="font-size:16px; font-weight:900; color:var(--tx); font-family:var(--font-mono);">
                 ${activeList.length}<span style="font-size:10px; color:var(--mu); font-weight:600; margin-left:4px;">UNITS ACTIVE IN CORRIDOR</span>
               </div>
             </div>
           </div>
           
-          <div style="margin-top:12px; display:flex; gap:16px; border-top:1px solid rgba(255,255,255,0.06); padding-top:10px;">
+          <div style="margin-top:12px; display:flex; gap:16px; border-top:1px solid var(--line); padding-top:10px;">
             <div style="display:flex; flex-direction:column;">
               <span style="font-size:8px; color:var(--mu); text-transform:uppercase; font-weight:700;">TOTAL CAPACITY</span>
-              <span style="font-size:11px; font-weight:800; color:var(--tx); font-family:monospace;">${S.fleet.filter((t: any) => resolveTruckRegion(t) === garageRegionFilter).length} TRACTORS</span>
+              <span style="font-size:11px; font-weight:800; color:var(--tx); font-family:var(--font-mono);">${S.fleet.filter((t: any) => resolveTruckRegion(t) === garageRegionFilter).length} TRACTORS</span>
             </div>
             <div style="display:flex; flex-direction:column;">
               <span style="font-size:8px; color:var(--mu); text-transform:uppercase; font-weight:700;">EXTERNAL STAGING</span>
-              <span style="font-size:11px; font-weight:800; color:${unstationedTrucks.length > 0 ? '#f87171' : 'var(--grn)'}; font-family:monospace;">${unstationedTrucks.length} UNSTATIONED</span>
+              <span style="font-size:11px; font-weight:800; color:${unstationedTrucks.length > 0 ? 'var(--red)' : 'var(--grn)'}; font-family:var(--font-mono);">${unstationedTrucks.length} UNSTATIONED</span>
             </div>
             <div style="display:flex; flex-direction:column; margin-left:auto; text-align:right;">
               <span style="font-size:8px; color:var(--mu); text-transform:uppercase; font-weight:700;">NETWORK STATUS</span>
-              <span style="font-size:9px; font-weight:900; color:var(--gold); font-family:monospace;">✓ OPTIMAL THROUGHPUT</span>
+              <span style="font-size:9px; font-weight:900; color:var(--gold); font-family:var(--font-mono);">✓ OPTIMAL THROUGHPUT</span>
             </div>
           </div>
         </div>
@@ -500,23 +505,23 @@ export default {
                 const remaining = Math.max(0, (t.availableAt || now) - now);
                 const progress = Math.min(100, Math.max(0, 100 - ((remaining / totalTime) * 100)));
                 return `
-                  <div style="background:#0b1324; border:1px solid var(--gold); border-radius:8px; padding:12px; margin-bottom:8px; cursor:pointer;" data-act="truck-toggle" data-id="${t.id}">
+                  <div style="background:var(--bg); border:1px solid var(--gold); border-radius:8px; padding:12px; margin-bottom:8px; cursor:pointer;" data-act="truck-toggle" data-id="${t.id}">
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
                       <div style="display:flex; align-items:center; gap:8px;">
                         <span style="font-size:16px;">🚚</span>
                         <div>
                           <div style="font-size:12px; font-weight:900; color:var(--tx);">${m.brand} ${m.name} (#${t.id})</div>
-                          <div style="font-size:9px; color:var(--gold); font-family:monospace; font-weight:800;">
+                          <div style="font-size:9px; color:var(--gold); font-family:var(--font-mono); font-weight:800;">
                             FACTORY-TO-DEPOT LOGISTICS TRANSIT ➔ ${t.loc.toUpperCase()} DEPOT
                           </div>
                         </div>
                       </div>
                       <div style="text-align:right;">
-                        <div style="font-size:10px; font-weight:900; color:var(--gold); font-family:monospace;">${dur(remaining)} REMAINING</div>
-                        <div style="font-size:8px; color:var(--mu); font-family:monospace;">EST. ARRIVAL: ${new Date(t.availableAt || now).toLocaleTimeString()}</div>
+                        <div style="font-size:10px; font-weight:900; color:var(--gold); font-family:var(--font-mono);">${dur(remaining)} REMAINING</div>
+                        <div style="font-size:8px; color:var(--mu); font-family:var(--font-mono);">EST. ARRIVAL: ${new Date(t.availableAt || now).toLocaleTimeString()}</div>
                       </div>
                     </div>
-                    <div class="bar" style="height:6px; background:rgba(255,255,255,0.06); border-radius:3px; overflow:hidden;">
+                    <div class="bar" style="height:6px; background:var(--s2); border-radius:3px; overflow:hidden;">
                       <div style="width:${progress}%; height:100%; background:linear-gradient(90deg, #f59e0b, #10b981); border-radius:3px;"></div>
                     </div>
                   </div>
@@ -529,14 +534,14 @@ export default {
                       <div style="font-size:18px;">⚠️</div>
                       <div>
                         <div style="font-size:12px; font-weight:900; color:var(--tx);">${m.name} (#${t.id})</div>
-                        <div style="font-size:9px; color:#f87171; font-family:monospace; font-weight:800;">
+                        <div style="font-size:9px; color:var(--red); font-family:var(--font-mono); font-weight:800;">
                           PARKED AT EXTERNAL TERMINAL: ${t.loc}
                         </div>
                       </div>
                     </div>
                     <div style="text-align:right;">
                       <div style="font-size:10px; font-weight:800; color:var(--mu);">IDLE / NO HUB</div>
-                      <div style="font-size:8px; color:var(--mu); font-family:monospace;">TAP TO MANAGE</div>
+                      <div style="font-size:8px; color:var(--mu); font-family:var(--font-mono);">TAP TO MANAGE</div>
                     </div>
                   </div>
                 </div>
@@ -544,7 +549,7 @@ export default {
             }).join('');
 
             const pagerHtml = totalUnstationedPages > 1 ? `
-              <div style="display:flex; justify-content:center; align-items:center; margin:6px 0 10px; gap:12px; font-family:monospace; font-size:10px;">
+              <div style="display:flex; justify-content:center; align-items:center; margin:6px 0 10px; gap:12px; font-family:var(--font-mono); font-size:10px;">
                 <button class="btn alt" style="padding:5px 10px; font-size:9px; font-weight:800;" data-act="garage-unstationed-page-prev" ${unstationedPage <= 1 ? 'disabled style="opacity:0.35;"' : ''}>← PREV</button>
                 <span style="color:var(--mu); font-weight:700;">UNSTATIONED PAGE <b style="color:var(--tx);">${unstationedPage}</b> OF ${totalUnstationedPages}</span>
                 <button class="btn alt" style="padding:5px 10px; font-size:9px; font-weight:800;" data-act="garage-unstationed-page-next" ${unstationedPage >= totalUnstationedPages ? 'disabled style="opacity:0.35;"' : ''}>NEXT →</button>
@@ -558,9 +563,9 @@ export default {
           ${(() => {
             if (activeList.length === 0) {
               return unstationedTrucks.length === 0 ? `
-                <div style="padding:40px 20px; text-align:center; background:#0b101d; border:1px dashed #1e2638; border-radius:10px; color:var(--mu); font-family:monospace; font-size:11px; line-height:1.6;">
+                <div style="padding:40px 20px; text-align:center; background:var(--bg); border:1px dashed var(--line); border-radius:10px; color:var(--mu); font-family:var(--font-mono); font-size:11px; line-height:1.6;">
                   No trucks currently en-route or unstationed in the ${garageRegionFilter} region.<br>
-                  <span style="font-size:10px; color:rgba(255,255,255,0.4);">Select a terminal hub above to manage stationed fleet units.</span>
+                  <span style="font-size:10px; color:var(--mu);">Select a terminal hub above to manage stationed fleet units.</span>
                 </div>
               ` : '';
             }
@@ -582,7 +587,7 @@ export default {
               const isDeadhead = a.kind === 'move' || a.stage === 'deadhead' || (a.cargo || '').toLowerCase().includes('deadhead' ) || (a.cargo || '').toLowerCase().includes('return');
 
               return `
-                <div style="background:#0f172a; border:1px solid ${telem.stateBadgeColor}80; border-radius:8px; padding:10px; display:flex; flex-direction:column; gap:6px; cursor:pointer;" data-act="truck-toggle" data-id="${a.truck}">
+                <div style="background:var(--s1); border:1px solid ${telem.stateBadgeColor}80; border-radius:8px; padding:10px; display:flex; flex-direction:column; gap:6px; cursor:pointer;" data-act="truck-toggle" data-id="${a.truck}">
                   <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
                     <div style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">
                       ${isDeadhead ? `
@@ -593,46 +598,48 @@ export default {
                       <div style="min-width:0; flex:1;">
                         <div style="display:flex; align-items:center; gap:6px;">
                           <span style="font-size:12px; font-weight:900; color:var(--tx); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${cargoName}</span>
-                          ${getDrivingStateBadge(telem.state, true)}
+                          ${getDrivingStateBadge(telem.state, true, isElectricTruckModel(TRUCK_MODELS[truckObj?.modelId]))}
                         </div>
-                        <div style="font-size:10px; font-family:monospace; color:var(--gold); font-weight:800; margin-top:1px;">
+                        <div style="font-size:10px; font-family:var(--font-mono); color:var(--gold); font-weight:800; margin-top:1px;">
                           ${a.from} → ${a.to} <span style="color:var(--mu); font-weight:400;">(${a.km}km)</span>
                         </div>
                       </div>
                     </div>
-                    <button class="btn alt" style="padding:4px 8px; font-size:9px; font-weight:800; color:#38bdf8; border-color:rgba(56,189,248,0.3); display:flex; align-items:center; gap:4px; flex-shrink:0;" data-act="open-telematics" data-id="${a.truck}">
+                    <button class="btn alt" style="padding:4px 8px; font-size:9px; font-weight:800; color:var(--blu); border-color:rgba(56,189,248,0.3); display:flex; align-items:center; gap:4px; flex-shrink:0;" data-act="open-telematics" data-id="${a.truck}">
                       🛰️ <span data-truck-speed="${a.truck}">${telem.speedKmh > 0 ? `${telem.speedKmh} km/h` : '0 km/h'}</span>
                     </button>
                   </div>
-                  <div style="display:flex; justify-content:space-between; align-items:center; font-size:9px; color:var(--mu); font-family:monospace; margin-top:-2px;">
+                  <div style="display:flex; justify-content:space-between; align-items:center; font-size:9px; color:var(--mu); font-family:var(--font-mono); margin-top:-2px;">
                     <span>#${a.truck} · ${drv ? drv.name : 'Driver'} · 
                       ${telem.state === 'resting' 
                         ? `<b style="color:#c084fc;">☕ Rest Break (<span data-rest-eta="${a.stageEndsAt || (now + telem.stopTimeRemainingMs)}">${dur(telem.stopTimeRemainingMs)}</span>)</b>`
                         : telem.state === 'refueling'
-                        ? `<b style="color:#eab308;">⛽ Refueling (<span data-rest-eta="${a.stageEndsAt || (now + telem.stopTimeRemainingMs)}">${dur(telem.stopTimeRemainingMs)}</span>)</b>`
-                        : `<b style="color:#38bdf8;">${telem.phase}</b>`}
+                        ? (isElectricTruckModel(TRUCK_MODELS[truckObj?.modelId])
+                          ? `<b style="color:var(--blu);">⚡ Charging (<span data-rest-eta="${a.stageEndsAt || (now + telem.stopTimeRemainingMs)}">${dur(telem.stopTimeRemainingMs)}</span>)</b>`
+                          : `<b style="color:#eab308;">⛽ Refueling (<span data-rest-eta="${a.stageEndsAt || (now + telem.stopTimeRemainingMs)}">${dur(telem.stopTimeRemainingMs)}</span>)</b>`)
+                        : `<b style="color:var(--blu);">${telem.phase}</b>`}
                     </span>
                     <span style="color:${isPaused ? 'var(--mu)' : 'var(--gold)'}; font-weight:800;" ${isPaused ? '' : `data-eta="${a.end}"`}>${isPaused ? '--:--' : dur(remainingMs)}</span>
                   </div>
-                  <div style="height:4px; background:rgba(255,255,255,0.06); border-radius:2px; overflow:hidden;">
-                    <div style="width:${pct}%; height:100%; background:${isPaused ? '#64748b' : 'linear-gradient(90deg, #0284c7, #38bdf8)'}; transition:${isPaused ? 'none' : 'width 0.5s ease'};"></div>
+                  <div style="height:4px; background:var(--s2); border-radius:2px; overflow:hidden;">
+                    <div style="width:${pct}%; height:100%; background:${isPaused ? '#64748b' : 'linear-gradient(90deg, #0284c7, var(--blu))'}; transition:${isPaused ? 'none' : 'width 0.5s ease'};"></div>
                   </div>
 
                   <!-- Live Event Stream Drawer -->
-                  <div style="border-top:1px dashed rgba(255,255,255,0.08); padding-top:4px; margin-top:2px;">
+                  <div style="border-top:1px dashed var(--line); padding-top:4px; margin-top:2px;">
                     <div style="display:flex; justify-content:space-between; align-items:center; font-size:8.5px; font-weight:800; color:var(--gold); cursor:pointer;" data-act="toggle-job-events" data-job-id="${a.id}">
                       <span>⚡ Live Event Log (${(a.events || []).length})</span>
                       <span>${a.showEvents ? '▲ Hide' : '▼ Details'}</span>
                     </div>
                     ${a.showEvents ? `
-                      <div style="background:rgba(0,0,0,0.35); border:1px solid #1f293d; border-radius:6px; padding:6px; margin-top:4px; max-height:130px; overflow-y:auto; display:flex; flex-direction:column; gap:4px;">
+                      <div style="background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:6px; margin-top:4px; max-height:130px; overflow-y:auto; display:flex; flex-direction:column; gap:4px;">
                         ${(!a.events || a.events.length === 0) ? `
                           <div style="text-align:center; color:var(--mu); font-size:8px; padding:4px;">No live events logged yet.</div>
                         ` : a.events.map((ev: any) => {
                           const timeStr = new Date(ev.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-                          const color = ev.type === 'danger' ? '#ef4444' : ev.type === 'warn' ? '#f59e0b' : ev.type === 'success' ? '#10b981' : '#38bdf8';
+                          const color = ev.type === 'danger' ? '#ef4444' : ev.type === 'warn' ? '#f59e0b' : ev.type === 'success' ? '#10b981' : 'var(--blu)';
                           return `
-                            <div style="font-size:8px; font-family:monospace; color:var(--tx); display:flex; align-items:flex-start; gap:6px; border-bottom:1px solid rgba(255,255,255,0.04); padding-bottom:3px;">
+                            <div style="font-size:8px; font-family:var(--font-mono); color:var(--tx); display:flex; align-items:flex-start; gap:6px; border-bottom:1px solid var(--line); padding-bottom:3px;">
                               <span style="color:var(--mu); flex-shrink:0;">[${timeStr}]</span>
                               <span style="flex-shrink:0;">${ev.icon || '📌'}</span>
                               <span style="color:${color}; flex:1; line-height:1.2;">${ev.text}</span>
@@ -647,7 +654,7 @@ export default {
             }).join('');
 
             const activePagerHtml = totalActivePages > 1 ? `
-              <div style="display:flex; justify-content:center; align-items:center; margin:12px 0 4px; gap:12px; font-family:monospace; font-size:10px;">
+              <div style="display:flex; justify-content:center; align-items:center; margin:12px 0 4px; gap:12px; font-family:var(--font-mono); font-size:10px;">
                 <button class="btn alt" style="padding:6px 12px; font-size:10px; font-weight:800;" data-act="garage-active-page-prev" ${activeJobsPage <= 1 ? 'disabled style="opacity:0.35;"' : ''}>← PREV</button>
                 <span style="color:var(--mu); font-weight:700;">ACTIVE JOBS <b style="color:var(--tx);">${activeJobsPage}</b> OF ${totalActivePages}</span>
                 <button class="btn alt" style="padding:6px 12px; font-size:10px; font-weight:800;" data-act="garage-active-page-next" ${activeJobsPage >= totalActivePages ? 'disabled style="opacity:0.35;"' : ''}>NEXT →</button>
@@ -666,12 +673,12 @@ export default {
           </div>
         </div>
         ${currentTrucks.length > 0 ? currentTrucks.map((t: any) => renderTruckCard(S, t, { openId, panel })).join('') : `
-          <div style="padding:28px 20px; text-align:center; background:#0b101d; border:1px dashed #1e2638; border-radius:10px; color:var(--mu); font-family:monospace; font-size:11px; line-height:1.6;">
+          <div style="padding:28px 20px; text-align:center; background:var(--bg); border:1px dashed var(--line); border-radius:10px; color:var(--mu); font-family:var(--font-mono); font-size:11px; line-height:1.6;">
             No tractors currently stationed at <b>${selectedHub.name}</b>.
           </div>
         `}
         ${totalPages > 1 ? `
-          <div style="display:flex; justify-content:center; align-items:center; margin:16px 0; gap:12px; font-family:monospace; font-size:10px;">
+          <div style="display:flex; justify-content:center; align-items:center; margin:16px 0; gap:12px; font-family:var(--font-mono); font-size:10px;">
             <button class="btn alt" style="padding:6px 12px; font-size:10px; font-weight:800;" data-act="garage-page-prev" ${garagePage <= 1 ? 'disabled style="opacity:0.35;"' : ''}>← PREV</button>
             <span style="color:var(--mu); font-weight:700;">PAGE <b style="color:var(--tx);">${garagePage}</b> OF ${totalPages}</span>
             <button class="btn alt" style="padding:6px 12px; font-size:10px; font-weight:800;" data-act="garage-page-next" ${garagePage >= totalPages ? 'disabled style="opacity:0.35;"' : ''}>NEXT →</button>

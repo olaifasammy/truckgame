@@ -93,7 +93,7 @@ function renderDailyAuditCard(S: any): string {
 
   return `
     <!-- DAILY ACCOUNTING & PAST-DAYS AUDIT -->
-    <div style="padding: 20px; background:#0f172a; border:1px solid #1e293b; border-radius:14px; box-shadow:0 8px 32px rgba(0,0,0,0.3);">
+    <div style="padding: 16px; background:var(--s1); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow-sm);">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-bottom:1px solid var(--line); padding-bottom:12px; margin-bottom:14px;">
         <div>
           <span style="font-size:14px; font-weight:900; color:var(--tx); text-transform:uppercase; letter-spacing:1.2px;">Daily Accounting & Audit</span>
@@ -101,7 +101,7 @@ function renderDailyAuditCard(S: any): string {
         </div>
         <div style="text-align:right;">
           <div style="font-size:10px; color:var(--mu); font-weight:800; text-transform:uppercase;">${selectedDayKey === 'today' ? 'TODAY NET' : `${rec.date} NET`}</div>
-          <div style="font-size:18px; font-weight:900; font-family:monospace; color:${rec.net >= 0 ? 'var(--grn)' : '#ef4444'};">
+          <div style="font-size:18px; font-weight:900; font-family:var(--font-mono); color:${rec.net >= 0 ? 'var(--grn)' : '#ef4444'};">
             ${rec.net >= 0 ? '+' : ''}${fmt(rec.net)}
           </div>
         </div>
@@ -119,9 +119,9 @@ function renderDailyAuditCard(S: any): string {
         `).join('')}
       </div>
 
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding:8px 12px; margin-bottom:12px; background:#0b101d; border:1px solid #1a2336; border-radius:8px; font-size:11px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding:8px 12px; margin-bottom:12px; background:var(--bg); border:1px solid var(--line); border-radius:8px; font-size:11px;">
         <span style="color:var(--mu); font-weight:700;">Pending Weekly Payroll (Paid End of Week):</span>
-        <span style="font-family:monospace; font-weight:900; color:var(--gold);">
+        <span style="font-family:var(--font-mono); font-weight:900; color:var(--gold);">
           ${fmt(Math.round(S.accruedPayroll || 0))} · Payday in ${Math.max(0, 7 - (S.payrollWeekDays || 0)).toFixed(1)}d
         </span>
       </div>
@@ -136,24 +136,24 @@ function renderDailyAuditCard(S: any): string {
 
       <table style="width:100%; border-collapse:collapse; font-size:12px;">
         <tbody>
-          <tr style="border-bottom:1px solid rgba(255,255,255,0.08);">
+          <tr style="border-bottom:1px solid var(--line);">
             <td style="padding:8px 0; color:var(--grn); font-weight:800;">Total Revenue Recorded</td>
-            <td style="padding:8px 0; text-align:right; color:var(--grn); font-weight:900; font-family:monospace;">+${fmt(rec.revenue || 0)}</td>
+            <td style="padding:8px 0; text-align:right; color:var(--grn); font-weight:900; font-family:var(--font-mono);">+${fmt(rec.revenue || 0)}</td>
           </tr>
           ${expenseRows.map(row => `
-            <tr style="border-bottom:1px solid rgba(255,255,255,0.04);">
+            <tr style="border-bottom:1px solid var(--line);">
               <td style="padding:7px 0;">
                 <div style="color:${row.value > 0 ? 'var(--tx)' : 'var(--mu)'}; font-weight:600;">${row.label}</div>
                 <div style="font-size:9px; color:var(--mu);">${row.hint}</div>
               </td>
-              <td style="padding:7px 0; text-align:right; color:${row.value > 0 ? '#ef4444' : 'var(--mu)'}; font-weight:800; font-family:monospace;">
+              <td style="padding:7px 0; text-align:right; color:${row.value > 0 ? '#ef4444' : 'var(--mu)'}; font-weight:800; font-family:var(--font-mono);">
                 ${row.value > 0 ? `-${fmt(row.value)}` : '$0'}
               </td>
             </tr>
           `).join('')}
           <tr style="border-top:1.5px solid var(--line);">
             <td style="padding:10px 0; font-weight:900; color:var(--tx);">Total Expenses</td>
-            <td style="padding:10px 0; text-align:right; color:#ef4444; font-weight:900; font-family:monospace;">-${fmt(rec.totalExpenses || 0)}</td>
+            <td style="padding:10px 0; text-align:right; color:#ef4444; font-weight:900; font-family:var(--font-mono);">-${fmt(rec.totalExpenses || 0)}</td>
           </tr>
         </tbody>
       </table>
@@ -170,17 +170,17 @@ function renderDailyAuditCard(S: any): string {
         </div>
         <div style="max-height:220px; overflow-y:auto; display:flex; flex-direction:column; gap:4px;">
           ${filteredLedger.length === 0 ? `
-            <div style="padding:14px; text-align:center; color:var(--mu); font-size:10px; font-family:monospace;">No recorded ledger transactions yet.</div>
+            <div style="padding:14px; text-align:center; color:var(--mu); font-size:10px; font-family:var(--font-mono);">No recorded ledger transactions yet.</div>
           ` : filteredLedger.map((tx: any) => {
             const isPos = tx.amount >= 0;
             const dateStr = new Date(tx.timestamp).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
             return `
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 8px; background:#0b101d; border:1px solid #1a2336; border-radius:6px; font-size:10px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 8px; background:var(--bg); border:1px solid var(--line); border-radius:6px; font-size:10px;">
                 <div style="min-width:0; flex:1;">
                   <div style="color:var(--tx); font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${tx.description}</div>
-                  <div style="font-size:9px; color:var(--mu); font-family:monospace;">${dateStr} · ${tx.category}</div>
+                  <div style="font-size:9px; color:var(--mu); font-family:var(--font-mono);">${dateStr} · ${tx.category}</div>
                 </div>
-                <div style="font-family:monospace; font-weight:900; color:${isPos ? 'var(--grn)' : '#ef4444'}; white-space:nowrap;">
+                <div style="font-family:var(--font-mono); font-weight:900; color:${isPos ? 'var(--grn)' : '#ef4444'}; white-space:nowrap;">
                   ${isPos ? '+' : ''}${fmt(tx.amount)}
                 </div>
               </div>
@@ -204,19 +204,19 @@ export function renderTreasuryTab(S: any) {
       
       <!-- TOP STAT SUMMARY -->
       <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
-        <div class="stat-box" style="background:#111827; border:1px solid #1f293d; border-radius:12px; padding:20px; display:flex; flex-direction:column; gap:6px; box-shadow:0 4px 12px rgba(0,0,0,0.2);">
+        <div class="stat-box" style="background:var(--bg); border:1px solid var(--line); border-radius:12px; padding:20px; display:flex; flex-direction:column; gap:6px; box-shadow:0 4px 12px rgba(0,0,0,0.2);">
           <span class="stat-lab" style="font-size:11px; color:var(--mu); font-weight:900; text-transform:uppercase; letter-spacing:1px;">Total Freight Income</span>
-          <span class="stat-val" style="color:var(--grn); font-size:14px; font-weight:900; font-family:monospace;">${fmt(pnl.freightRevenueUsd)}</span>
+          <span class="stat-val" style="color:var(--grn); font-size:14px; font-weight:900; font-family:var(--font-mono);">${fmt(pnl.freightRevenueUsd)}</span>
         </div>
 
-        <div class="stat-box" style="background:#111827; border:1px solid #1f293d; border-radius:12px; padding:20px; display:flex; flex-direction:column; gap:6px; box-shadow:0 4px 12px rgba(0,0,0,0.2);">
+        <div class="stat-box" style="background:var(--bg); border:1px solid var(--line); border-radius:12px; padding:20px; display:flex; flex-direction:column; gap:6px; box-shadow:0 4px 12px rgba(0,0,0,0.2);">
           <span class="stat-lab" style="font-size:11px; color:var(--mu); font-weight:900; text-transform:uppercase; letter-spacing:1px;">Net Equity</span>
-          <span class="stat-val" style="color:var(--gold); font-size:14px; font-weight:900; font-family:monospace;">${fmt(bs.netEnterpriseValueUsd)}</span>
+          <span class="stat-val" style="color:var(--gold); font-size:14px; font-weight:900; font-family:var(--font-mono);">${fmt(bs.netEnterpriseValueUsd)}</span>
         </div>
       </div>
 
       <!-- RECURRING DAILY P&L (INCOME STATEMENT) -->
-      <div style="padding: 24px; background:#0f172a; border:1px solid #1e293b; border-radius:14px; box-shadow:0 8px 32px rgba(0,0,0,0.3);">
+      <div style="padding: 24px; background:var(--s1); border:1px solid var(--line); border-radius:14px; box-shadow:0 8px 32px rgba(0,0,0,0.3);">
         <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--line); padding-bottom:16px; margin-bottom:20px;">
           <div>
             <span style="font-size:14px; font-weight:900; color:var(--tx); text-transform:uppercase; letter-spacing:1.5px;">Income Statement</span>
@@ -224,7 +224,7 @@ export function renderTreasuryTab(S: any) {
           </div>
           <div style="text-align:right;">
             <div style="font-size:10px; color:var(--mu); font-weight:800; text-transform:uppercase; letter-spacing:1px;">DAILY NET CASHFLOW</div>
-            <div style="font-size:20px; color:${pnl.netDailyCashflowUsd >= 0 ? 'var(--grn)' : '#ef4444'}; font-weight:900; font-family:monospace;">
+            <div style="font-size:20px; color:${pnl.netDailyCashflowUsd >= 0 ? 'var(--grn)' : '#ef4444'}; font-weight:900; font-family:var(--font-mono);">
               ${pnl.netDailyCashflowUsd >= 0 ? `+${fmt(pnl.netDailyCashflowUsd)}` : `-${fmt(Math.abs(pnl.netDailyCashflowUsd))}`}
             </div>
           </div>
@@ -241,11 +241,11 @@ export function renderTreasuryTab(S: any) {
           <tbody style="font-size:13px;">
             <tr>
               <td style="padding:14px 0; color:var(--tx); font-weight:600;">Expected Fleet Freight Operations</td>
-              <td style="padding:14px 0; text-align:right; color:var(--grn); font-weight:900; font-family:monospace;">+${fmt(pnl.expectedFreightInflowUsd)}</td>
+              <td style="padding:14px 0; text-align:right; color:var(--grn); font-weight:900; font-family:var(--font-mono);">+${fmt(pnl.expectedFreightInflowUsd)}</td>
             </tr>
             <tr>
               <td style="padding:14px 0; color:var(--mu);">Terminal & Warehouse Cross-Docking</td>
-              <td style="padding:14px 0; text-align:right; color:var(--tx); font-weight:900; font-family:monospace;">+${fmt(pnl.warehouseInflowUsd)}</td>
+              <td style="padding:14px 0; text-align:right; color:var(--tx); font-weight:900; font-family:var(--font-mono);">+${fmt(pnl.warehouseInflowUsd)}</td>
             </tr>
           </tbody>
         </table>
@@ -261,51 +261,51 @@ export function renderTreasuryTab(S: any) {
           <tbody style="font-size:13px;">
             <tr>
               <td style="padding:14px 0; color:var(--tx); font-weight:600;">CDL Driver Payroll & Wages</td>
-              <td style="padding:14px 0; text-align:right; color:#ef4444; font-weight:900; font-family:monospace;">-${fmt(pnl.driverPayrollUsd)}</td>
+              <td style="padding:14px 0; text-align:right; color:#ef4444; font-weight:900; font-family:var(--font-mono);">-${fmt(pnl.driverPayrollUsd)}</td>
             </tr>
             <tr>
               <td style="padding:14px 0; color:var(--mu);">Insurance Policies (Liability/Collision/Cargo)</td>
-              <td style="padding:14px 0; text-align:right; color:#ef4444; font-weight:900; font-family:monospace;">-${fmt(pnl.insuranceExpenseUsd)}</td>
+              <td style="padding:14px 0; text-align:right; color:#ef4444; font-weight:900; font-family:var(--font-mono);">-${fmt(pnl.insuranceExpenseUsd)}</td>
             </tr>
             <tr>
               <td style="padding:14px 0; color:var(--mu);">Debt Interest & Bank Servicing</td>
-              <td style="padding:14px 0; text-align:right; color:#ef4444; font-weight:900; font-family:monospace;">-${fmt(pnl.debtServiceUsd)}</td>
+              <td style="padding:14px 0; text-align:right; color:#ef4444; font-weight:900; font-family:var(--font-mono);">-${fmt(pnl.debtServiceUsd)}</td>
             </tr>
             <tr>
               <td style="padding:14px 0; color:var(--mu);">Tractor Equipment Leases</td>
-              <td style="padding:14px 0; text-align:right; color:#ef4444; font-weight:900; font-family:monospace;">-${fmt(pnl.leaseExpenseUsd)}</td>
+              <td style="padding:14px 0; text-align:right; color:#ef4444; font-weight:900; font-family:var(--font-mono);">-${fmt(pnl.leaseExpenseUsd)}</td>
             </tr>
           </tbody>
           <tfoot>
             <tr style="border-top:2px solid var(--line);">
               <td style="padding:18px 0; font-size:12px; font-weight:900; color:var(--mu); text-transform:uppercase; letter-spacing:1px;">Net Daily Operating Surplus</td>
-              <td style="padding:18px 0; text-align:right; font-size:16px; font-weight:900; color:${pnl.netDailyCashflowUsd >= 0 ? 'var(--grn)' : '#ef4444'}; font-family:monospace;">
+              <td style="padding:18px 0; text-align:right; font-size:16px; font-weight:900; color:${pnl.netDailyCashflowUsd >= 0 ? 'var(--grn)' : '#ef4444'}; font-family:var(--font-mono);">
                 ${pnl.netDailyCashflowUsd >= 0 ? `+${fmt(pnl.netDailyCashflowUsd)}` : `-${fmt(Math.abs(pnl.netDailyCashflowUsd))}`}
               </td>
             </tr>
           </tfoot>
         </table>
 
-        <div style="background:rgba(255,255,255,0.04); border:1px solid var(--line); border-radius:10px; padding:16px; display:flex; justify-content:space-between; align-items:center; font-size:12px;">
+        <div style="background:var(--s2); border:1px solid var(--line); border-radius:10px; padding:16px; display:flex; justify-content:space-between; align-items:center; font-size:12px;">
           <div>
             <div style="color:var(--mu); font-weight:800; text-transform:uppercase; letter-spacing:1px; font-size:10px;">Corporate Liquidity Status</div>
             <div style="color:var(--tx); font-weight:700; margin-top:2px;">CASH RUNWAY ANALYTICS</div>
           </div>
-          <div style="font-weight:900; color:${pnl.runwayDays === null ? 'var(--grn)' : 'var(--gold)'}; text-align:right; font-size:14px; font-family:monospace;">
+          <div style="font-weight:900; color:${pnl.runwayDays === null ? 'var(--grn)' : 'var(--gold)'}; text-align:right; font-size:14px; font-family:var(--font-mono);">
             ${pnl.runwayDays === null ? 'SELF-SUSTAINING' : `${pnl.runwayDays} DAYS REMAINING`}
           </div>
         </div>
       </div>
 
       <!-- ENTERPRISE BALANCE SHEET & ASSET VALUATION -->
-      <div style="padding: 24px; background:#0f172a; border:1px solid #1e293b; border-radius:14px; box-shadow:0 8px 32px rgba(0,0,0,0.3);">
+      <div style="padding: 24px; background:var(--s1); border:1px solid var(--line); border-radius:14px; box-shadow:0 8px 32px rgba(0,0,0,0.3);">
         <div style="font-size:14px; color:var(--gold); font-weight:900; text-transform:uppercase; margin-bottom:20px; border-bottom:1px solid var(--line); padding-bottom:16px; letter-spacing:1.5px;">
           Enterprise Balance Sheet
         </div>
 
         <table style="width:100%; border-collapse:collapse; margin-bottom:24px;">
           <thead>
-            <tr style="border-bottom:1.5px solid rgba(193, 154, 91, 0.3);">
+            <tr style="border-bottom:1.5px solid rgba(13, 148, 136, 0.3);">
               <th style="text-align:left; padding:10px 0; font-size:11px; color:var(--mu); font-weight:900; text-transform:uppercase; letter-spacing:1px;">Asset Classification</th>
               <th style="text-align:right; padding:10px 0; font-size:11px; color:var(--mu); font-weight:900; text-transform:uppercase;">Fair Market Value</th>
             </tr>
@@ -313,60 +313,60 @@ export function renderTreasuryTab(S: any) {
           <tbody style="font-size:13px;">
             <tr>
               <td style="padding:14px 0; color:var(--tx); font-weight:600;">Liquid Cash Reserve</td>
-              <td style="padding:14px 0; text-align:right; color:var(--tx); font-weight:900; font-family:monospace;">${fmt(bs.liquidCash)}</td>
+              <td style="padding:14px 0; text-align:right; color:var(--tx); font-weight:900; font-family:var(--font-mono);">${fmt(bs.liquidCash)}</td>
             </tr>
             <tr>
               <td style="padding:14px 0; color:var(--gold);">Fleet Bonds (${bs.bondsCount % 1 === 0 ? bs.bondsCount : bs.bondsCount.toFixed(2)} FLB)</td>
-              <td style="padding:14px 0; text-align:right; color:var(--gold); font-weight:900; font-family:monospace;">${fmt(bs.bondsValueUsd)}</td>
+              <td style="padding:14px 0; text-align:right; color:var(--gold); font-weight:900; font-family:var(--font-mono);">${fmt(bs.bondsValueUsd)}</td>
             </tr>
             ${bs.cryptoValueUsd > 0 ? `
               <tr>
                 <td style="padding:14px 0; color:var(--grn);">Digital Crypto Holdings</td>
-                <td style="padding:14px 0; text-align:right; color:var(--grn); font-weight:900; font-family:monospace;">${fmt(bs.cryptoValueUsd)}</td>
+                <td style="padding:14px 0; text-align:right; color:var(--grn); font-weight:900; font-family:var(--font-mono);">${fmt(bs.cryptoValueUsd)}</td>
               </tr>
             ` : ''}
             
             <tr style="border-top:1px dashed var(--line);">
               <td style="padding:14px 0; color:var(--mu);">Tractor Vehicle Fleet (${bs.fleetTractorsCount} Units)</td>
-              <td style="padding:14px 0; text-align:right; color:var(--tx); font-weight:900; font-family:monospace;">${fmt(bs.fleetTractorsValueUsd)}</td>
+              <td style="padding:14px 0; text-align:right; color:var(--tx); font-weight:900; font-family:var(--font-mono);">${fmt(bs.fleetTractorsValueUsd)}</td>
             </tr>
             <tr>
               <td style="padding:14px 0; color:var(--mu);">Storage Yard Trailers (${bs.yardTrailersCount} Trailers)</td>
-              <td style="padding:14px 0; text-align:right; color:var(--tx); font-weight:900; font-family:monospace;">${fmt(bs.yardTrailersValueUsd)}</td>
+              <td style="padding:14px 0; text-align:right; color:var(--tx); font-weight:900; font-family:var(--font-mono);">${fmt(bs.yardTrailersValueUsd)}</td>
             </tr>
             <tr>
               <td style="padding:14px 0; color:var(--mu);">Regional Hub Terminals (${bs.hubTerminalsCount} Depots)</td>
-              <td style="padding:14px 0; text-align:right; color:var(--tx); font-weight:900; font-family:monospace;">${fmt(bs.hubTerminalsValueUsd)}</td>
+              <td style="padding:14px 0; text-align:right; color:var(--tx); font-weight:900; font-family:var(--font-mono);">${fmt(bs.hubTerminalsValueUsd)}</td>
             </tr>
             <tr>
               <td style="padding:14px 0; color:var(--mu);">Garage HQ Facility (Level ${bs.garageLevel})</td>
-              <td style="padding:14px 0; text-align:right; color:var(--tx); font-weight:900; font-family:monospace;">${fmt(bs.garageFacilityValueUsd)}</td>
+              <td style="padding:14px 0; text-align:right; color:var(--tx); font-weight:900; font-family:var(--font-mono);">${fmt(bs.garageFacilityValueUsd)}</td>
             </tr>
             <tr>
               <td style="padding:14px 0; color:var(--mu);">Warehouse Installations & Upgrades</td>
-              <td style="padding:14px 0; text-align:right; color:var(--tx); font-weight:900; font-family:monospace;">${fmt(bs.warehouseUpgradesValueUsd)}</td>
+              <td style="padding:14px 0; text-align:right; color:var(--tx); font-weight:900; font-family:var(--font-mono);">${fmt(bs.warehouseUpgradesValueUsd)}</td>
             </tr>
             <tr>
               <td style="padding:14px 0; color:var(--mu);">Fuel Bunker & Stored Diesel Inventory</td>
-              <td style="padding:14px 0; text-align:right; color:var(--tx); font-weight:900; font-family:monospace;">${fmt(bs.fuelBunkerFacilityValueUsd + bs.fuelInventoryValueUsd)}</td>
+              <td style="padding:14px 0; text-align:right; color:var(--tx); font-weight:900; font-family:var(--font-mono);">${fmt(bs.fuelBunkerFacilityValueUsd + bs.fuelInventoryValueUsd)}</td>
             </tr>
             ${bs.sparePartsInventoryValueUsd > 0 ? `
               <tr>
                 <td style="padding:14px 0; color:var(--mu);">Spare Parts & Components</td>
-                <td style="padding:14px 0; text-align:right; color:var(--tx); font-weight:900; font-family:monospace;">${fmt(bs.sparePartsInventoryValueUsd)}</td>
+                <td style="padding:14px 0; text-align:right; color:var(--tx); font-weight:900; font-family:var(--font-mono);">${fmt(bs.sparePartsInventoryValueUsd)}</td>
               </tr>
             ` : ''}
             ${bs.officesValueUsd > 0 ? `
               <tr>
                 <td style="padding:14px 0; color:var(--mu);">Regional Commercial Offices</td>
-                <td style="padding:14px 0; text-align:right; color:var(--tx); font-weight:900; font-family:monospace;">${fmt(bs.officesValueUsd)}</td>
+                <td style="padding:14px 0; text-align:right; color:var(--tx); font-weight:900; font-family:var(--font-mono);">${fmt(bs.officesValueUsd)}</td>
               </tr>
             ` : ''}
           </tbody>
           <tfoot>
             <tr style="border-top:2px solid var(--line);">
               <td style="padding:18px 0; font-size:12px; font-weight:900; color:var(--mu); text-transform:uppercase; letter-spacing:1px;">Total Gross Assets</td>
-              <td style="padding:18px 0; text-align:right; font-size:18px; font-weight:900; color:var(--grn); font-family:monospace;">${fmt(bs.totalAssetsUsd)}</td>
+              <td style="padding:18px 0; text-align:right; font-size:18px; font-weight:900; color:var(--grn); font-family:var(--font-mono);">${fmt(bs.totalAssetsUsd)}</td>
             </tr>
           </tfoot>
         </table>
@@ -382,24 +382,24 @@ export function renderTreasuryTab(S: any) {
           <tbody style="font-size:13px;">
             <tr>
               <td style="padding:14px 0; color:var(--tx); font-weight:600;">Commercial Bank Loan Principal</td>
-              <td style="padding:14px 0; text-align:right; color:#ef4444; font-weight:900; font-family:monospace;">-${fmt(bs.loanDebtUsd)}</td>
+              <td style="padding:14px 0; text-align:right; color:#ef4444; font-weight:900; font-family:var(--font-mono);">-${fmt(bs.loanDebtUsd)}</td>
             </tr>
             ${bs.leaseObligationsUsd > 0 ? `
               <tr>
                 <td style="padding:14px 0; color:var(--mu);">Equipment Lease Obligations</td>
-                <td style="padding:14px 0; text-align:right; color:#ef4444; font-weight:900; font-family:monospace;">-${fmt(bs.leaseObligationsUsd)}</td>
+                <td style="padding:14px 0; text-align:right; color:#ef4444; font-weight:900; font-family:var(--font-mono);">-${fmt(bs.leaseObligationsUsd)}</td>
               </tr>
             ` : ''}
           </tbody>
         </table>
 
         <!-- NET EQUITY SUMMARY -->
-        <div style="border-top: 2px solid var(--gold); background:linear-gradient(90deg, rgba(193,154,91,0.1), transparent); border-radius:12px; padding: 20px; margin-top:12px; display: flex; justify-content: space-between; align-items:center; box-shadow:inset 0 0 20px rgba(0,0,0,0.2);">
+        <div style="border-top: 2px solid var(--gold); background:linear-gradient(90deg, rgba(13, 148, 136,0.1), transparent); border-radius:12px; padding: 20px; margin-top:12px; display: flex; justify-content: space-between; align-items:center; box-shadow:inset 0 0 20px rgba(0,0,0,0.2);">
           <div>
             <div style="font-size:10px; color:var(--gold); font-weight:900; text-transform:uppercase; letter-spacing:1px;">Consolidated Shareholder Equity</div>
             <div style="font-weight: 900; color: var(--tx); font-size:15px; margin-top:2px;">NET ENTERPRISE VALUE</div>
           </div>
-          <div style="font-weight: 900; color: var(--gold); font-size:22px; font-family:monospace;">${fmt(bs.netEnterpriseValueUsd)}</div>
+          <div style="font-weight: 900; color: var(--gold); font-size:22px; font-family:var(--font-mono);">${fmt(bs.netEnterpriseValueUsd)}</div>
         </div>
       </div>
     </div>

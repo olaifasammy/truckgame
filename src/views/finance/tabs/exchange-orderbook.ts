@@ -156,7 +156,7 @@ export function renderCandlestickChart(assetData: any): string {
   const trendText = indicators.trend.toUpperCase().replace('_', ' ');
 
   return `
-    <div style="border-top:1px solid rgba(255,255,255,0.06); padding-top:10px; margin-top:8px;">
+    <div style="border-top:1px solid var(--line); padding-top:10px; margin-top:8px;">
       <!-- Timeframe selector & price metrics -->
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
         <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
@@ -169,20 +169,20 @@ export function renderCandlestickChart(assetData: any): string {
             `).join('')}
           </div>
         </div>
-        <div style="font-size:8px; color:var(--mu); font-family:monospace;">
+        <div style="font-size:8px; color:var(--mu); font-family:var(--font-mono);">
           High: <b style="color:var(--grn);">$${maxPrice.toFixed(2)}</b> · Low: <b style="color:#ef4444;">$${minPrice.toFixed(2)}</b>
         </div>
       </div>
 
       <!-- Technical Indicator Signals Ribbon -->
-      <div style="background:#090d16; border:1px solid rgba(255,255,255,0.08); border-radius:6px; padding:6px 10px; margin-bottom:8px; display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;">
+      <div style="background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:6px 10px; margin-bottom:8px; display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;">
         <!-- RSI Meter -->
         <div>
           <div style="display:flex; justify-content:space-between; align-items:center; font-size:8px; font-weight:800;">
             <span style="color:var(--mu);">RSI (14)</span>
-            <span style="color:${rsiColor}; font-family:monospace;">${rsiVal.toFixed(1)}</span>
+            <span style="color:${rsiColor}; font-family:var(--font-mono);">${rsiVal.toFixed(1)}</span>
           </div>
-          <div style="width:100%; height:4px; background:#1e293b; border-radius:2px; margin-top:3px; overflow:hidden; position:relative;">
+          <div style="width:100%; height:4px; background:var(--s1); border-radius:2px; margin-top:3px; overflow:hidden; position:relative;">
             <div style="width:${Math.min(100, Math.max(0, rsiVal))}%; height:100%; background:${rsiColor}; border-radius:2px;"></div>
           </div>
           <div style="font-size:7px; color:${rsiColor}; font-weight:800; margin-top:2px;">${rsiLabel}</div>
@@ -194,7 +194,7 @@ export function renderCandlestickChart(assetData: any): string {
           <div style="display:inline-block; background:${trendBadgeColor}; color:${trendTextColor}; border:1px solid ${trendTextColor}44; font-size:8px; font-weight:900; padding:1px 6px; border-radius:3px; margin-top:3px;">
             ${trendText}
           </div>
-          <div style="font-size:7px; color:var(--mu); font-family:monospace; margin-top:2px;">
+          <div style="font-size:7px; color:var(--mu); font-family:var(--font-mono); margin-top:2px;">
             Hist: <b style="color:${indicators.macd.histogram >= 0 ? 'var(--grn)' : '#ef4444'};">${indicators.macd.histogram >= 0 ? '+' : ''}${indicators.macd.histogram.toFixed(2)}</b>
           </div>
         </div>
@@ -202,10 +202,10 @@ export function renderCandlestickChart(assetData: any): string {
         <!-- EMA / Bollinger Volatility -->
         <div>
           <div style="font-size:8px; color:var(--mu); font-weight:800;">VOLATILITY & EMA</div>
-          <div style="font-size:8px; font-family:monospace; color:var(--tx); margin-top:2px;">
+          <div style="font-size:8px; font-family:var(--font-mono); color:var(--tx); margin-top:2px;">
             EMA9: <b style="color:var(--gold);">$${indicators.ema9.toFixed(2)}</b>
           </div>
-          <div style="font-size:7px; color:var(--mu); font-family:monospace; margin-top:2px;">
+          <div style="font-size:7px; color:var(--mu); font-family:var(--font-mono); margin-top:2px;">
             BB Bandwidth: <b style="color:var(--tx);">${indicators.bollinger.bandwidth.toFixed(2)}%</b>
           </div>
         </div>
@@ -215,9 +215,9 @@ export function renderCandlestickChart(assetData: any): string {
       <div style="width:100%; overflow:hidden;">
         <svg viewBox="0 0 ${svgWidth} ${svgHeight}" style="width:100%; height:130px; display:block;">
           <!-- Grid lines -->
-          <line x1="${paddingX}" y1="${paddingY}" x2="${svgWidth - paddingX}" y2="${paddingY}" stroke="rgba(255,255,255,0.05)" stroke-dasharray="3,3" />
-          <line x1="${paddingX}" y1="${svgHeight / 2}" x2="${svgWidth - paddingX}" y2="${svgHeight / 2}" stroke="rgba(255,255,255,0.05)" stroke-dasharray="3,3" />
-          <line x1="${paddingX}" y1="${svgHeight - paddingY}" x2="${svgWidth - paddingX}" y2="${svgHeight - paddingY}" stroke="rgba(255,255,255,0.05)" stroke-dasharray="3,3" />
+          <line x1="${paddingX}" y1="${paddingY}" x2="${svgWidth - paddingX}" y2="${paddingY}" stroke="var(--line)" stroke-dasharray="3,3" />
+          <line x1="${paddingX}" y1="${svgHeight / 2}" x2="${svgWidth - paddingX}" y2="${svgHeight / 2}" stroke="var(--line)" stroke-dasharray="3,3" />
+          <line x1="${paddingX}" y1="${svgHeight - paddingY}" x2="${svgWidth - paddingX}" y2="${svgHeight - paddingY}" stroke="var(--line)" stroke-dasharray="3,3" />
 
           ${candles.map((c: any, i: number) => {
             const x = paddingX + i * ((svgWidth - paddingX * 2) / candles.length) + (candleWidth / 2);
@@ -253,14 +253,14 @@ export function renderOrderBookDepth(assetId: string): string {
   const maxTotal = Math.max(...asks.map(a => a.total), ...bids.map(b => b.total)) || 1;
 
   return `
-    <div style="background:#0b0f19; border:1px solid #1e293b; border-radius:8px; padding:12px;">
+    <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:12px;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
         <span style="font-size:9px; font-weight:800; color:var(--tx); text-transform:uppercase;">LIVE ORDERBOOK DEPTH</span>
-        <span style="font-size:8px; color:var(--mu); font-family:monospace;">Spread: 0.5% ($${(mkt.buyPrice - mkt.sellPrice).toFixed(2)})</span>
+        <span style="font-size:8px; color:var(--mu); font-family:var(--font-mono);">Spread: 0.5% ($${(mkt.buyPrice - mkt.sellPrice).toFixed(2)})</span>
       </div>
 
       <!-- Depth Table Headers -->
-      <div style="display:grid; grid-template-columns:1fr 1fr 1fr; font-size:8px; color:var(--mu); font-family:monospace; margin-bottom:4px; text-transform:uppercase;">
+      <div style="display:grid; grid-template-columns:1fr 1fr 1fr; font-size:8px; color:var(--mu); font-family:var(--font-mono); margin-bottom:4px; text-transform:uppercase;">
         <div>Price ($)</div>
         <div style="text-align:right;">Size (${mkt.symbol})</div>
         <div style="text-align:right;">Total ($)</div>
@@ -271,7 +271,7 @@ export function renderOrderBookDepth(assetId: string): string {
         ${asks.slice(0, 4).reverse().map(ask => {
           const depthPct = Math.min(100, (ask.total / maxTotal) * 100);
           return `
-            <div style="position:relative; display:grid; grid-template-columns:1fr 1fr 1fr; font-size:9px; font-family:monospace; padding:1px 0;">
+            <div style="position:relative; display:grid; grid-template-columns:1fr 1fr 1fr; font-size:9px; font-family:var(--font-mono); padding:1px 0;">
               <div style="position:absolute; right:0; top:0; bottom:0; width:${depthPct}%; background:rgba(239,68,68,0.12); z-index:0; border-radius:2px;"></div>
               <div style="color:#ef4444; z-index:1; font-weight:700;">$${ask.price.toFixed(2)}</div>
               <div style="text-align:right; color:var(--tx); z-index:1;">${ask.size.toFixed(3)}</div>
@@ -282,9 +282,9 @@ export function renderOrderBookDepth(assetId: string): string {
       </div>
 
       <!-- Mid Market Price Banner -->
-      <div style="background:#111827; border:1px solid #1f293d; border-radius:4px; padding:4px 8px; margin:4px 0; display:flex; justify-content:space-between; align-items:center;">
+      <div style="background:var(--bg); border:1px solid var(--line); border-radius:4px; padding:4px 8px; margin:4px 0; display:flex; justify-content:space-between; align-items:center;">
         <span style="font-size:8px; color:var(--mu); text-transform:uppercase;">MARKET MIDPOINT:</span>
-        <span style="font-size:11px; font-weight:900; color:var(--gold); font-family:monospace;">$${mkt.price.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
+        <span style="font-size:11px; font-weight:900; color:var(--gold); font-family:var(--font-mono);">$${mkt.price.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
       </div>
 
       <!-- Bids (Green) -->
@@ -292,7 +292,7 @@ export function renderOrderBookDepth(assetId: string): string {
         ${bids.slice(0, 4).map(bid => {
           const depthPct = Math.min(100, (bid.total / maxTotal) * 100);
           return `
-            <div style="position:relative; display:grid; grid-template-columns:1fr 1fr 1fr; font-size:9px; font-family:monospace; padding:1px 0;">
+            <div style="position:relative; display:grid; grid-template-columns:1fr 1fr 1fr; font-size:9px; font-family:var(--font-mono); padding:1px 0;">
               <div style="position:absolute; right:0; top:0; bottom:0; width:${depthPct}%; background:rgba(34,197,94,0.12); z-index:0; border-radius:2px;"></div>
               <div style="color:var(--grn); z-index:1; font-weight:700;">$${bid.price.toFixed(2)}</div>
               <div style="text-align:right; color:var(--tx); z-index:1;">${bid.size.toFixed(3)}</div>
@@ -310,7 +310,7 @@ export function renderLimitOrderDesk(S: any, assetId: string): string {
   const activeOrders: CryptoLimitOrder[] = S.cryptoLimitOrders || [];
 
   return `
-    <div style="background:#0b0f19; border:1px solid #1e293b; border-radius:8px; padding:12px;">
+    <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:12px;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
         <span style="font-size:10px; font-weight:900; color:var(--tx); text-transform:uppercase;">AUTOMATED LIMIT ORDER DESK</span>
         <div style="display:flex; gap:4px;">
@@ -331,7 +331,7 @@ export function renderLimitOrderDesk(S: any, assetId: string): string {
             type="number" 
             value="${activeOrderType === 'buy' ? (mkt.buyPrice * 0.98).toFixed(2) : (mkt.sellPrice * 1.02).toFixed(2)}"
             step="any"
-            style="width:100%; box-sizing:border-box; padding:6px 8px; background:#111827; border:1px solid #1f293d; border-radius:6px; color:var(--tx); font-family:monospace; font-size:10px;"
+            style="width:100%; box-sizing:border-box; padding:6px 8px; background:var(--bg); border:1px solid var(--line); border-radius:6px; color:var(--tx); font-family:var(--font-mono); font-size:10px;"
           />
         </div>
         <div>
@@ -342,7 +342,7 @@ export function renderLimitOrderDesk(S: any, assetId: string): string {
             placeholder="e.g. 5000" 
             value="2500"
             step="any"
-            style="width:100%; box-sizing:border-box; padding:6px 8px; background:#111827; border:1px solid #1f293d; border-radius:6px; color:var(--tx); font-family:monospace; font-size:10px;"
+            style="width:100%; box-sizing:border-box; padding:6px 8px; background:var(--bg); border:1px solid var(--line); border-radius:6px; color:var(--tx); font-family:var(--font-mono); font-size:10px;"
           />
         </div>
       </div>
@@ -353,7 +353,7 @@ export function renderLimitOrderDesk(S: any, assetId: string): string {
 
       <!-- Active Limit Orders List -->
       ${activeOrders.length > 0 ? `
-        <div style="margin-top:12px; border-top:1px solid #1e293b; padding-top:10px;">
+        <div style="margin-top:12px; border-top:1px solid var(--line); padding-top:10px;">
           <div style="font-size:8px; font-weight:800; color:var(--mu); text-transform:uppercase; margin-bottom:6px;">
             ACTIVE WORKING LIMIT ORDERS (${activeOrders.length})
           </div>
@@ -362,15 +362,15 @@ export function renderLimitOrderDesk(S: any, assetId: string): string {
               const ordMkt = resolveCryptoAsset(ord.assetId) || mkt;
               const isBuy = ord.type === 'buy';
               return `
-                <div style="background:#111827; border:1px solid #1f293d; border-radius:6px; padding:6px 8px; display:flex; justify-content:space-between; align-items:center;">
+                <div style="background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:6px 8px; display:flex; justify-content:space-between; align-items:center;">
                   <div>
                     <div style="display:flex; align-items:center; gap:6px;">
-                      <span style="font-size:8px; font-weight:900; color:${isBuy ? 'var(--grn)' : '#ef4444'}; font-family:monospace;">
+                      <span style="font-size:8px; font-weight:900; color:${isBuy ? 'var(--grn)' : '#ef4444'}; font-family:var(--font-mono);">
                         ${ord.type.toUpperCase()} ${ordMkt.symbol}
                       </span>
-                      <span style="font-size:8px; color:var(--mu); font-family:monospace;">#${ord.id}</span>
+                      <span style="font-size:8px; color:var(--mu); font-family:var(--font-mono);">#${ord.id}</span>
                     </div>
-                    <div style="font-size:8px; color:var(--tx); font-family:monospace; margin-top:1px;">
+                    <div style="font-size:8px; color:var(--tx); font-family:var(--font-mono); margin-top:1px;">
                       Limit: <b>$${ord.targetPrice.toLocaleString()}</b> · Val: $${Math.round(ord.usdAmount).toLocaleString()} (${ord.tokenQty.toFixed(3)} ${ordMkt.symbol})
                     </div>
                   </div>
@@ -393,14 +393,14 @@ export function renderCollateralLoanDesk(S: any, assetId: string): string {
   const activeLoans: any[] = S.cryptoLoans || [];
 
   return `
-    <div style="background:linear-gradient(135deg, #0e1726 0%, #0b0f19 100%); border:1px solid rgba(14,165,233,0.3); border-radius:10px; padding:14px;">
+    <div style="background:linear-gradient(135deg, #ffffff 0%, #f0fdfa 100%); border:1px solid rgba(14,165,233,0.3); border-radius:10px; padding:14px;">
       <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:8px;">
         <div>
-          <div style="font-size:8px; color:#38bdf8; font-weight:800; text-transform:uppercase;">CREDIT FACILITY</div>
+          <div style="font-size:8px; color:var(--blu); font-weight:800; text-transform:uppercase;">CREDIT FACILITY</div>
           <div style="font-size:13px; font-weight:900; color:var(--tx);">Crypto-Collateralized Working Capital Line</div>
         </div>
         <div style="text-align:right;">
-          <div style="font-size:11px; font-weight:900; color:var(--grn); font-family:monospace;">4.5% APR</div>
+          <div style="font-size:11px; font-weight:900; color:var(--grn); font-family:var(--font-mono);">4.5% APR</div>
           <div style="font-size:8px; color:var(--mu);">Max 65% LTV</div>
         </div>
       </div>
@@ -416,7 +416,7 @@ export function renderCollateralLoanDesk(S: any, assetId: string): string {
           placeholder="Pledge ${mkt.symbol} (Max: ${formatCryptoQty(userQty)})" 
           max="${userQty}"
           step="any"
-          style="flex:1 1 180px; min-width:0; box-sizing:border-box; padding:6px 8px; background:#080c16; border:1px solid #1e293b; border-radius:6px; color:var(--tx); font-family:monospace; font-size:10px;"
+          style="flex:1 1 180px; min-width:0; box-sizing:border-box; padding:6px 8px; background:var(--bg); border:1px solid var(--line); border-radius:6px; color:var(--tx); font-family:var(--font-mono); font-size:10px;"
         />
         <button class="btn gold" style="flex:1 1 auto; padding:6px 12px; font-size:9px; font-weight:900; white-space:nowrap;" data-act="borrow-collateral-loan" data-id="${assetId}">
           BORROW CASH (65% LTV)
@@ -425,7 +425,7 @@ export function renderCollateralLoanDesk(S: any, assetId: string): string {
 
       <!-- Active Collateral Loans List -->
       ${activeLoans.length > 0 ? `
-        <div style="margin-top:10px; border-top:1px solid #1e293b; padding-top:8px;">
+        <div style="margin-top:10px; border-top:1px solid var(--line); padding-top:8px;">
           <div style="font-size:8px; font-weight:800; color:var(--mu); text-transform:uppercase; margin-bottom:6px;">
             OUTSTANDING COLLATERAL CREDIT LINES (${activeLoans.length})
           </div>
@@ -433,12 +433,12 @@ export function renderCollateralLoanDesk(S: any, assetId: string): string {
             ${activeLoans.map(loan => {
               const loanAsset = resolveCryptoAsset(loan.assetId) || mkt;
               return `
-                <div style="background:#080c16; border:1px solid #1a2336; border-radius:6px; padding:6px 10px; display:flex; justify-content:space-between; align-items:center;">
+                <div style="background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:6px 10px; display:flex; justify-content:space-between; align-items:center;">
                   <div>
-                    <div style="font-size:9px; font-weight:800; color:var(--tx); font-family:monospace;">
+                    <div style="font-size:9px; font-weight:800; color:var(--tx); font-family:var(--font-mono);">
                       LOAN #${loan.id} · Pledged: <b style="color:var(--gold);">${loan.collateralQty.toFixed(4)} ${loanAsset.symbol}</b>
                     </div>
-                    <div style="font-size:8px; color:var(--mu); font-family:monospace; margin-top:1px;">
+                    <div style="font-size:8px; color:var(--mu); font-family:var(--font-mono); margin-top:1px;">
                       Borrowed: $${Math.round(loan.borrowedCash).toLocaleString()} · Repay: <b style="color:var(--grn);">$${Math.round(loan.repayAmount).toLocaleString()}</b>
                     </div>
                   </div>

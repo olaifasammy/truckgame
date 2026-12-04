@@ -40,7 +40,7 @@ export function renderEmployedCard(d: any, S: any, isExpanded: boolean): string 
     truckStatus === 'enroute'
       ? { label: 'ENROUTE', icon: ic('route'), color: '#22c55e', bg: 'rgba(34,197,94,0.14)', border: 'rgba(34,197,94,0.35)' }
       : truckStatus === 'repositioning'
-      ? { label: 'DEADHEAD', icon: ic('route'), color: '#38bdf8', bg: 'rgba(56,189,248,0.14)', border: 'rgba(56,189,248,0.35)' }
+      ? { label: 'DEADHEAD', icon: ic('route'), color: 'var(--blu)', bg: 'rgba(56,189,248,0.14)', border: 'rgba(56,189,248,0.35)' }
       : truckStatus === 'resting'
       ? { label: 'RESTING', icon: ic('clock'), color: '#f59e0b', bg: 'rgba(245,158,11,0.14)', border: 'rgba(245,158,11,0.35)' }
       : truckStatus === 'repair'
@@ -80,13 +80,13 @@ export function renderEmployedCard(d: any, S: any, isExpanded: boolean): string 
             </div>
             <div style="margin-top:4px; display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
               ${assignedTruck ? `
-                <div style="display:inline-flex; align-items:center; gap:4px; padding:2px 6px; background:rgba(193,154,91,0.08); border:1px solid rgba(193,154,91,0.2); border-radius:4px; cursor:pointer;" data-act="goto-garage-truck" data-id="${assignedTruck.id}">
+                <div style="display:inline-flex; align-items:center; gap:4px; padding:2px 6px; background:rgba(13, 148, 136,0.08); border:1px solid rgba(13, 148, 136,0.2); border-radius:4px; cursor:pointer;" data-act="goto-garage-truck" data-id="${assignedTruck.id}">
                   <span style="font-size:10px; color:var(--gold);">${ic('truck')}</span>
                   <span style="font-size:9px; font-weight:800; color:var(--tx); text-transform:uppercase;">${truckName}</span>
                 </div>
                 ${trailerKey ? `
                   <div title="Hitched Trailer: ${trailerName}" style="display:inline-flex; align-items:center; gap:4px; padding:2px 6px; background:rgba(56,189,248,0.08); border:1px solid rgba(56,189,248,0.25); border-radius:4px;">
-                    <span style="font-size:10px; color:#38bdf8; display:inline-flex; align-items:center;">${trailerIconHtml}</span>
+                    <span style="font-size:10px; color:var(--blu); display:inline-flex; align-items:center;">${trailerIconHtml}</span>
                     <span style="font-size:9px; font-weight:800; color:#bae6fd; text-transform:uppercase;">${trailerName}</span>
                   </div>
                 ` : `
@@ -98,7 +98,7 @@ export function renderEmployedCard(d: any, S: any, isExpanded: boolean): string 
             </div>
             <!-- Skill & Certifications Badges -->
             <div style="display:flex; align-items:center; gap:4px; margin-top:4px; flex-wrap:wrap;">
-              <span style="font-size:9px; background:rgba(193,154,91,0.15); border:1px solid var(--gold); border-radius:3px; padding:1px 5px; color:var(--gold); font-weight:800; font-family:monospace;">
+              <span style="font-size:9px; background:rgba(13, 148, 136,0.15); border:1px solid var(--gold); border-radius:3px; padding:1px 5px; color:var(--gold); font-weight:800; font-family:var(--font-mono);">
                 SKILL ${'★'.repeat(d.skill)}${'☆'.repeat(5 - d.skill)}
               </span>
               ${certs.length > 0 ? certs.map(c => `
@@ -106,7 +106,7 @@ export function renderEmployedCard(d: any, S: any, isExpanded: boolean): string 
                   ${c}
                 </span>
               `).join('') : `
-                <span style="font-size:8px; color:var(--mu); font-family:monospace;">Standard CDL Only</span>
+                <span style="font-size:8px; color:var(--mu); font-family:var(--font-mono);">Standard CDL Only</span>
               `}
             </div>
           </div>
@@ -131,7 +131,7 @@ export function renderEmployedCard(d: any, S: any, isExpanded: boolean): string 
               </div>
               <div>
                 ${d.skill >= 5 ? `
-                  <span style="font-size:9px; font-weight:900; color:var(--gold); font-family:monospace; background:rgba(193,154,91,0.1); border:1px solid var(--gold); padding:3px 8px; border-radius:4px;">
+                  <span style="font-size:9px; font-weight:900; color:var(--gold); font-family:var(--font-mono); background:rgba(13, 148, 136,0.1); border:1px solid var(--gold); padding:3px 8px; border-radius:4px;">
                     ★ MASTER CDL (5/5)
                   </span>
                 ` : `
@@ -144,7 +144,7 @@ export function renderEmployedCard(d: any, S: any, isExpanded: boolean): string 
 
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
               <span style="font-size:9px; font-weight:800; color:var(--gold); text-transform:uppercase; letter-spacing:0.5px;">ENDORSEMENTS & CERTIFICATIONS</span>
-              <span style="font-size:9px; font-family:monospace; color:var(--mu);">${certs.length} / ${DRIVER_CERTIFICATIONS.length}</span>
+              <span style="font-size:9px; font-family:var(--font-mono); color:var(--mu);">${certs.length} / ${DRIVER_CERTIFICATIONS.length}</span>
             </div>
 
             <div style="display:flex; flex-direction:column; gap:3px;">
@@ -152,13 +152,13 @@ export function renderEmployedCard(d: any, S: any, isExpanded: boolean): string 
                 const hasCert = certs.includes(cert.id);
                 const canAfford = S.money >= cert.cost;
                 return `
-                  <div style="display:flex; justify-content:space-between; align-items:center; background:rgba(255,255,255,0.03); border-radius:4px; padding:4px 8px; border:1px solid ${hasCert ? 'rgba(34,197,94,0.15)' : 'rgba(255,255,255,0.05)'};">
+                  <div style="display:flex; justify-content:space-between; align-items:center; background:var(--s2); border-radius:4px; padding:4px 8px; border:1px solid ${hasCert ? 'rgba(34,197,94,0.15)' : 'var(--line)'};">
                     <div style="display:flex; align-items:center; gap:8px;">
                       <span style="font-size:13px;">${cert.icon}</span>
                       <span style="font-size:10px; font-weight:700; color:${hasCert ? 'var(--tx)' : 'var(--mu)'};">${cert.name}</span>
                     </div>
                     ${hasCert ? `
-                      <span style="font-size:8px; font-weight:900; color:var(--grn); font-family:monospace;">✓ ACTIVE</span>
+                      <span style="font-size:8px; font-weight:900; color:var(--grn); font-family:var(--font-mono);">✓ ACTIVE</span>
                     ` : `
                       <button class="btn gold" style="padding:2px 8px; font-size:8px; font-weight:900; white-space:nowrap;" data-act="certify-driver" data-id="${d.id}" data-cert="${cert.id}" ${canAfford ? '' : 'disabled'}>
                         ENROLL $${(cert.cost || 0).toLocaleString()}
@@ -174,13 +174,13 @@ export function renderEmployedCard(d: any, S: any, isExpanded: boolean): string 
           <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin-bottom:12px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
               <span style="font-size:10px; font-weight:800; color:var(--gold); text-transform:uppercase; letter-spacing:0.5px;">HOURS OF SERVICE (HOS) & WELLNESS</span>
-              <span style="font-size:9px; font-family:monospace; color:${(d.hosHours || 0) > 10 ? '#ef4444' : 'var(--grn)'}; font-weight:700;">LOGGED: ${(d.hosHours || 0).toFixed(1)}h / 11h</span>
+              <span style="font-size:9px; font-family:var(--font-mono); color:${(d.hosHours || 0) > 10 ? '#ef4444' : 'var(--grn)'}; font-weight:700;">LOGGED: ${(d.hosHours || 0).toFixed(1)}h / 11h</span>
             </div>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
               <button class="btn gold" style="padding:4px 10px; font-size:9px; font-weight:800; white-space:nowrap;" data-act="send-driver-rest" data-id="${d.id}" ${d.hosRestUntil && d.hosRestUntil > Date.now() ? 'disabled' : ''}>
                 🛌 Mandatory 10h Rest
               </button>
-              <button class="btn alt" style="padding:4px 10px; font-size:9px; font-weight:800; color:var(--gold); border-color:rgba(193,154,91,0.4);" data-act="award-driver-bonus" data-id="${d.id}" ${S.money >= 500 ? '' : 'disabled'}>
+              <button class="btn alt" style="padding:4px 10px; font-size:9px; font-weight:800; color:var(--gold); border-color:rgba(13, 148, 136,0.4);" data-act="award-driver-bonus" data-id="${d.id}" ${S.money >= 500 ? '' : 'disabled'}>
                 ⭐ Performance Bonus ($500)
               </button>
             </div>
@@ -191,11 +191,11 @@ export function renderEmployedCard(d: any, S: any, isExpanded: boolean): string 
             <div style="font-size:10px; font-weight:800; color:var(--gold); margin-bottom:4px; text-transform:uppercase;">ACADEMY MENTORSHIP PROGRAM</div>
             ${d.skill <= 2 ? `
               ${d.mentorId ? `
-                <div style="display:flex; justify-content:space-between; align-items:center; background:#111827; border:1px solid var(--grn); border-radius:6px; padding:6px 10px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; background:var(--bg); border:1px solid var(--grn); border-radius:6px; padding:6px 10px;">
                   <div style="font-size:10px; color:var(--grn); font-weight:800;">
                     ✓ Actively Mentored by Master Driver ${S.drivers.find((m: any) => m.id === d.mentorId)?.name || 'Instructor'}
                   </div>
-                  <span style="font-size:8px; color:var(--mu); font-family:monospace;">+100% PROMOTION XP</span>
+                  <span style="font-size:8px; color:var(--mu); font-family:var(--font-mono);">+100% PROMOTION XP</span>
                 </div>
               ` : `
                 <div style="display:flex; justify-content:space-between; align-items:center;">
@@ -209,7 +209,7 @@ export function renderEmployedCard(d: any, S: any, isExpanded: boolean): string 
                         </button>
                       `;
                     } else {
-                      return `<span style="font-size:8px; color:var(--mu); font-family:monospace;">Train a driver to 5★ to unlock mentoring</span>`;
+                      return `<span style="font-size:8px; color:var(--mu); font-family:var(--font-mono);">Train a driver to 5★ to unlock mentoring</span>`;
                     }
                   })()}
                 </div>

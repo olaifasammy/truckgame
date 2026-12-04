@@ -1,4 +1,10 @@
 import { TRUCK_MODELS } from './trucks.data';
+import {
+  calculateChargeDurationHours,
+  getEvBatteryCapacityKwh,
+  isElectricTruckModel,
+  PUBLIC_MCS_DEFAULT_KW
+} from './ev-charging';
 import { calculateMechanicalLimits, DRIVER_TRAITS, fuelPer100km, applyContinuousWear, deterministicRoll } from '../simulation/physics';
 import { evaluateRoadEvents, RoadIncident } from '../simulation/road-events';
 import { TRAIT_REGISTRY } from '../drivers/drivers.names';
@@ -54,6 +60,7 @@ export const isRepositioning = (a: any) => a.kind === 'move' || !a.cargoId;
 
 export function tankCapacity(truck: any): number {
   const m = TRUCK_MODELS[truck?.modelId] as any;
+  if (isElectricTruckModel(m)) return getEvBatteryCapacityKwh(m);
   return m?.tankSize || m?.fuelCapacity || 800;
 }
 
@@ -152,8 +159,18 @@ function enterStage(a: any, stage: Stage, now: number, truck?: any) {
       break;
     case 'refueling': {
       const cap = tankCapacity(truck);
-      const missing = clamp((cap - (a.tankL ?? 0)) / cap, 0, 1);
-      a.stageEndsAt = now + Math.round((STOPS.REFUEL_MS * (0.4 + 0.6 * missing)) / scale);
+      const model = TRUCK_MODELS[truck?.modelId];
+      if (isElectricTruckModel(model)) {
+        const curKwh = a.tankL ?? 0;
+        const targetKwh = curKwh < cap * 0.90 ? cap * 0.90 : cap;
+        a.refuelTarget = targetKwh;
+        const hours = calculateChargeDurationHours(curKwh, targetKwh, cap, PUBLIC_MCS_DEFAULT_KW);
+        a.stageEndsAt = now + Math.round((Math.max(0.1, hours) * SIM_HOUR_MS) / scale);
+      } else {
+        a.refuelTarget = cap;
+        const missing = clamp((cap - (a.tankL ?? 0)) / cap, 0, 1);
+        a.stageEndsAt = now + Math.round((STOPS.REFUEL_MS * (0.4 + 0.6 * missing)) / scale);
+      }
       break;
     }
     default:
@@ -186,9 +203,16 @@ function enterStage(a: any, stage: Stage, now: number, truck?: any) {
     type = 'warn';
     icon = '☕';
   } else if (stage === 'refueling') {
-    label = `Pulling into travel plaza fuel island for commercial diesel bunkering.`;
-    type = 'info';
-    icon = '⛽';
+    const model = TRUCK_MODELS[truck?.modelId];
+    if (isElectricTruckModel(model)) {
+      label = `Pulling into Megawatt Charging Station (MCS) for high-power battery recharge.`;
+      type = 'info';
+      icon = '⚡';
+    } else {
+      label = `Pulling into travel plaza fuel island for commercial diesel bunkering.`;
+      type = 'info';
+      icon = '⛽';
+    }
   } else if (stage === 'driving' || stage === 'deadhead') {
     label = stage === 'deadhead' ? `Deadheading empty to pickup point in ${a.from}.` : `Linehaul transit underway towards ${a.to}.`;
     type = 'info';
@@ -290,8 +314,10 @@ function stepSlice(a: any, truck: any, driver: any, now: number, dt: number, hoo
 }
 
 function stepDock(a: any, truck: any, now: number, dt: number) {
-  // Engine idling at the dock
-  const idleL = IDLE_L_PER_SIM_HOUR * (dt / SIM_HOUR_MS);
+  // Engine idling at the dock (EVs draw only minor cab/BMS auxiliary load)
+  const model = TRUCK_MODELS[truck?.modelId];
+  const idleRate = isElectricTruckModel(model) ? 1.2 : IDLE_L_PER_SIM_HOUR;
+  const idleL = idleRate * (dt / SIM_HOUR_MS);
   a.tankL = Math.max(0, (a.tankL ?? 0) - idleL);
   if (now >= (a.stageEndsAt ?? now)) {
     if (a.stage === 'loading') enterStage(a, 'driving', now, truck);
@@ -332,21 +358,24 @@ function stepRest(a: any, truck: any, driver: any, now: number) {
 
 function stepRefuel(a: any, truck: any, now: number) {
   const cap = tankCapacity(truck);
+  const target = a.refuelTarget ?? cap;
+  const model = TRUCK_MODELS[truck?.modelId];
+  const isEv = isElectricTruckModel(model);
   const start = a.stageStartedAt ?? now;
   const end = a.stageEndsAt ?? now;
   const frac = end > start ? clamp((now - start) / (end - start), 0, 1) : 1;
   const from = a.refuelFrom ?? a.tankL ?? 0;
-  const level = from + (cap - from) * frac;
+  const level = from + (target - from) * frac;
   if (level > a.tankL) {
     a.refuelLiters = (a.refuelLiters || 0) + (level - a.tankL);
     a.tankL = level;
   }
   if (now >= end) {
-    if (a.tankL < cap) {
-      a.refuelLiters = (a.refuelLiters || 0) + (cap - a.tankL);
-      a.tankL = cap;
+    if (a.tankL < target) {
+      a.refuelLiters = (a.refuelLiters || 0) + (target - a.tankL);
+      a.tankL = target;
     }
-    if (truck?.fluids && (truck.fluids.adBlue ?? 100) < 25) {
+    if (!isEv && truck?.fluids && (truck.fluids.adBlue ?? 100) < 25) {
       const defNeededPct = Math.max(0, 100 - (truck.fluids.adBlue ?? 100));
       a.defAddedL = (a.defAddedL || 0) + Math.round(defNeededPct * 0.75);
       truck.fluids.adBlue = 100;
@@ -426,19 +455,26 @@ function stepDrive(a: any, truck: any, driver: any, now: number, dt: number, hoo
     }
   }
 
-  // ---- fuel & live fluids: burn diesel + AdBlue (DEF), oil, coolant & transmission fluid per km
+  // ---- fuel & live fluids: burn diesel + AdBlue (DEF), OR battery kWh (with regen!) for EVs
+  const model = TRUCK_MODELS[truck?.modelId];
+  const isEv = isElectricTruckModel(model);
+  const cap = tankCapacity(truck);
   const per100 = fuelPer100km(truck, ctx, (v0 + v1) / 2) * (cfg.fuelBurnMod || 1);
   const fuelUsedL = (per100 / 100) * dKm;
   a.instL100km = per100;
-  a.tankL = Math.max(0, (a.tankL ?? 0) - fuelUsedL);
+  a.tankL = clamp((a.tankL ?? 0) - fuelUsedL, 0, cap);
   if (truck?.fluids) {
     a.liveFluidsSynced = true;
-    const defUsedPct = (fuelUsedL * 0.05 / 75) * 100; // 5% DEF dosing ratio on a 75L tank
-    truck.fluids.adBlue = Math.max(0, Math.round(((truck.fluids.adBlue ?? 100) - defUsedPct) * 10000) / 10000);
-    truck.fluids.oil = Math.max(0, Math.round(((truck.fluids.oil ?? 40) - dKm * 0.0025) * 10000) / 10000);
+    if (!isEv) {
+      const defUsedPct = (fuelUsedL * 0.05 / 75) * 100; // 5% DEF dosing ratio on a 75L tank
+      truck.fluids.adBlue = Math.max(0, Math.round(((truck.fluids.adBlue ?? 100) - defUsedPct) * 10000) / 10000);
+      truck.fluids.oil = Math.max(0, Math.round(((truck.fluids.oil ?? 40) - dKm * 0.0025) * 10000) / 10000);
+    } else if ((model?.oilCapacity || 0) > 0) {
+      truck.fluids.oil = Math.max(0, Math.round(((truck.fluids.oil ?? model.oilCapacity) - dKm * 0.0005) * 10000) / 10000);
+    }
     const coolantRate = a.env?.weather === 'heatwave' ? 0.0045 : 0.0012;
     truck.fluids.coolant = Math.max(0, Math.round(((truck.fluids.coolant ?? 100) - dKm * coolantRate) * 10000) / 10000);
-    truck.fluids.transmissionOil = Math.max(0, Math.round(((truck.fluids.transmissionOil ?? 100) - dKm * 0.0008) * 10000) / 10000);
+    truck.fluids.transmissionOil = Math.max(0, Math.round(((truck.fluids.transmissionOil ?? 100) - dKm * (isEv ? 0.0003 : 0.0008)) * 10000) / 10000);
   }
 
   // ---- throttle / brake / mode (what the dashboard shows)
@@ -560,10 +596,9 @@ function stepDrive(a: any, truck: any, driver: any, now: number, dt: number, hoo
     return;
   }
 
-  // ---- fuel stop (only if we can't make it to the end of this leg)
-  const cap = tankCapacity(truck);
+  // ---- fuel / battery stop (only if we can't make it to the end of this leg)
   const pct = ((a.tankL ?? 0) / cap) * 100;
-  const rangeKm = (a.tankL ?? 0) / Math.max(0.01, per100 / 100);
+  const rangeKm = per100 > 0.01 ? (a.tankL ?? 0) / (per100 / 100) : Infinity;
   if (pct <= 0.5 || (pct < REFUEL_BELOW_PCT && rangeKm < rem + 25)) {
     a.resumeStage = a.stage;
     a.refuelFrom = a.tankL;

@@ -75,7 +75,7 @@ export function renderLoansTab(S: any): string {
     <div style="background:${eligibilityResult.eligible ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.1)'}; border:1px solid ${eligibilityResult.eligible ? 'var(--grn)' : 'var(--err)'}; border-radius:8px; padding:12px; margin-bottom:16px;">
       ${eligibilityResult.eligible ? `
         <div style="font-size:10px; font-weight:800; color:var(--grn); text-transform:uppercase; margin-bottom:6px;">LOGISTICS CREDIT COMMITTEE: APPROVED</div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-family:monospace; font-size:12px; margin-bottom:12px;">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-family:var(--font-mono); font-size:12px; margin-bottom:12px;">
           <div><span style="color:var(--mu);">INTEREST RATE:</span> <b style="color:var(--tx);">${eligibilityResult.apr}% APR</b></div>
           <div><span style="color:var(--mu);">DAILY PAYMENT:</span> <b style="color:var(--tx);">${fmt(eligibilityResult.dailyRate)}</b></div>
           <div><span style="color:var(--mu);">TERM LENGTH:</span> <b style="color:var(--tx);">${customLoanTerm} DAYS</b></div>
@@ -93,14 +93,14 @@ export function renderLoansTab(S: any): string {
     <div style="display:flex; flex-direction:column; gap:16px;">
       
       <!-- TOP: CREDIT STATUS (FULL WIDTH ON MOBILE) -->
-      <div style="background:#0e1320; border:1px solid #1f293d; border-radius:12px; padding:16px;">
+      <div style="background:var(--s1); border:1px solid var(--line); border-radius:12px; padding:16px;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
             <h3 style="margin:0; font-size:16px; font-weight:900; color:var(--tx);">Corporate Debt Profile Total</h3>
-            <span style="font-size:15px; font-weight:900; color:var(--err); font-family:monospace;">${fmt(totalOutstandingBalance)}</span>
+            <span style="font-size:15px; font-weight:900; color:var(--err); font-family:var(--font-mono);">${fmt(totalOutstandingBalance)}</span>
           </div>
 
           <div style="display:flex; align-items:center; gap:16px; margin-bottom:16px;">
-            <div style="width:50px; height:50px; border-radius:50%; border:3px solid var(--gold); flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:18px; font-weight:900; color:var(--gold); background:rgba(193,154,91,0.05);">
+            <div style="width:50px; height:50px; border-radius:50%; border:3px solid var(--gold); flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:18px; font-weight:900; color:var(--gold); background:rgba(13, 148, 136,0.05);">
               ${profile.creditRating}
             </div>
             <div>
@@ -110,11 +110,11 @@ export function renderLoansTab(S: any): string {
           </div>
 
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-             <div style="background:#080c16; padding:8px; border-radius:6px; border:1px solid #1a2336;">
+             <div style="background:var(--bg); padding:8px; border-radius:6px; border:1px solid var(--line);">
                <div style="font-size:8px; color:var(--mu); text-transform:uppercase;">DEBT RATIO</div>
                <div style="font-size:14px; font-weight:900; color:${profile.activeDebtUsd > 0 ? 'var(--err)' : 'var(--grn)'};">${(profile.activeDebtUsd / (profile.totalAssetsUsd || 1) * 100).toFixed(1)}%</div>
              </div>
-             <div style="background:#080c16; padding:8px; border-radius:6px; border:1px solid #1a2336;">
+             <div style="background:var(--bg); padding:8px; border-radius:6px; border:1px solid var(--line);">
                <div style="font-size:8px; color:var(--mu); text-transform:uppercase;">CREDIT LINE</div>
                <div style="font-size:14px; font-weight:900; color:var(--tx);">${fmt(profile.availableCreditUsd)}</div>
              </div>
@@ -125,14 +125,14 @@ export function renderLoansTab(S: any): string {
         
         <!-- LEFT: CUSTOM LOAN REQUEST -->
         <div style="flex:1; min-width:300px;">
-          <div style="background:#0e1320; border:1px solid #1f293d; border-radius:12px; padding:16px; box-shadow:0 8px 32px rgba(0,0,0,0.5);">
+          <div style="background:var(--s1); border:1px solid var(--line); border-radius:12px; padding:16px; box-shadow:0 8px 32px rgba(0,0,0,0.5);">
             <div style="font-size:10px; font-weight:800; color:var(--gold); text-transform:uppercase; margin-bottom:4px;">COMMERCIAL CREDIT TERMINAL</div>
             <h3 style="margin:0 0 12px; font-size:18px; font-weight:900; color:var(--tx);">Request Operational Capital</h3>
 
             <div style="margin-bottom:12px;">
               <label style="font-size:10px; font-weight:800; color:var(--mu); display:block; margin-bottom:6px;">PRINCIPAL AMOUNT ($)</label>
               <input type="number" id="loan-principal-input" value="${customLoanPrincipal}" step="5000" min="5000" max="500000"
-                style="width:100%; padding:10px; background:#080c16; border:1px solid var(--gold); border-radius:8px; color:var(--tx); font-family:monospace; font-size:16px; font-weight:900;"
+                style="width:100%; padding:10px; background:var(--bg); border:1px solid var(--gold); border-radius:8px; color:var(--tx); font-family:var(--font-mono); font-size:16px; font-weight:900;"
                 onchange="document.getElementById('loan-proxy-btn').click();"
               />
             </div>
@@ -167,23 +167,23 @@ export function renderLoansTab(S: any): string {
           <div style="display:flex; flex-direction:column; gap:12px;">
             <div style="font-size:10px; font-weight:800; color:var(--mu); text-transform:uppercase;">Current Facilities</div>
             ${activeLoans.length === 0 ? `
-              <div style="text-align:center; padding:32px; color:var(--mu); font-size:12px; background:rgba(255,255,255,0.02); border:1px dashed #1f293d; border-radius:12px;">
+              <div style="text-align:center; padding:32px; color:var(--mu); font-size:12px; background:var(--s2); border:1px dashed var(--line); border-radius:12px;">
                 No active commercial credit facilities detected.
               </div>
             ` : activeLoans.map((loan: any) => `
-              <div style="background:#0e1320; border:1px solid ${loan.missedPayments > 0 ? 'var(--err)' : '#1f293d'}; border-radius:10px; padding:12px;">
+              <div style="background:var(--s1); border:1px solid ${loan.missedPayments > 0 ? 'var(--err)' : 'var(--line)'}; border-radius:10px; padding:12px;">
                 <div style="display:flex; justify-content:space-between; align-items:start; margin-bottom:8px;">
                   <div>
                     <div style="font-size:9px; font-weight:800; color:var(--mu); text-transform:uppercase;">${loan.lender}</div>
                     <div style="font-size:14px; font-weight:900; color:var(--tx);">${loan.name}</div>
                   </div>
                   <div style="text-align:right;">
-                    <div style="font-size:14px; font-weight:900; color:var(--err); font-family:monospace;">${fmt(loan.balance || loan.remainingBalance)}</div>
+                    <div style="font-size:14px; font-weight:900; color:var(--err); font-family:var(--font-mono);">${fmt(loan.balance || loan.remainingBalance)}</div>
                     <div style="font-size:9px; color:var(--mu);">Balance</div>
                   </div>
                 </div>
 
-                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; font-family:monospace; font-size:10px;">
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; font-family:var(--font-mono); font-size:10px;">
                   <div><span style="color:var(--mu);">LEFT:</span> <b style="color:var(--tx);">${Math.round(loan.daysRemaining)}D</b></div>
                   <div><span style="color:var(--mu);">DAILY:</span> <b style="color:var(--tx);">${fmt(loan.dailyRate)}</b></div>
                   <div><span style="color:var(--mu);">APR:</span> <b style="color:${loan.missedPayments > 0 ? 'var(--err)' : 'var(--tx)'};">${loan.apr.toFixed(1)}%</b></div>

@@ -56,7 +56,8 @@ export function getDispatchEligibilityError(
   if (fluids && typeof fluids.coolant === 'number' && fluids.coolant < 15) {
     return `DOT Inspection Failed: Coolant critically low (${Math.round(fluids.coolant)}%)`;
   }
-  if (typeof (truck as any).oil === 'number' && (truck as any).oil < 15) {
+  const truckOilCap = TRUCK_MODELS[truck.modelId]?.oilCapacity ?? 40;
+  if (typeof (truck as any).oil === 'number' && truckOilCap > 0 && (truck as any).oil < 15) {
     return `DOT Inspection Failed: Engine oil critically low (${Math.round((truck as any).oil)}%)`;
   }
 

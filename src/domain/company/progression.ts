@@ -244,7 +244,7 @@ export function renderProgressLogoRing(S: any, size: number = 44, strokeWidth: n
           cy="${cy}" 
           r="${radius}" 
           fill="none" 
-          stroke="rgba(255,255,255,0.08)" 
+          stroke="#dce6f0" 
           stroke-width="${strokeWidth}" 
         />
         <!-- Progress Active Arc -->
@@ -263,8 +263,8 @@ export function renderProgressLogoRing(S: any, size: number = 44, strokeWidth: n
       </svg>
 
       <!-- Center Logo Monogram -->
-      <div style="width:${size - strokeWidth * 3}px; height:${size - strokeWidth * 3}px; background:#0b1120; border-radius:50%; display:grid; place-items:center; border:1px solid rgba(255,255,255,0.1); z-index:2; box-shadow:inset 0 0 8px rgba(0,0,0,0.8);">
-        <span style="font-weight:900; font-size:${Math.round(size * 0.32)}px; color:${p.color}; font-family:monospace; letter-spacing:0.5px;">
+      <div style="width:${size - strokeWidth * 3}px; height:${size - strokeWidth * 3}px; background:#ffffff; border-radius:50%; display:grid; place-items:center; border:1px solid #dce6f0; z-index:2; box-shadow:0 1px 3px rgba(10,45,70,0.08);">
+        <span style="font-weight:800; font-size:${Math.round(size * 0.32)}px; color:${p.color}; font-family:var(--font-mono); letter-spacing:0.5px;">
           ${monogram}
         </span>
       </div>

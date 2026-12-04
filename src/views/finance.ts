@@ -102,7 +102,7 @@ export default {
     const ins = S.insurance || { liability: true, collision: true, cargo: false };
 
     return `
-      <div style="padding: 16px; padding-bottom: 90px;">
+      <div style="padding: 12px 2px 90px;">
         <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:14px;">
           <div>
             <div style="font-size: 9px; color: var(--gold); font-weight: 900; letter-spacing: 1.5px; text-transform: uppercase;">TREASURY & BANKING</div>
@@ -110,7 +110,7 @@ export default {
           </div>
           <div style="text-align:right;">
             <div style="font-size: 9px; color: var(--mu);">CREDIT GRADE</div>
-            <div style="font-size: 15px; font-weight: 900; color: var(--gold); font-family:monospace;">${rating} <span style="font-size:9px; color:var(--tx); opacity:0.6;">(${score})</span></div>
+            <div style="font-size: 15px; font-weight: 900; color: var(--gold); font-family:var(--font-mono);">${rating} <span style="font-size:9px; color:var(--tx); opacity:0.6;">(${score})</span></div>
           </div>
         </div>
 

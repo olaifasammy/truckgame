@@ -16,6 +16,7 @@ export function renderExchangeTab(S: any) {
 
   const activeSubTab = (window as any).cryptoSubTab || 'spot';
   const currentSubTab = (activeSubTab === 'exchange' || activeSubTab === 'spot') ? 'spot' : activeSubTab;
+  const tradeSide: 'buy' | 'sell' = (window as any).cryptoTradeSide === 'sell' ? 'sell' : 'buy';
   const selectedAssetId = (window as any).selectedCryptoAsset || 'btc';
   const miningTargetCoin = (window as any).miningTargetCoin || 'btc';
   const miningSelectedDuration = (window as any).miningSelectedDuration || 7;
@@ -75,24 +76,24 @@ export function renderExchangeTab(S: any) {
     <div style="display:flex; flex-direction:column; gap:12px;">
       
       <!-- TOP EXECUTIVE TICKER & SUB-NAVIGATION BAR -->
-      <div style="background:#090d16; border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:10px 14px; display:flex; flex-direction:column; gap:10px;">
+      <div style="background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:10px 14px; display:flex; flex-direction:column; gap:10px;">
         
         <!-- Live Global Metrics Header -->
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
           <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
             <div>
               <span style="font-size:8px; color:var(--mu); font-weight:800; text-transform:uppercase;">FLB BOND</span>
-              <span style="font-size:12px; font-weight:900; color:${trendColor}; font-family:monospace; margin-left:4px;">$${goldMarket.buyPrice.toLocaleString()}</span>
+              <span style="font-size:12px; font-weight:900; color:${trendColor}; font-family:var(--font-mono); margin-left:4px;">$${goldMarket.buyPrice.toLocaleString()}</span>
             </div>
-            <div style="height:12px; width:1px; background:rgba(255,255,255,0.1);"></div>
+            <div style="height:12px; width:1px; background:var(--s2);"></div>
             <div>
               <span style="font-size:8px; color:var(--mu); font-weight:800; text-transform:uppercase;">PORTFOLIO</span>
-              <span style="font-size:12px; font-weight:900; color:var(--grn); font-family:monospace; margin-left:4px;">$${Math.round(totalCryptoPortfolioVal).toLocaleString()}</span>
+              <span style="font-size:12px; font-weight:900; color:var(--grn); font-family:var(--font-mono); margin-left:4px;">$${Math.round(totalCryptoPortfolioVal).toLocaleString()}</span>
             </div>
-            <div style="height:12px; width:1px; background:rgba(255,255,255,0.1);"></div>
+            <div style="height:12px; width:1px; background:var(--s2);"></div>
             <div>
               <span style="font-size:8px; color:var(--mu); font-weight:800; text-transform:uppercase;">UNCLAIMED YIELD</span>
-              <span style="font-size:12px; font-weight:900; color:var(--gold); font-family:monospace; margin-left:4px;" data-mining-pending-usd>~$${Math.round(totalPendingUsd).toLocaleString()}</span>
+              <span style="font-size:12px; font-weight:900; color:var(--gold); font-family:var(--font-mono); margin-left:4px;" data-mining-pending-usd>~$${Math.round(totalPendingUsd).toLocaleString()}</span>
             </div>
           </div>
 
@@ -102,7 +103,7 @@ export function renderExchangeTab(S: any) {
         </div>
 
         <!-- Sleek Sub-Tab Nav Controls (4 clear modern categories) -->
-        <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:4px; background:#05080f; padding:3px; border-radius:8px; border:1px solid rgba(255,255,255,0.05);">
+        <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:4px; background:var(--bg); padding:3px; border-radius:8px; border:1px solid var(--line);">
           <button class="btn ${currentSubTab === 'spot' ? 'gold' : 'alt'}" style="padding:6px 2px; font-size:8px; font-weight:900;" data-act="crypto-sub-tab" data-tab="spot">
             📈 SPOT TRADE
           </button>
@@ -118,13 +119,13 @@ export function renderExchangeTab(S: any) {
         </div>
 
         <!-- AI Quant Trading Bot Smart Level Status Banner -->
-        <div style="background:linear-gradient(135deg, rgba(15,23,42,0.95), rgba(8,12,24,0.95)); border:1px solid rgba(193,154,91,0.25); border-radius:8px; padding:8px 12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <div style="background:linear-gradient(135deg, var(--s1) 0%, var(--s2) 100%); border:1px solid rgba(13, 148, 136,0.25); border-radius:8px; padding:8px 12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
           <div style="display:flex; align-items:center; gap:8px;">
             <span style="font-size:16px;">🧠</span>
             <div>
               <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                 <span style="font-size:11px; font-weight:800; color:var(--tx);">AI Quant Trading Bot</span>
-                <span style="font-size:9px; font-weight:800; background:rgba(193,154,91,0.2); color:var(--gold); padding:1px 6px; border-radius:3px; border:1px solid rgba(193,154,91,0.3);">
+                <span style="font-size:9px; font-weight:800; background:rgba(13, 148, 136,0.2); color:var(--gold); padding:1px 6px; border-radius:3px; border:1px solid rgba(13, 148, 136,0.3);">
                   Lv. ${quantSmart.level} · ${quantSmart.title}
                 </span>
                 <span style="font-size:8px; font-weight:800; color:${S.aiCryptoBot?.enabled ? 'var(--grn)' : 'var(--mu)'};">
@@ -132,7 +133,7 @@ export function renderExchangeTab(S: any) {
                 </span>
               </div>
               <div style="font-size:9px; color:var(--mu); margin-top:2px;">
-                Neural Precision: <strong style="color:var(--grn);">${quantSmart.accuracyPct}%</strong> · Loss: <strong style="color:#38bdf8; font-family:monospace;">${quantSmart.loss.toFixed(4)}</strong> · Win Rate: <strong style="color:var(--gold);">${quantSmart.winRatePct}%</strong> · Daily PnL: <strong style="color:${(S.aiCryptoBot?.dailyProfitUsd || 0) >= 0 ? 'var(--grn)' : 'var(--red)'}; font-family:monospace;">+$${(S.aiCryptoBot?.dailyProfitUsd || 0).toLocaleString()}</strong> · Total PnL: <strong style="color:var(--grn); font-family:monospace;">+$${(S.aiCryptoBot?.totalProfitUsd || 0).toLocaleString()} USD</strong> · <span style="color:var(--mu); font-family:monospace;">IQ ${quantSmart.iqScore} · Autonomous</span>
+                Neural Precision: <strong style="color:var(--grn);">${quantSmart.accuracyPct}%</strong> · Loss: <strong style="color:var(--blu); font-family:var(--font-mono);">${quantSmart.loss.toFixed(4)}</strong> · Win Rate: <strong style="color:var(--gold);">${quantSmart.winRatePct}%</strong> · Daily PnL: <strong style="color:${(S.aiCryptoBot?.dailyProfitUsd || 0) >= 0 ? 'var(--grn)' : 'var(--red)'}; font-family:var(--font-mono);">+$${(S.aiCryptoBot?.dailyProfitUsd || 0).toLocaleString()}</strong> · Total PnL: <strong style="color:var(--grn); font-family:var(--font-mono);">+$${(S.aiCryptoBot?.totalProfitUsd || 0).toLocaleString()} USD</strong> · <span style="color:var(--mu); font-family:var(--font-mono);">IQ ${quantSmart.iqScore} · Autonomous</span>
               </div>
             </div>
           </div>
@@ -149,7 +150,7 @@ export function renderExchangeTab(S: any) {
         <div style="display:flex; flex-direction:column; gap:10px;">
 
           <!-- 1. Carrier Reserve Market & Corporate Staking Pool -->
-          <div style="background:#090d16; border:1px solid rgba(193,154,91,0.25); border-radius:10px; padding:12px;">
+          <div style="background:var(--bg); border:1px solid rgba(13, 148, 136,0.25); border-radius:10px; padding:12px;">
             
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:6px;">
               <div>
@@ -159,18 +160,18 @@ export function renderExchangeTab(S: any) {
 
               <!-- Compact Balance Strip -->
               <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-                <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); padding:4px 8px; border-radius:5px; text-align:right;">
+                <div style="background:var(--s2); border:1px solid var(--line); padding:4px 8px; border-radius:5px; text-align:right;">
                   <span style="font-size:7px; color:var(--mu); text-transform:uppercase;">LIQUID: </span>
-                  <b style="font-size:10px; color:var(--gold); font-family:monospace;">${formatCryptoQty(userCoins)} FLB</b>
+                  <b style="font-size:10px; color:var(--gold); font-family:var(--font-mono);">${formatCryptoQty(userCoins)} FLB</b>
                 </div>
-                <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); padding:4px 8px; border-radius:5px; text-align:right;">
+                <div style="background:var(--s2); border:1px solid var(--line); padding:4px 8px; border-radius:5px; text-align:right;">
                   <span style="font-size:7px; color:var(--mu); text-transform:uppercase;">STAKED: </span>
-                  <b style="font-size:10px; color:var(--grn); font-family:monospace;">${formatCryptoQty(miningStats.stakedBonds)} FLB</b>
+                  <b style="font-size:10px; color:var(--grn); font-family:var(--font-mono);">${formatCryptoQty(miningStats.stakedBonds)} FLB</b>
                 </div>
                 ${cryptoFlbQty > 0 ? `
-                  <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); padding:4px 8px; border-radius:5px; text-align:right;">
+                  <div style="background:var(--s2); border:1px solid var(--line); padding:4px 8px; border-radius:5px; text-align:right;">
                     <span style="font-size:7px; color:var(--mu); text-transform:uppercase;">WALLET: </span>
-                    <b style="font-size:10px; color:#38bdf8; font-family:monospace;">${formatCryptoQty(cryptoFlbQty)} FLB</b>
+                    <b style="font-size:10px; color:var(--blu); font-family:var(--font-mono);">${formatCryptoQty(cryptoFlbQty)} FLB</b>
                   </div>
                 ` : ''}
               </div>
@@ -180,14 +181,14 @@ export function renderExchangeTab(S: any) {
             <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:8px; margin-bottom:10px;">
               
               <!-- BUY FLB BOX -->
-              <div style="background:#05080f; border:1px solid rgba(34,197,94,0.25); border-radius:6px; padding:8px;">
+              <div style="background:var(--bg); border:1px solid rgba(34,197,94,0.25); border-radius:6px; padding:8px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
                   <span style="font-size:8px; font-weight:900; color:var(--grn); text-transform:uppercase;">BUY FLEET BONDS (FLB)</span>
-                  <span style="font-size:8px; color:var(--mu); font-family:monospace;">$${goldMarket.buyPrice.toLocaleString()}/FLB</span>
+                  <span style="font-size:8px; color:var(--mu); font-family:var(--font-mono);">$${goldMarket.buyPrice.toLocaleString()}/FLB</span>
                 </div>
                 <div style="display:flex; gap:4px; margin-bottom:4px;">
                   <input type="number" id="flb-buy-qty-input" placeholder="FLB Qty (e.g. 5)" min="0.0001" step="any"
-                    style="flex:1; padding:4px 6px; background:#090d16; border:1px solid rgba(255,255,255,0.08); border-radius:4px; color:var(--tx); font-family:monospace; font-size:9px;" />
+                    style="flex:1; padding:4px 6px; background:var(--bg); border:1px solid var(--line); border-radius:4px; color:var(--tx); font-family:var(--font-mono); font-size:9px;" />
                   <button class="btn gold" style="padding:4px 10px; font-size:8px; font-weight:900; white-space:nowrap;" data-act="exchange-buy-gold">
                     BUY FLB
                   </button>
@@ -201,14 +202,14 @@ export function renderExchangeTab(S: any) {
               </div>
 
               <!-- SELL FLB BOX -->
-              <div style="background:#05080f; border:1px solid rgba(239,68,68,0.25); border-radius:6px; padding:8px;">
+              <div style="background:var(--bg); border:1px solid rgba(239,68,68,0.25); border-radius:6px; padding:8px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
                   <span style="font-size:8px; font-weight:900; color:#ef4444; text-transform:uppercase;">SELL FLEET BONDS (FLB)</span>
-                  <span style="font-size:8px; color:var(--mu); font-family:monospace;">$${goldMarket.sellPrice.toLocaleString()}/FLB</span>
+                  <span style="font-size:8px; color:var(--mu); font-family:var(--font-mono);">$${goldMarket.sellPrice.toLocaleString()}/FLB</span>
                 </div>
                 <div style="display:flex; gap:4px; margin-bottom:4px;">
                   <input type="number" id="flb-sell-qty-input" placeholder="FLB Qty (e.g. 2)" min="0.0001" step="any"
-                    style="flex:1; padding:4px 6px; background:#090d16; border:1px solid rgba(255,255,255,0.08); border-radius:4px; color:var(--tx); font-family:monospace; font-size:9px;" />
+                    style="flex:1; padding:4px 6px; background:var(--bg); border:1px solid var(--line); border-radius:4px; color:var(--tx); font-family:var(--font-mono); font-size:9px;" />
                   <button class="btn alt" style="padding:4px 10px; font-size:8px; font-weight:900; color:#ef4444; border-color:#ef4444; white-space:nowrap;" data-act="exchange-sell-gold">
                     SELL FLB
                   </button>
@@ -225,14 +226,14 @@ export function renderExchangeTab(S: any) {
 
             ${cryptoFlbQty > 0 ? `
               <!-- Compact FLB Withdraw Box -->
-              <div style="background:rgba(8,12,22,0.8); border:1px solid rgba(193,154,91,0.25); border-radius:6px; padding:8px; margin-bottom:10px;">
+              <div style="background:var(--s2); border:1px solid rgba(13, 148, 136,0.25); border-radius:6px; padding:8px; margin-bottom:10px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
                   <span style="font-size:8px; font-weight:900; color:var(--gold); text-transform:uppercase;">Withdraw FLB from Crypto Wallet to Treasury Balance</span>
-                  <span style="font-size:8px; color:var(--grn); font-family:monospace;">${formatCryptoQty(cryptoFlbQty)} FLB Available</span>
+                  <span style="font-size:8px; color:var(--grn); font-family:var(--font-mono);">${formatCryptoQty(cryptoFlbQty)} FLB Available</span>
                 </div>
                 <div style="display:flex; gap:4px;">
                   <input type="number" id="flb-withdraw-input" placeholder="Qty (e.g. ${Math.min(5, Math.ceil(cryptoFlbQty))})" min="0.0001" step="any"
-                    style="flex:1; padding:4px 8px; background:#05080f; border:1px solid rgba(255,255,255,0.08); border-radius:4px; color:var(--tx); font-family:monospace; font-size:9px;" />
+                    style="flex:1; padding:4px 8px; background:var(--bg); border:1px solid var(--line); border-radius:4px; color:var(--tx); font-family:var(--font-mono); font-size:9px;" />
                   <button class="btn gold" style="padding:4px 10px; font-size:8px; font-weight:900; white-space:nowrap;" data-act="withdraw-flb-to-bonds">
                     WITHDRAW
                   </button>
@@ -244,7 +245,7 @@ export function renderExchangeTab(S: any) {
             ` : ''}
 
             <!-- Staking Tiers & Control Strip -->
-            <div style="background:#05080f; border:1px solid rgba(255,255,255,0.05); border-radius:8px; padding:10px;">
+            <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px;">
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
                 <div style="display:flex; align-items:center; gap:4px;">
                   <span style="font-size:11px;">🏛️</span>
@@ -257,19 +258,19 @@ export function renderExchangeTab(S: any) {
 
               <!-- Staking Tiers Flex Strip -->
               <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:4px; margin-bottom:8px;">
-                <div style="background:${miningStats.stakedBonds >= 5 ? 'rgba(34,197,94,0.12)' : 'rgba(255,255,255,0.02)'}; border:1px solid ${miningStats.stakedBonds >= 5 ? 'var(--grn)' : 'rgba(255,255,255,0.06)'}; border-radius:4px; padding:4px; text-align:center;">
+                <div style="background:${miningStats.stakedBonds >= 5 ? 'rgba(34,197,94,0.12)' : 'rgba(255,255,255,0.02)'}; border:1px solid ${miningStats.stakedBonds >= 5 ? 'var(--grn)' : 'var(--line)'}; border-radius:4px; padding:4px; text-align:center;">
                   <div style="font-size:6px; color:var(--mu);">T1 (5+ FLB)</div>
                   <div style="font-size:8px; font-weight:900; color:${miningStats.stakedBonds >= 5 ? 'var(--grn)' : 'var(--tx)'};">-10% Fuel</div>
                 </div>
-                <div style="background:${miningStats.stakedBonds >= 15 ? 'rgba(34,197,94,0.12)' : 'rgba(255,255,255,0.02)'}; border:1px solid ${miningStats.stakedBonds >= 15 ? 'var(--grn)' : 'rgba(255,255,255,0.06)'}; border-radius:4px; padding:4px; text-align:center;">
+                <div style="background:${miningStats.stakedBonds >= 15 ? 'rgba(34,197,94,0.12)' : 'rgba(255,255,255,0.02)'}; border:1px solid ${miningStats.stakedBonds >= 15 ? 'var(--grn)' : 'var(--line)'}; border-radius:4px; padding:4px; text-align:center;">
                   <div style="font-size:6px; color:var(--mu);">T2 (15+ FLB)</div>
                   <div style="font-size:8px; font-weight:900; color:${miningStats.stakedBonds >= 15 ? 'var(--grn)' : 'var(--tx)'};">+15% Freight</div>
                 </div>
-                <div style="background:${miningStats.stakedBonds >= 35 ? 'rgba(34,197,94,0.12)' : 'rgba(255,255,255,0.02)'}; border:1px solid ${miningStats.stakedBonds >= 35 ? 'var(--grn)' : 'rgba(255,255,255,0.06)'}; border-radius:4px; padding:4px; text-align:center;">
+                <div style="background:${miningStats.stakedBonds >= 35 ? 'rgba(34,197,94,0.12)' : 'rgba(255,255,255,0.02)'}; border:1px solid ${miningStats.stakedBonds >= 35 ? 'var(--grn)' : 'var(--line)'}; border-radius:4px; padding:4px; text-align:center;">
                   <div style="font-size:6px; color:var(--mu);">T3 (35+ FLB)</div>
                   <div style="font-size:8px; font-weight:900; color:${miningStats.stakedBonds >= 35 ? 'var(--grn)' : 'var(--tx)'};">-50% Labor</div>
                 </div>
-                <div style="background:${miningStats.stakedBonds >= 75 ? 'rgba(34,197,94,0.12)' : 'rgba(255,255,255,0.02)'}; border:1px solid ${miningStats.stakedBonds >= 75 ? 'var(--grn)' : 'rgba(255,255,255,0.06)'}; border-radius:4px; padding:4px; text-align:center;">
+                <div style="background:${miningStats.stakedBonds >= 75 ? 'rgba(34,197,94,0.12)' : 'rgba(255,255,255,0.02)'}; border:1px solid ${miningStats.stakedBonds >= 75 ? 'var(--grn)' : 'var(--line)'}; border-radius:4px; padding:4px; text-align:center;">
                   <div style="font-size:6px; color:var(--mu);">T4 (75+ FLB)</div>
                   <div style="font-size:8px; font-weight:900; color:${miningStats.stakedBonds >= 75 ? 'var(--grn)' : 'var(--tx)'};">-80% Power</div>
                 </div>
@@ -291,51 +292,51 @@ export function renderExchangeTab(S: any) {
         <div style="display:flex; flex-direction:column; gap:10px;">
 
           <!-- Institutional Crypto Terminal -->
-          <div style="background:#090d16; border:1px solid rgba(255,255,255,0.08); border-radius:10px; overflow:hidden;">
+          <div style="background:var(--bg); border:1px solid var(--line); border-radius:10px; overflow:hidden;">
             
             <!-- Coin Selector Horizontal Scroll Bar (Core + Live Revolving Emerging Coins) -->
-            <div style="display:flex; gap:4px; overflow-x:auto; padding:6px; background:#05080f; border-bottom:1px solid rgba(255,255,255,0.06);">
+            <div style="display:flex; gap:4px; overflow-x:auto; padding:6px; background:var(--bg); border-bottom:1px solid var(--line);">
               ${getAllTradableCryptoAssets(S).map(asset => {
                 const isSel = asset.id === selectedAssetId;
                 return `
                   <button class="btn ${isSel ? 'gold' : 'alt'}" style="padding:5px 10px; border-radius:6px; white-space:nowrap; font-size:9px; font-weight:800;" data-act="select-crypto-asset" data-id="${asset.id}">
-                    ${asset.icon} ${asset.symbol}${asset.isEmerging ? ` <span style="font-size:7px; background:${isSel ? '#0a0f1d' : 'rgba(56,189,248,0.2)'}; color:${isSel ? 'var(--gold)' : '#38bdf8'}; padding:1px 4px; border-radius:3px; margin-left:2px;">NEW</span>` : ''}
+                    ${asset.icon} ${asset.symbol}${asset.isEmerging ? ` <span style="font-size:7px; background:${isSel ? '#ffffff' : 'rgba(2,132,199,0.15)'}; color:${isSel ? 'var(--gold)' : 'var(--blu)'}; padding:1px 4px; border-radius:3px; margin-left:2px;">NEW</span>` : ''}
                   </button>
                 `;
               }).join('')}
             </div>
 
             <!-- Price & Interactive Chart Area -->
-            <div style="padding:12px; background:#090d16; border-bottom:1px solid rgba(255,255,255,0.06);">
+            <div style="padding:12px; background:var(--bg); border-bottom:1px solid var(--line);">
               <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
                 <div>
                   <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                     <span style="font-size:16px; color:${assetData.color};">${assetData.icon}</span>
                     <span style="font-size:15px; font-weight:900; color:var(--tx);">${assetData.name}</span>
-                    <span style="font-size:10px; color:var(--mu); font-family:monospace;">${assetData.symbol}/USD</span>
+                    <span style="font-size:10px; color:var(--mu); font-family:var(--font-mono);">${assetData.symbol}/USD</span>
                     <span style="font-size:8px; font-weight:800; color:#fbbf24; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.3); padding:1px 6px; border-radius:4px;">${assetData.catalyst || '🌊 Active'}</span>
                   </div>
-                  <div style="font-size:18px; font-weight:900; color:var(--tx); font-family:monospace; margin-top:2px;">
+                  <div style="font-size:18px; font-weight:900; color:var(--tx); font-family:var(--font-mono); margin-top:2px;">
                     $${assetData.price.toLocaleString(undefined, { minimumFractionDigits: assetData.price < 10 ? 2 : 0, maximumFractionDigits: 4 })}
                   </div>
                   ${assetData.narrative ? `<div style="font-size:9px; color:var(--mu); margin-top:2px;">${assetData.narrative}</div>` : ''}
                 </div>
                 
                 <div style="text-align:right;">
-                  <div style="font-size:10px; font-weight:900; color:${chartColor}; font-family:monospace;">
+                  <div style="font-size:10px; font-weight:900; color:${chartColor}; font-family:var(--font-mono);">
                     ${isUp ? '▲' : '▼'} ${Math.abs(assetData.change24h).toFixed(2)}%
                   </div>
-                  <div style="font-size:8px; color:var(--mu); margin-top:2px; font-family:monospace;">
+                  <div style="font-size:8px; color:var(--mu); margin-top:2px; font-family:var(--font-mono);">
                     24h H: $${assetData.high24h.toLocaleString(undefined, { maximumFractionDigits: 2 })} · 24h L: $${assetData.low24h.toLocaleString(undefined, { maximumFractionDigits: 2 })}
                   </div>
-                  <div style="font-size:8px; color:#94a3b8; margin-top:2px; font-family:monospace;">
+                  <div style="font-size:8px; color:var(--mu); margin-top:2px; font-family:var(--font-mono);">
                     ATH: $${(assetData.ath || assetData.high24h).toLocaleString(undefined, { maximumFractionDigits: 2 })} · Vol: ${assetData.dynamicVolatilityPct ?? Math.round(assetData.volatility * 100)}%
                   </div>
                 </div>
               </div>
 
               <!-- SVG Interactive Line Chart -->
-              <div style="width:100%; height:90px; position:relative; background:#05080f; border:1px solid rgba(255,255,255,0.05); border-radius:6px; overflow:hidden; margin-bottom:8px;">
+              <div style="width:100%; height:90px; position:relative; background:var(--bg); border:1px solid var(--line); border-radius:6px; overflow:hidden; margin-bottom:8px;">
                 <svg width="100%" height="100%" viewBox="0 0 ${svgWidth} ${svgHeight}" preserveAspectRatio="none">
                   <defs>
                     <linearGradient id="chartGrad-${selectedAssetId}" x1="0" y1="0" x2="0" y2="1">
@@ -343,9 +344,9 @@ export function renderExchangeTab(S: any) {
                       <stop offset="100%" stop-color="${chartColor}" stop-opacity="0.0" />
                     </linearGradient>
                   </defs>
-                  <line x1="0" y1="${svgHeight * 0.25}" x2="${svgWidth}" y2="${svgHeight * 0.25}" stroke="rgba(255,255,255,0.04)" stroke-dasharray="2,2" stroke-width="1" />
-                  <line x1="0" y1="${svgHeight * 0.5}" x2="${svgWidth}" y2="${svgHeight * 0.5}" stroke="rgba(255,255,255,0.04)" stroke-dasharray="2,2" stroke-width="1" />
-                  <line x1="0" y1="${svgHeight * 0.75}" x2="${svgWidth}" y2="${svgHeight * 0.75}" stroke="rgba(255,255,255,0.04)" stroke-dasharray="2,2" stroke-width="1" />
+                  <line x1="0" y1="${svgHeight * 0.25}" x2="${svgWidth}" y2="${svgHeight * 0.25}" stroke="var(--line)" stroke-dasharray="2,2" stroke-width="1" />
+                  <line x1="0" y1="${svgHeight * 0.5}" x2="${svgWidth}" y2="${svgHeight * 0.5}" stroke="var(--line)" stroke-dasharray="2,2" stroke-width="1" />
+                  <line x1="0" y1="${svgHeight * 0.75}" x2="${svgWidth}" y2="${svgHeight * 0.75}" stroke="var(--line)" stroke-dasharray="2,2" stroke-width="1" />
                   
                   <polygon points="${areaPointsString}" fill="url(#chartGrad-${selectedAssetId})" />
                   <polyline fill="none" stroke="${chartColor}" stroke-width="2" points="${pointsString}" stroke-linecap="round" stroke-linejoin="round" />
@@ -356,7 +357,7 @@ export function renderExchangeTab(S: any) {
             </div>
 
             <!-- Dual Side-by-Side Buy / Sell Order Desk -->
-            <div style="padding:12px; background:#060911;">
+            <div style="padding:12px; background:var(--bg);">
               
               ${(() => {
                 const metrics = getCryptoHoldingMetrics(S, selectedAssetId, assetData.sellPrice);
@@ -367,29 +368,29 @@ export function renderExchangeTab(S: any) {
                 const pnlText = `${pnlSign}$${Math.round(metrics.unrealizedPnl).toLocaleString()} (${pnlSign}${metrics.unrealizedPnlPct.toFixed(2)}%)`;
 
                 return `
-                  <div style="background:rgba(255,255,255,0.02); border:1px solid ${isProfitable ? 'rgba(34,197,94,0.3)' : 'rgba(239,68,68,0.3)'}; border-radius:8px; padding:10px 12px; margin-bottom:10px;">
+                  <div style="background:var(--s2); border:1px solid ${isProfitable ? 'rgba(34,197,94,0.3)' : 'rgba(239,68,68,0.3)'}; border-radius:8px; padding:10px 12px; margin-bottom:10px;">
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; flex-wrap:wrap; gap:4px;">
                       <span style="font-size:9px; font-weight:900; color:var(--tx); text-transform:uppercase;">POSITION & COST BASIS</span>
-                      <span style="font-size:11px; font-weight:900; color:${pnlColor}; font-family:monospace;">
+                      <span style="font-size:11px; font-weight:900; color:${pnlColor}; font-family:var(--font-mono);">
                         ${isProfitable ? '▲ UNREALIZED PROFIT' : '▼ UNREALIZED LOSS'}: ${pnlText}
                       </span>
                     </div>
                     <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; font-size:9px;">
                       <div>
                         <div style="color:var(--mu); font-size:7px; text-transform:uppercase;">Holding</div>
-                        <b style="color:var(--gold); font-family:monospace;">${formatCryptoQty(metrics.qty)} ${assetData.symbol}</b>
+                        <b style="color:var(--gold); font-family:var(--font-mono);">${formatCryptoQty(metrics.qty)} ${assetData.symbol}</b>
                       </div>
                       <div>
                         <div style="color:var(--mu); font-size:7px; text-transform:uppercase;">Avg Buy Price</div>
-                        <b style="color:var(--tx); font-family:monospace;">$${metrics.avgBuyPrice.toLocaleString(undefined, { maximumFractionDigits: 2 })}</b>
+                        <b style="color:var(--tx); font-family:var(--font-mono);">$${metrics.avgBuyPrice.toLocaleString(undefined, { maximumFractionDigits: 2 })}</b>
                       </div>
                       <div>
                         <div style="color:var(--mu); font-size:7px; text-transform:uppercase;">Cost Basis</div>
-                        <b style="color:var(--tx); font-family:monospace;">$${Math.round(metrics.totalCostBasis).toLocaleString()}</b>
+                        <b style="color:var(--tx); font-family:var(--font-mono);">$${Math.round(metrics.totalCostBasis).toLocaleString()}</b>
                       </div>
                       <div>
                         <div style="color:var(--mu); font-size:7px; text-transform:uppercase;">Current Value</div>
-                        <b style="color:var(--grn); font-family:monospace;">$${Math.round(metrics.currentMarketVal).toLocaleString()}</b>
+                        <b style="color:var(--grn); font-family:var(--font-mono);">$${Math.round(metrics.currentMarketVal).toLocaleString()}</b>
                       </div>
                     </div>
                   </div>
@@ -399,94 +400,102 @@ export function renderExchangeTab(S: any) {
               <div style="display:flex; justify-content:space-between; margin-bottom:8px; font-size:9px;">
                 <div>
                   <span style="color:var(--mu);">Available Cash:</span>
-                  <b style="color:var(--grn); font-family:monospace; margin-left:4px;">$${S.money.toLocaleString()}</b>
+                  <b style="color:var(--grn); font-family:var(--font-mono); margin-left:4px;">$${S.money.toLocaleString()}</b>
                 </div>
                 <div>
                   <span style="color:var(--mu);">${assetData.symbol} Holding:</span>
-                  <b style="color:var(--gold); font-family:monospace; margin-left:4px;">
+                  <b style="color:var(--gold); font-family:var(--font-mono); margin-left:4px;">
                     ${formatCryptoQty(currentAssetQty)} ($${Math.round(currentAssetUsdVal).toLocaleString()})
                   </b>
                 </div>
               </div>
 
-              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:10px;">
-                
+              <!-- BUY / SELL TOGGLE -->
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:10px; background:var(--s2); padding:4px; border-radius:8px; border:1px solid var(--line);">
+                <button class="btn ${tradeSide === 'buy' ? 'gold' : 'alt'}" style="padding:7px 8px; font-size:10px; font-weight:800; border-radius:6px; ${tradeSide === 'buy' ? '' : 'background:transparent; border-color:transparent; color:var(--mu); box-shadow:none;'}" data-act="crypto-trade-side" data-side="buy">
+                  BUY ${assetData.symbol}
+                </button>
+                <button class="btn ${tradeSide === 'sell' ? 'danger' : 'alt'}" style="padding:7px 8px; font-size:10px; font-weight:800; border-radius:6px; ${tradeSide === 'sell' ? '' : 'background:transparent; border-color:transparent; color:var(--mu); box-shadow:none;'}" data-act="crypto-trade-side" data-side="sell">
+                  SELL ${assetData.symbol}
+                </button>
+              </div>
+
+              ${tradeSide === 'buy' ? `
                 <!-- BUY PANEL -->
-                <div style="background:#090d16; border:1px solid rgba(34,197,94,0.25); border-radius:8px; padding:10px;">
-                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-                    <span style="font-size:9px; font-weight:900; color:var(--grn); text-transform:uppercase;">BUY ${assetData.symbol}</span>
-                    <span style="font-size:8px; color:var(--mu); font-family:monospace;">Ask: $${assetData.buyPrice.toLocaleString(undefined, { maximumFractionDigits: 4 })}</span>
+                <div style="background:var(--bg); border:1px solid rgba(5,150,105,0.28); border-radius:8px; padding:12px;">
+                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                    <span style="font-size:10px; font-weight:800; color:var(--grn); text-transform:uppercase;">BUY ${assetData.symbol}</span>
+                    <span style="font-size:9px; color:var(--mu); font-family:var(--font-mono);">Ask: $${assetData.buyPrice.toLocaleString(undefined, { maximumFractionDigits: 4 })}</span>
                   </div>
 
-                  <div style="display:flex; gap:4px; margin-bottom:6px;">
+                  <div style="display:flex; gap:6px; margin-bottom:8px;">
                     <div style="position:relative; flex:1; min-width:0;">
-                      <span style="position:absolute; left:6px; top:50%; transform:translateY(-50%); font-size:10px; color:var(--mu); font-family:monospace;">$</span>
+                      <span style="position:absolute; left:8px; top:50%; transform:translateY(-50%); font-size:11px; color:var(--mu); font-family:var(--font-mono);">$</span>
                       <input type="number" id="crypto-buy-amount-input" placeholder="USD Amount" min="1" step="any"
-                        style="width:100%; box-sizing:border-box; padding:5px 6px 5px 18px; background:#05080f; border:1px solid rgba(255,255,255,0.08); border-radius:5px; color:var(--tx); font-family:monospace; font-size:10px; font-weight:700;" />
+                        style="width:100%; box-sizing:border-box; padding:7px 8px 7px 20px; background:var(--s1); border:1px solid var(--line); border-radius:6px; color:var(--tx); font-family:var(--font-mono); font-size:11px; font-weight:700;" />
                     </div>
-                    <button class="btn gold" style="padding:5px 10px; font-size:9px; font-weight:900; white-space:nowrap;" data-act="crypto-buy-usd" data-id="${assetData.id}">
+                    <button class="btn gold" style="padding:7px 14px; font-size:10px; font-weight:800; white-space:nowrap;" data-act="crypto-buy-usd" data-id="${assetData.id}">
                       BUY
                     </button>
                   </div>
 
-                  <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:4px;">
-                    <button class="btn gold" style="padding:4px 2px; font-size:7px; font-weight:800;" data-act="crypto-buy-usd" data-id="${assetData.id}" data-amount="1000">+$1k</button>
-                    <button class="btn gold" style="padding:4px 2px; font-size:7px; font-weight:800;" data-act="crypto-buy-usd" data-id="${assetData.id}" data-amount="5000">+$5k</button>
-                    <button class="btn gold" style="padding:4px 2px; font-size:7px; font-weight:800;" data-act="crypto-buy-usd" data-id="${assetData.id}" data-amount="25000">+$25k</button>
-                    <button class="btn gold" style="padding:4px 2px; font-size:7px; font-weight:800;" data-act="crypto-buy-usd" data-id="${assetData.id}" data-amount="${Math.floor(S.money)}">MAX</button>
+                  <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px;">
+                    <button class="btn gold" style="padding:6px 4px; font-size:9px; font-weight:800;" data-act="crypto-buy-usd" data-id="${assetData.id}" data-amount="1000">+$1k</button>
+                    <button class="btn gold" style="padding:6px 4px; font-size:9px; font-weight:800;" data-act="crypto-buy-usd" data-id="${assetData.id}" data-amount="5000">+$5k</button>
+                    <button class="btn gold" style="padding:6px 4px; font-size:9px; font-weight:800;" data-act="crypto-buy-usd" data-id="${assetData.id}" data-amount="25000">+$25k</button>
+                    <button class="btn gold" style="padding:6px 4px; font-size:9px; font-weight:800;" data-act="crypto-buy-usd" data-id="${assetData.id}" data-amount="${Math.floor(S.money)}">MAX</button>
                   </div>
                 </div>
-
+              ` : `
                 <!-- SELL PANEL -->
-                <div style="background:#090d16; border:1px solid rgba(239,68,68,0.25); border-radius:8px; padding:10px;">
+                <div style="background:var(--bg); border:1px solid rgba(220,38,38,0.28); border-radius:8px; padding:12px;">
                   ${(() => {
                     const metrics = getCryptoHoldingMetrics(S, selectedAssetId, assetData.sellPrice);
                     const isProfitable = metrics.unrealizedPnl >= 0;
                     const pnlSign = isProfitable ? '+' : '';
                     const pnlStr = metrics.qty > 0 ? `${pnlSign}${metrics.unrealizedPnlPct.toFixed(1)}%` : '';
-                    const pnlColor = isProfitable ? 'var(--grn)' : '#ef4444';
+                    const pnlColor = isProfitable ? 'var(--grn)' : 'var(--red)';
 
                     return `
-                      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-                        <span style="font-size:9px; font-weight:900; color:#ef4444; text-transform:uppercase;">SELL ${assetData.symbol}</span>
-                        <div style="font-size:8px; font-family:monospace; text-align:right;">
+                      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                        <span style="font-size:10px; font-weight:800; color:var(--red); text-transform:uppercase;">SELL ${assetData.symbol}</span>
+                        <div style="font-size:9px; font-family:var(--font-mono); text-align:right;">
                           <span style="color:var(--mu);">Bid: $${assetData.sellPrice.toLocaleString(undefined, { maximumFractionDigits: 4 })}</span>
-                          ${pnlStr ? `<span style="color:${pnlColor}; font-weight:900; margin-left:4px;">(${pnlStr})</span>` : ''}
+                          ${pnlStr ? `<span style="color:${pnlColor}; font-weight:800; margin-left:4px;">(${pnlStr})</span>` : ''}
                         </div>
                       </div>
                     `;
                   })()}
 
-                  <div style="display:flex; gap:4px; margin-bottom:6px;">
+                  <div style="display:flex; gap:6px; margin-bottom:8px;">
                     <div style="position:relative; flex:1; min-width:0;">
-                      <span style="position:absolute; left:6px; top:50%; transform:translateY(-50%); font-size:10px; color:var(--mu); font-family:monospace;">$</span>
+                      <span style="position:absolute; left:8px; top:50%; transform:translateY(-50%); font-size:11px; color:var(--mu); font-family:var(--font-mono);">$</span>
                       <input type="number" id="crypto-sell-amount-input" placeholder="USD Value" min="1" step="any"
-                        style="width:100%; box-sizing:border-box; padding:5px 6px 5px 18px; background:#05080f; border:1px solid rgba(255,255,255,0.08); border-radius:5px; color:var(--tx); font-family:monospace; font-size:10px; font-weight:700;" />
+                        style="width:100%; box-sizing:border-box; padding:7px 8px 7px 20px; background:var(--s1); border:1px solid var(--line); border-radius:6px; color:var(--tx); font-family:var(--font-mono); font-size:11px; font-weight:700;" />
                     </div>
-                    <button class="btn alt" style="padding:5px 10px; font-size:9px; font-weight:900; color:#ef4444; border-color:#ef4444; white-space:nowrap;" data-act="crypto-sell-custom" data-id="${assetData.id}">
+                    <button class="btn danger" style="padding:7px 14px; font-size:10px; font-weight:800; white-space:nowrap;" data-act="crypto-sell-custom" data-id="${assetData.id}">
                       SELL
                     </button>
                   </div>
 
-                  <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:4px;">
-                    <button class="btn alt" style="padding:4px 2px; font-size:7px; font-weight:800; color:var(--tx);" data-act="crypto-sell-pct" data-id="${assetData.id}" data-pct="25">25%</button>
-                    <button class="btn alt" style="padding:4px 2px; font-size:7px; font-weight:800; color:var(--tx);" data-act="crypto-sell-pct" data-id="${assetData.id}" data-pct="50">50%</button>
-                    <button class="btn alt" style="padding:4px 2px; font-size:7px; font-weight:800; color:var(--tx);" data-act="crypto-sell-pct" data-id="${assetData.id}" data-pct="75">75%</button>
-                    <button class="btn alt" style="padding:4px 2px; font-size:7px; font-weight:800; color:#ef4444; border-color:#ef4444;" data-act="crypto-sell-pct" data-id="${assetData.id}" data-pct="100">ALL</button>
+                  <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px;">
+                    <button class="btn alt" style="padding:6px 4px; font-size:9px; font-weight:800; color:var(--tx);" data-act="crypto-sell-pct" data-id="${assetData.id}" data-pct="25">25%</button>
+                    <button class="btn alt" style="padding:6px 4px; font-size:9px; font-weight:800; color:var(--tx);" data-act="crypto-sell-pct" data-id="${assetData.id}" data-pct="50">50%</button>
+                    <button class="btn alt" style="padding:6px 4px; font-size:9px; font-weight:800; color:var(--tx);" data-act="crypto-sell-pct" data-id="${assetData.id}" data-pct="75">75%</button>
+                    <button class="btn alt" style="padding:6px 4px; font-size:9px; font-weight:800; color:var(--red); border-color:var(--red);" data-act="crypto-sell-pct" data-id="${assetData.id}" data-pct="100">ALL</button>
                   </div>
                 </div>
-
-              </div>
+              `}
 
               ${assetData.id === 'flb' && cryptoFlbQty > 0 ? `
-                <div style="background:#080c16; border:1px solid var(--gold); border-radius:6px; padding:8px; margin-top:10px;">
+                <div style="background:var(--bg); border:1px solid var(--gold); border-radius:6px; padding:8px; margin-top:10px;">
                   <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
                     <span style="font-size:8px; font-weight:900; color:var(--gold); text-transform:uppercase;">WITHDRAW FLB TO COMPANY BOND BALANCE</span>
-                    <span style="font-size:8px; color:var(--grn); font-family:monospace;">${formatCryptoQty(cryptoFlbQty)} FLB in Wallet</span>
+                    <span style="font-size:8px; color:var(--grn); font-family:var(--font-mono);">${formatCryptoQty(cryptoFlbQty)} FLB in Wallet</span>
                   </div>
                   <div style="display:flex; gap:4px;">
                     <input type="number" id="flb-withdraw-input-term" placeholder="Qty" min="0.0001" step="any"
-                      style="flex:1; padding:4px 8px; background:#05080f; border:1px solid rgba(255,255,255,0.08); border-radius:4px; color:var(--tx); font-family:monospace; font-size:9px;" />
+                      style="flex:1; padding:4px 8px; background:var(--bg); border:1px solid var(--line); border-radius:4px; color:var(--tx); font-family:var(--font-mono); font-size:9px;" />
                     <button class="btn gold" style="padding:4px 10px; font-size:8px; font-weight:900; white-space:nowrap;" data-act="withdraw-flb-to-bonds">
                       WITHDRAW
                     </button>
@@ -502,37 +511,40 @@ export function renderExchangeTab(S: any) {
           </div>
 
           <!-- 🔭 COIN TO WATCH — NEXT LAUNCH RADAR -->
-          <div style="background:#090d16; border:1px solid rgba(56,189,248,0.28); border-radius:10px; padding:12px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <div style="background:linear-gradient(135deg, var(--s1) 0%, #f0f9ff 100%); border:1px solid rgba(2,132,199,0.32); border-left:4px solid var(--blu); border-radius:12px; padding:14px; box-shadow:var(--shadow-sm);">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:8px;">
               <div>
-                <div style="font-size:10px; font-weight:900; color:#38bdf8; text-transform:uppercase; letter-spacing:0.6px;">
+                <div style="font-size:11px; font-weight:900; color:var(--blu); text-transform:uppercase; letter-spacing:0.6px;">
                   🔭 COIN TO WATCH — NEXT LAUNCH
                 </div>
-                <div style="font-size:9px; color:var(--mu); margin-top:1px;">
+                <div style="font-size:10px; color:var(--mu); margin-top:2px;">
                   Next emerging token launching onto the spot market. Spot early-stage breakouts before listing.
                 </div>
               </div>
-              <span style="font-size:8px; font-family:monospace; color:#38bdf8; background:rgba(56,189,248,0.12); padding:2px 6px; border-radius:4px;">LIVE RADAR</span>
+              <span style="display:inline-flex; align-items:center; gap:5px; font-size:8.5px; font-weight:800; font-family:var(--font-mono); color:var(--blu); background:rgba(2,132,199,0.12); border:1px solid rgba(2,132,199,0.3); padding:3px 8px; border-radius:999px; white-space:nowrap;">
+                <span style="width:6px; height:6px; border-radius:50%; background:var(--blu); display:inline-block;"></span>
+                LIVE RADAR
+              </span>
             </div>
 
             <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:8px;">
               ${getCoinsToWatch().map(item => {
                 const tierColor =
-                  item.hypeTier === 'DEGEN 100x' ? '#ec4899' :
-                  item.hypeTier === 'HIGH CONVICTION' ? '#10b981' : '#f59e0b';
+                  item.hypeTier === 'DEGEN 100x' ? '#db2777' :
+                  item.hypeTier === 'HIGH CONVICTION' ? 'var(--grn)' : '#d97706';
                 return `
-                  <div style="background:#05080f; border:1px solid rgba(255,255,255,0.07); border-radius:8px; padding:9px;">
+                  <div style="background:var(--s1); border:1px solid var(--line); border-radius:8px; padding:10px; box-shadow:var(--shadow-sm);">
                     <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
                       <div style="display:flex; align-items:center; gap:5px;">
                         <span style="font-size:13px; color:${item.color};">${item.icon}</span>
                         <span style="font-size:11px; font-weight:900; color:var(--tx);">${item.symbol}</span>
                         <span style="font-size:9px; color:var(--mu);">${item.name}</span>
                       </div>
-                      <span style="font-size:8px; font-weight:900; font-family:monospace; color:#38bdf8;">T-${item.countdownText}</span>
+                      <span style="font-size:8px; font-weight:900; font-family:var(--font-mono); color:var(--blu);">T-${item.countdownText}</span>
                     </div>
-                    <div style="font-size:9px; color:#cbd5e1; margin-top:4px; line-height:1.35;">${item.narrative}</div>
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px; padding-top:5px; border-top:1px solid rgba(255,255,255,0.05);">
-                      <span style="font-size:8.5px; font-family:monospace; color:var(--tx);">Launch ~$${item.launchPrice.toFixed(2)} · Vol ${item.projectedVolatilityPct}%</span>
+                    <div style="font-size:9px; color:var(--mu); margin-top:4px; line-height:1.35;">${item.narrative}</div>
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px; padding-top:5px; border-top:1px solid var(--line);">
+                      <span style="font-size:8.5px; font-family:var(--font-mono); color:var(--tx);">Launch ~$${item.launchPrice.toFixed(2)} · Vol ${item.projectedVolatilityPct}%</span>
                       <span style="font-size:7.5px; font-weight:900; color:${tierColor}; background:${tierColor}18; border:1px solid ${tierColor}44; padding:1px 5px; border-radius:3px;">${item.hypeTier}</span>
                     </div>
                   </div>
@@ -563,14 +575,14 @@ export function renderExchangeTab(S: any) {
         <div style="display:flex; flex-direction:column; gap:12px;">
 
           <!-- Telemetry Banner & Substation Power Box -->
-          <div style="background:#090d16; border:1px solid rgba(255,255,255,0.08); border-radius:10px; overflow:hidden;">
+          <div style="background:var(--bg); border:1px solid var(--line); border-radius:10px; overflow:hidden;">
             
-            <div style="padding:10px 14px; border-bottom:1px solid rgba(255,255,255,0.06); background:linear-gradient(90deg, #0d1527 0%, #090d16 100%); display:flex; justify-content:space-between; align-items:center;">
+            <div style="padding:10px 14px; border-bottom:1px solid var(--line); background:linear-gradient(135deg, #ffffff 0%, #f0fdfa 100%); display:flex; justify-content:space-between; align-items:center;">
               <div>
                 <span style="font-size:9px; color:${miningStats.activeSubsCount > 0 ? 'var(--grn)' : 'var(--mu)'}; font-weight:900;">
                   ${miningStats.activeSubsCount > 0 ? '🟢 LIVE OPERATIONAL' : '⚪ FARM IDLE'}
                 </span>
-                <div style="font-size:14px; font-weight:900; color:var(--tx); margin-top:1px; font-family:monospace;">
+                <div style="font-size:14px; font-weight:900; color:var(--tx); margin-top:1px; font-family:var(--font-mono);">
                   MINING TELEMETRY TERMINAL
                 </div>
               </div>
@@ -580,10 +592,10 @@ export function renderExchangeTab(S: any) {
             </div>
 
             <!-- Pending Mined Yields Strip -->
-            <div style="padding:8px 12px; background:#05080f; border-bottom:1px solid rgba(255,255,255,0.06);">
+            <div style="padding:8px 12px; background:var(--bg); border-bottom:1px solid var(--line);">
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
                 <span style="font-size:8px; color:var(--gold); font-weight:800; text-transform:uppercase;">Unclaimed Mined Yields</span>
-                <span style="font-size:8px; color:var(--grn); font-family:monospace; font-weight:800;" data-mining-pending-usd>~$${Math.round(totalPendingUsd).toLocaleString()} USD</span>
+                <span style="font-size:8px; color:var(--grn); font-family:var(--font-mono); font-weight:800;" data-mining-pending-usd>~$${Math.round(totalPendingUsd).toLocaleString()} USD</span>
               </div>
 
               <div style="display:flex; gap:6px; overflow-x:auto; padding-bottom:2px;">
@@ -596,14 +608,14 @@ export function renderExchangeTab(S: any) {
                   const valUsd = q * (getCryptoMarketData(coinId)?.sellPrice || (coinId === 'flb' ? 5000 : 0));
 
                   return `
-                    <div style="background:#090d16; border:1px solid ${coin.color}30; border-radius:5px; padding:4px 8px; min-width:95px; flex:0 0 auto;">
+                    <div style="background:var(--bg); border:1px solid ${coin.color}30; border-radius:5px; padding:4px 8px; min-width:95px; flex:0 0 auto;">
                       <div style="display:flex; align-items:center; gap:3px; font-size:9px; font-weight:900; color:${coin.color};">
                         <span>${coin.icon}</span> ${coin.symbol}
                       </div>
-                      <div style="font-size:10px; font-weight:900; color:var(--tx); font-family:monospace;" data-mining-yield-coin="${coinId}">
+                      <div style="font-size:10px; font-weight:900; color:var(--tx); font-family:var(--font-mono);" data-mining-yield-coin="${coinId}">
                         ${formatCryptoQty(q)}
                       </div>
-                      <div style="font-size:7px; color:var(--grn); font-family:monospace;">
+                      <div style="font-size:7px; color:var(--grn); font-family:var(--font-mono);">
                         ~$${valUsd < 0.01 ? valUsd.toFixed(4) : valUsd.toFixed(2)} USD
                       </div>
                     </div>
@@ -616,22 +628,22 @@ export function renderExchangeTab(S: any) {
             <div style="padding:10px 12px; display:flex; flex-direction:column; gap:8px;">
               
               <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:6px;">
-                <div style="background:#05080f; padding:8px 10px; border-radius:6px; border:1px solid ${miningStats.isOverloaded ? '#ef4444' : 'rgba(255,255,255,0.06)'};">
+                <div style="background:var(--bg); padding:8px 10px; border-radius:6px; border:1px solid ${miningStats.isOverloaded ? '#ef4444' : 'var(--line)'};">
                   <div style="display:flex; justify-content:space-between; align-items:center;">
                     <span style="font-size:7px; color:var(--mu); text-transform:uppercase;">SUBSTATION (LVL ${miningStats.substationLevel})</span>
                     <span style="font-size:7px; font-weight:900; color:${miningStats.isOverloaded ? '#ef4444' : 'var(--grn)'};" data-mining-status>${miningStats.transformerStatus}</span>
                   </div>
-                  <div style="font-size:12px; font-weight:900; color:var(--tx); font-family:monospace; margin-top:2px;" data-mining-power-kw>
+                  <div style="font-size:12px; font-weight:900; color:var(--tx); font-family:var(--font-mono); margin-top:2px;" data-mining-power-kw>
                     ${miningStats.usedPowerKw.toFixed(1)} kW / ${miningStats.currentPowerKw} kW
                   </div>
-                  <div style="height:4px; background:rgba(255,255,255,0.08); border-radius:2px; overflow:hidden; margin-top:4px;">
+                  <div style="height:4px; background:var(--s2); border-radius:2px; overflow:hidden; margin-top:4px;">
                     <div data-mining-power-bar style="width:${miningStats.powerUsagePct}%; height:100%; background:${miningStats.isOverloaded ? '#ef4444' : miningStats.powerUsagePct > 85 ? '#f59e0b' : 'var(--gold)'}; transition:width 0.4s ease;"></div>
                   </div>
                 </div>
 
-                <div style="background:#05080f; padding:8px 10px; border-radius:6px; border:1px solid rgba(255,255,255,0.06);">
+                <div style="background:var(--bg); padding:8px 10px; border-radius:6px; border:1px solid var(--line);">
                   <div style="font-size:7px; color:var(--mu); text-transform:uppercase;">NET DAILY PROFIT</div>
-                  <div style="font-size:12px; font-weight:900; color:${miningStats.netDailyProfitUsd >= 0 ? 'var(--grn)' : '#ef4444'}; font-family:monospace; margin-top:2px;">
+                  <div style="font-size:12px; font-weight:900; color:${miningStats.netDailyProfitUsd >= 0 ? 'var(--grn)' : '#ef4444'}; font-family:var(--font-mono); margin-top:2px;">
                     ${miningStats.netDailyProfitUsd >= 0 ? '+' : ''}$${Math.round(miningStats.netDailyProfitUsd).toLocaleString()}/day
                   </div>
                   <div style="font-size:7px; color:var(--mu); margin-top:2px;">
@@ -650,9 +662,9 @@ export function renderExchangeTab(S: any) {
               ` : ''}
 
               <!-- Tuning Profile Bar -->
-              <div style="background:#05080f; border:1px solid rgba(255,255,255,0.05); border-radius:6px; padding:6px 10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+              <div style="background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:6px 10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
                 <span style="font-size:8px; font-weight:800; color:var(--tx); text-transform:uppercase;">
-                  TUNING: <span style="color:var(--grn); font-family:monospace;">${miningStats.pue} PUE</span>
+                  TUNING: <span style="color:var(--grn); font-family:var(--font-mono);">${miningStats.pue} PUE</span>
                 </span>
                 <div style="display:flex; gap:4px;">
                   <button class="btn ${miningStats.tuning === 'eco' ? 'gold' : 'alt'}" style="padding:3px 6px; font-size:7px; font-weight:800;" data-act="set-mining-tuning" data-profile="eco">🌱 ECO</button>
@@ -661,7 +673,7 @@ export function renderExchangeTab(S: any) {
                 </div>
               </div>
 
-              <button class="btn alt" style="width:100%; padding:6px; font-size:8px; font-weight:800; color:var(--gold); border-color:rgba(193,154,91,0.3);" data-act="upgrade-substation">
+              <button class="btn alt" style="width:100%; padding:6px; font-size:8px; font-weight:800; color:var(--gold); border-color:rgba(13, 148, 136,0.3);" data-act="upgrade-substation">
                 UPGRADE TRANSFORMER (+350 kW) — ${nextSubstationCost.bondsCost > 0 ? `$${nextSubstationCost.cashCost.toLocaleString()} + ${nextSubstationCost.bondsCost} FLB` : `$${nextSubstationCost.cashCost.toLocaleString()}`}
               </button>
 
@@ -673,12 +685,12 @@ export function renderExchangeTab(S: any) {
           ${renderNextGenAestheticBay(S)}
 
           <!-- System Additions & Hardware Boosters Horizontal Scroll Carousel -->
-          <div style="background:#090d16; border:1px solid rgba(255,255,255,0.08); border-radius:10px; overflow:hidden;">
-            <div style="padding:8px 12px; background:#0d1527; border-bottom:1px solid rgba(255,255,255,0.06); font-size:9px; font-weight:900; color:var(--gold); text-transform:uppercase;">
+          <div style="background:var(--bg); border:1px solid var(--line); border-radius:10px; overflow:hidden;">
+            <div style="padding:8px 12px; background:var(--bg); border-bottom:1px solid var(--line); font-size:9px; font-weight:900; color:var(--gold); text-transform:uppercase;">
               System Additions & Hardware Boosters
             </div>
 
-            <div style="display:flex; gap:8px; overflow-x:auto; padding:10px; background:#060911; scroll-snap-type:x mandatory; -webkit-overflow-scrolling:touch;">
+            <div style="display:flex; gap:8px; overflow-x:auto; padding:10px; background:var(--bg); scroll-snap-type:x mandatory; -webkit-overflow-scrolling:touch;">
               ${MINING_ADDITIONS.map(add => {
                 const isInstalled = !!userUpgrades[add.id];
                 const canAffordCash = S.money >= add.cashCost;
@@ -687,14 +699,14 @@ export function renderExchangeTab(S: any) {
                 const canInstall = !isInstalled && canAffordCash && canAffordBonds && hasVip;
 
                 return `
-                  <div style="flex:0 0 200px; min-width:200px; scroll-snap-align:start; background:#0b0f19; border:1px solid ${isInstalled ? 'var(--grn)' : 'rgba(255,255,255,0.08)'}; border-radius:8px; padding:10px; display:flex; flex-direction:column; justify-content:space-between;">
+                  <div style="flex:0 0 200px; min-width:200px; scroll-snap-align:start; background:var(--bg); border:1px solid ${isInstalled ? 'var(--grn)' : 'var(--line)'}; border-radius:8px; padding:10px; display:flex; flex-direction:column; justify-content:space-between;">
                     <div>
                       <div style="display:flex; justify-content:space-between; align-items:center;">
                         <span style="font-size:15px;">${add.icon}</span>
                         ${isInstalled ? `
                           <span style="font-size:7px; color:var(--grn); background:rgba(34,197,94,0.12); padding:1px 4px; border-radius:3px; font-weight:900;">INSTALLED</span>
                         ` : `
-                          <span style="font-size:7px; color:${hasVip ? 'var(--gold)' : '#ef4444'}; font-family:monospace;">VIP ${add.requiredVipLevel}+</span>
+                          <span style="font-size:7px; color:${hasVip ? 'var(--gold)' : '#ef4444'}; font-family:var(--font-mono);">VIP ${add.requiredVipLevel}+</span>
                         `}
                       </div>
                       <div style="font-size:10px; font-weight:900; color:var(--tx); margin-top:4px;">${add.name}</div>
@@ -716,7 +728,7 @@ export function renderExchangeTab(S: any) {
           ${renderNextGenHardwareShop(S)}
 
           <!-- Configure Hosting Contract -->
-          <div style="background:#090d16; border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:12px;">
+          <div style="background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:12px;">
             <div style="font-size:9px; font-weight:900; color:var(--gold); text-transform:uppercase; margin-bottom:8px;">
               Establish Hosting Agreement
             </div>
@@ -768,16 +780,16 @@ export function renderExchangeTab(S: any) {
                 const targetSymbol = miningTargetCoin.toUpperCase();
 
                 return `
-                  <div style="flex:0 0 220px; min-width:220px; scroll-snap-align:start; background:#05080f; border:1px solid ${rig.category === 'NextGen' ? 'rgba(56,189,248,0.4)' : hasVip ? 'rgba(255,255,255,0.08)' : 'rgba(239,68,68,0.3)'}; border-radius:8px; padding:10px; display:flex; flex-direction:column; justify-content:space-between;">
+                  <div style="flex:0 0 220px; min-width:220px; scroll-snap-align:start; background:var(--bg); border:1px solid ${rig.category === 'NextGen' ? 'rgba(56,189,248,0.4)' : hasVip ? 'var(--line)' : 'rgba(239,68,68,0.3)'}; border-radius:8px; padding:10px; display:flex; flex-direction:column; justify-content:space-between;">
                     <div>
                       <div style="display:flex; justify-content:space-between; align-items:center;">
                         <span style="font-size:10px; font-weight:900; color:${hasVip ? 'var(--tx)' : '#999'};">${rig.name}</span>
-                        <span style="font-size:8px; color:var(--gold); font-family:monospace;">${rig.hashrate}</span>
+                        <span style="font-size:8px; color:var(--gold); font-family:var(--font-mono);">${rig.hashrate}</span>
                       </div>
                       <div style="font-size:7px; color:var(--mu); margin-top:2px;">
                         Power: ${rig.powerKw} kW ($${rig.dailyPowerCost}/d) · VIP ${rig.requiredVipLevel}+
                       </div>
-                      <div style="font-size:9px; font-weight:900; color:var(--grn); font-family:monospace; margin-top:4px;">
+                      <div style="font-size:9px; font-weight:900; color:var(--grn); font-family:var(--font-mono); margin-top:4px;">
                         ~${formatCryptoQty(dailyCoinYield)} ${targetSymbol}/d
                       </div>
                     </div>
@@ -792,13 +804,13 @@ export function renderExchangeTab(S: any) {
           </div>
 
           <!-- Active Multi-Coin Subscriptions Roster -->
-          <div style="background:#090d16; border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:12px;">
+          <div style="background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:12px;">
             <div style="font-size:8px; color:var(--mu); font-weight:800; text-transform:uppercase; margin-bottom:8px;">
               Active Hosting Agreements (${activeSubscriptions.length})
             </div>
 
             ${activeSubscriptions.length === 0 ? `
-              <div style="font-size:8px; color:var(--mu); text-align:center; padding:12px; background:#05080f; border:1px dashed rgba(255,255,255,0.06); border-radius:6px;">
+              <div style="font-size:8px; color:var(--mu); text-align:center; padding:12px; background:var(--bg); border:1px dashed var(--line); border-radius:6px;">
                 No active contracts running. Deploy a contract above to start earning yield.
               </div>
             ` : `
@@ -813,21 +825,21 @@ export function renderExchangeTab(S: any) {
                   const dailyCoinYield = calculateRigDailyCoinYield(sub.typeId, sub.targetAssetId, S);
 
                   return `
-                    <div style="background:#05080f; border:1px solid rgba(193,154,91,0.3); border-radius:6px; padding:8px; display:flex; justify-content:space-between; align-items:center;">
+                    <div style="background:var(--bg); border:1px solid rgba(13, 148, 136,0.3); border-radius:6px; padding:8px; display:flex; justify-content:space-between; align-items:center;">
                       <div style="display:flex; align-items:center; gap:6px;">
                         <span style="font-size:14px; color:${coin.color};">${coin.icon}</span>
                         <div>
                           <div style="font-size:10px; font-weight:900; color:var(--tx);">${def.name}</div>
-                          <div style="font-size:7px; color:var(--mu); font-family:monospace;">
+                          <div style="font-size:7px; color:var(--mu); font-family:var(--font-mono);">
                             ${coin.symbol} · ${def.hashrate}
                           </div>
                         </div>
                       </div>
                       <div style="text-align:right;">
-                        <div style="font-size:8px; color:var(--grn); font-weight:900; font-family:monospace;">
+                        <div style="font-size:8px; color:var(--grn); font-weight:900; font-family:var(--font-mono);">
                           +${formatCryptoQty(dailyCoinYield)} ${coin.symbol}/d
                         </div>
-                        <div style="font-size:7px; color:var(--gold); font-family:monospace;">
+                        <div style="font-size:7px; color:var(--gold); font-family:var(--font-mono);">
                           ⏳ ${daysRemaining}d left
                         </div>
                       </div>

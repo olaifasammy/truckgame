@@ -52,7 +52,7 @@ export const TRUCK_MODELS: Record<string, TruckModel> = {
   'tesla_semi': {
     id: 'tesla_semi', brand: 'Tesla', name: 'Semi Megawatt Electric Tractor', region: 'America', axle: '6x4',
     engine: { name: 'Tri-Motor EV Drive', cylinders: 0, displacement: 0, hp: 1020, torque: 3800, fuelType: 'Electric' },
-    trans: 'Direct Drive Single-Speed', tankSize: 540, oilCapacity: 0, baseWeight: 10.2, maxGVW: 37, price: 210000,
+    trans: 'Direct Drive Single-Speed', tankSize: 850, oilCapacity: 0, baseWeight: 10.2, maxGVW: 37, price: 210000,
     haul: ['curtain', 'reefer', 'box', 'container', 'flatbed']
   },
   'volvo_fm_electric': {
@@ -68,7 +68,7 @@ export const TRUCK_MODELS: Record<string, TruckModel> = {
     haul: ['curtain', 'reefer', 'lowboy', 'tanker', 'hazmat', 'container', 'double_trailer']
   },
   'hyundai_xcient_fuelcell': {
-    id: 'hyundai_xcient_fuelcell', brand: 'Hyundai', name: 'XCIENT Hydrogen Fuel Cell', region: 'Europe', axle: '6x2',
+    id: 'hyundai_xcient_fuelcell', brand: 'Hyundai', name: 'XCIENT Hydrogen Fuel Cell', region: 'Asia', axle: '6x2',
     engine: { name: '180kW Dual Fuel Cell System', cylinders: 0, displacement: 0, hp: 470, torque: 2237, fuelType: 'Hydrogen' },
     trans: 'Allison 6-Speed Auto', tankSize: 68, oilCapacity: 10, baseWeight: 9.4, maxGVW: 42, price: 230000,
     haul: ['curtain', 'reefer', 'box', 'container', 'carrier']

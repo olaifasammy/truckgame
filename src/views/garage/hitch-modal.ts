@@ -123,19 +123,19 @@ export function renderHitchModal(S: GameState): string {
   const pendingTrailers = S.pendingTrailers || [];
 
   return `
-    <div style="position:fixed; inset:0; background:rgba(5,8,18,0.85); z-index:1200; display:flex; align-items:center; justify-content:center; padding:16px;">
-      <div style="background:#0f172a; border:1px solid var(--gold); border-radius:12px; width:100%; max-width:440px; padding:18px; position:relative; box-shadow:0 12px 36px rgba(0,0,0,0.6);">
+    <div style="position:fixed; inset:0; background:rgba(10,45,70,0.45); z-index:1200; display:flex; align-items:center; justify-content:center; padding:16px;">
+      <div style="background:var(--s1); border:1px solid var(--gold); border-radius:12px; width:100%; max-width:440px; padding:18px; position:relative; box-shadow:0 12px 36px rgba(0,0,0,0.6);">
         <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px;">
           <div>
             <div style="font-size:10px; font-weight:800; color:var(--gold); text-transform:uppercase; letter-spacing:0.5px;">FIFTH WHEEL COUPLING</div>
             <div style="font-size:15px; font-weight:900; color:var(--tx); margin-top:2px;">Hitch Trailer to Unit #${t.id}</div>
-            <div style="font-size:10px; color:var(--mu); font-family:monospace; margin-top:1px;">Approved Endorsements: ${(m.haul || []).join(', ') || 'All Commercial Standards'}</div>
+            <div style="font-size:10px; color:var(--mu); font-family:var(--font-mono); margin-top:1px;">Approved Endorsements: ${(m.haul || []).join(', ') || 'All Commercial Standards'}</div>
           </div>
           <button style="background:none; border:none; color:var(--mu); font-size:18px; cursor:pointer;" data-act="close-hitch-modal">✕</button>
         </div>
 
         ${t.trailer ? `
-          <div style="background:#111827; border:1px solid #1f293d; border-radius:8px; padding:8px 12px; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center;">
+          <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center;">
             <div style="font-size:11px; color:var(--tx);">
               Currently Coupled: <b style="color:var(--gold);">${getTrailerIcon(t.trailer as any)} ${TRAILERS[t.trailer as keyof typeof TRAILERS] || t.trailer}</b>
             </div>
@@ -146,16 +146,16 @@ export function renderHitchModal(S: GameState): string {
         ` : ''}
 
         ${pendingTrailers.length > 0 ? `
-          <div style="background:#0f172a; border:1px solid #3b82f6; border-radius:8px; padding:10px 12px; margin-bottom:12px;">
+          <div style="background:var(--s1); border:1px solid #3b82f6; border-radius:8px; padding:10px 12px; margin-bottom:12px;">
             <div style="font-size:10px; font-weight:800; color:#60a5fa; text-transform:uppercase; margin-bottom:6px;">🚢 IN-TRANSIT TRAILER DELIVERIES:</div>
             <div style="display:flex; flex-direction:column; gap:6px;">
               ${pendingTrailers.map((pt: any, idx: number) => {
                 const remainingMin = Math.ceil(Math.max(0, pt.availableAt - Date.now()) / 60000);
                 const name = TRAILERS[pt.type as keyof typeof TRAILERS] || pt.type;
                 return `
-                  <div style="display:flex; justify-content:space-between; align-items:center; background:#070a12; padding:6px 8px; border-radius:6px; border:1px solid #1e293b;">
+                  <div style="display:flex; justify-content:space-between; align-items:center; background:var(--bg); padding:6px 8px; border-radius:6px; border:1px solid var(--line);">
                     <div style="font-size:10px; color:var(--tx);">
-                      <b>${name}</b> <span style="color:#94a3b8; font-family:monospace;">(ETA: ${remainingMin}m)</span>
+                      <b>${name}</b> <span style="color:var(--mu); font-family:var(--font-mono);">(ETA: ${remainingMin}m)</span>
                     </div>
                     <button class="btn gold" style="padding:3px 8px; font-size:8.5px; font-weight:900;" data-act="expedite-trailer-delivery" data-idx="${idx}">
                       ⚡ EXPEDITE ($2.5k)
@@ -170,7 +170,7 @@ export function renderHitchModal(S: GameState): string {
         <div style="font-size:10px; font-weight:800; color:var(--mu); text-transform:uppercase; margin-bottom:8px;">OWNED TRAILERS IN HUB YARD (${ownedYardTrailers.length}):</div>
 
         ${availableOwnedTypes.length === 0 ? `
-          <div style="background:#080c16; border:1px dashed #1e293b; border-radius:8px; padding:16px; text-align:center; margin-bottom:12px;">
+          <div style="background:var(--bg); border:1px dashed var(--line); border-radius:8px; padding:16px; text-align:center; margin-bottom:12px;">
             <div style="font-size:20px; margin-bottom:4px;">🚛</div>
             <div style="font-size:11px; font-weight:800; color:var(--tx);">No Owned Trailers Available in Yard</div>
             <div style="font-size:9px; color:var(--mu); margin-top:3px; line-height:1.4;">
@@ -188,12 +188,12 @@ export function renderHitchModal(S: GameState): string {
             ${availableOwnedTypes.map((trailerType: string) => {
               const qty = ownedCounts[trailerType] || 1;
               return `
-                <div style="display:flex; justify-content:space-between; align-items:center; background:#111827; border:1px solid #1f293d; border-radius:8px; padding:8px 12px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 12px;">
                   <div style="display:flex; align-items:center; gap:10px;">
                     <span style="font-size:20px;">${getTrailerIcon(trailerType as any)}</span>
                     <div>
                       <div style="font-size:12px; font-weight:800; color:var(--tx);">${TRAILERS[trailerType as keyof typeof TRAILERS] || trailerType}</div>
-                      <div style="font-size:9px; color:var(--gold); font-family:monospace;">${qty}x Owned Unit${qty > 1 ? 's' : ''} Staged</div>
+                      <div style="font-size:9px; color:var(--gold); font-family:var(--font-mono);">${qty}x Owned Unit${qty > 1 ? 's' : ''} Staged</div>
                     </div>
                   </div>
                   <button class="btn gold" style="padding:5px 12px; font-size:9px; font-weight:900;" data-act="hitch-trailer" data-id="${t.id}" data-trailer="${trailerType}">

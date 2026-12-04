@@ -31,13 +31,13 @@ export function renderJobDetails(j: any, why: string | null) {
     : '☀️ Clear Highway';
 
   return `
-    <div style="margin-top:12px; padding-top:12px; border-top:1px solid rgba(255,255,255,0.06); font-size:11px;">
+    <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--line); font-size:11px;">
       <!-- Route Environmental & Physics Telematics -->
-      <div style="background:#070a12; border:1px solid #161e2e; border-radius:6px; padding:10px 12px; margin-bottom:10px;">
+      <div style="background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:10px 12px; margin-bottom:10px;">
         <div style="font-size:9px; font-weight:800; color:var(--gold); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:6px;">
           ROUTE ENVIRONMENTAL & TERRAIN TELEMETRY
         </div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; font-family:monospace; font-size:10px;">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; font-family:var(--font-mono); font-size:10px;">
           <div><span style="color:var(--mu);">CONDITIONS:</span> <b style="color:var(--tx);">${weatherLabel}</b></div>
           <div><span style="color:var(--mu);">ROAD INCLINE:</span> <b style="color:${env.roadGrade > 4 ? 'var(--gold)' : 'var(--tx)'};">${env.roadGrade}% Grade</b></div>
           <div><span style="color:var(--mu);">TERRAIN:</span> <b style="color:var(--tx);">${(env.terrain || 'Asphalt').replace('_', ' ').toUpperCase()}</b></div>
@@ -48,7 +48,7 @@ export function renderJobDetails(j: any, why: string | null) {
 
       ${j.isRoundTrip ? `
         <!-- 2-Way Turnaround Routing Breakdown -->
-        <div style="background:#0a0f1d; border:1px solid rgba(245,158,11,0.3); border-radius:6px; padding:8px 10px; margin-bottom:10px; font-size:10px; font-family:monospace;">
+        <div style="background:var(--bg); border:1px solid rgba(13,148,136,0.3); border-radius:6px; padding:8px 10px; margin-bottom:10px; font-size:10px; font-family:var(--font-mono);">
           <div style="color:var(--gold); font-weight:800; font-size:9px; text-transform:uppercase; margin-bottom:4px;">
             🔄 2-WAY ROUND-TRIP TURNAROUND MANIFEST
           </div>
@@ -60,23 +60,23 @@ export function renderJobDetails(j: any, why: string | null) {
             <span>Leg 2 (Return): <b>${j.returnCargoName || 'Commercial Freight'}</b></span>
             <span style="color:var(--mu);">${locTo?.name || j.to} → ${locFrom?.name || j.from}</span>
           </div>
-          <div style="color:var(--grn); font-weight:800; font-size:9px; border-top:1px solid rgba(255,255,255,0.06); padding-top:4px;">
+          <div style="color:var(--grn); font-weight:800; font-size:9px; border-top:1px solid var(--line); padding-top:4px;">
             ✓ Includes +$${(j.turnaroundBonus || 0).toLocaleString()} Turnaround Efficiency Bonus (Returns to ${locFrom?.name || j.from})
           </div>
         </div>
       ` : ''}
 
       <!-- Financial & Equipment Matrix -->
-      <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; margin-bottom:10px; font-family:monospace; font-size:10px;">
-        <div style="background:#111827; padding:6px 8px; border-radius:6px; border:1px solid #1f293d;">
+      <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; margin-bottom:10px; font-family:var(--font-mono); font-size:10px;">
+        <div style="background:var(--bg); padding:6px 8px; border-radius:6px; border:1px solid var(--line);">
           <div style="font-size:8px; color:var(--mu); text-transform:uppercase;">DISTANCE & TIME</div>
           <div style="font-weight:800; color:var(--tx); margin-top:1px;">${j.km} km ${j.isRoundTrip ? '(Total)' : ''} · ~${dur(estTripMs)}</div>
         </div>
-        <div style="background:#111827; padding:6px 8px; border-radius:6px; border:1px solid #1f293d;">
+        <div style="background:var(--bg); padding:6px 8px; border-radius:6px; border:1px solid var(--line);">
           <div style="font-size:8px; color:var(--mu); text-transform:uppercase;">CARGO WEIGHT</div>
           <div style="font-weight:800; color:var(--gold); margin-top:1px;">${j.weight} Tonnes</div>
         </div>
-        <div style="background:#111827; padding:6px 8px; border-radius:6px; border:1px solid #1f293d;">
+        <div style="background:var(--bg); padding:6px 8px; border-radius:6px; border:1px solid var(--line);">
           <div style="font-size:8px; color:var(--mu); text-transform:uppercase;">FREIGHT RATE</div>
           <div style="font-weight:800; color:var(--grn); margin-top:1px;">$${(j.pay / Math.max(1, j.km)).toFixed(2)}/km</div>
         </div>
@@ -88,7 +88,7 @@ export function renderJobDetails(j: any, why: string | null) {
           <div style="font-size:8px; font-weight:800; color:var(--mu); text-transform:uppercase; margin-bottom:4px;">Logistics Risk & Difficulty Premiums</div>
           <div style="display:flex; gap:4px; flex-wrap:wrap;">
             ${j.activeSurcharges.map((s: string) => `
-              <span style="font-size:8.5px; background:rgba(16,185,129,0.1); border:1px solid rgba(16,185,129,0.3); padding:2px 6px; border-radius:4px; color:var(--grn); font-weight:800; font-family:monospace;">
+              <span style="font-size:8.5px; background:rgba(16,185,129,0.1); border:1px solid rgba(16,185,129,0.3); padding:2px 6px; border-radius:4px; color:var(--grn); font-weight:800; font-family:var(--font-mono);">
                 ✓ ${s.toUpperCase()}
               </span>
             `).join('')}
@@ -106,7 +106,7 @@ export function renderJobDetails(j: any, why: string | null) {
           <div style="font-size:8px; font-weight:800; color:var(--mu); text-transform:uppercase; margin-bottom:4px;">Required Driver Endorsements</div>
           <div style="display:flex; gap:4px; flex-wrap:wrap;">
             ${reqs.map((s: string) => `
-              <span style="font-size:8px; background:#1e293b; padding:2px 6px; border-radius:4px; color:var(--gold); font-weight:800; letter-spacing:0.3px; font-family:monospace;">
+              <span style="font-size:8px; background:var(--s2); padding:2px 6px; border-radius:4px; color:var(--gold); font-weight:800; letter-spacing:0.3px; font-family:var(--font-mono);">
                 ${s.toUpperCase()}
               </span>
             `).join('')}
@@ -150,7 +150,7 @@ export function renderJobCard(S: any, j: any) {
   
   return `
     <div class="card job ${j.vip || isAuctionWon || isTender ? 'vipj' : ''} ${isOpen ? 'open' : ''}" 
-         style="margin-bottom:10px; background:#0e1320; border:1px solid ${isOpen ? 'var(--gold)' : isAuctionWon ? 'var(--grn)' : isTender ? '#38bdf8' : '#1e2638'}; border-radius:10px; padding:12px 14px; cursor:pointer; transition:all 0.2s;" 
+         style="margin-bottom:10px; background:var(--s1); border:1px solid ${isOpen ? 'var(--gold)' : isAuctionWon ? 'var(--grn)' : isTender ? 'var(--blu)' : 'var(--line)'}; border-radius:10px; padding:12px 14px; cursor:pointer; transition:all 0.2s;" 
          data-act="home-toggle" data-id="${j.id}">
       
       <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
@@ -158,7 +158,7 @@ export function renderJobCard(S: any, j: any) {
         <div style="display:flex; align-items:center; gap:12px; min-width:0;">
           <div style="display:flex; flex-direction:column; align-items:center; flex-shrink:0;">
             ${renderCargoBadge(cargo?.id || j.cargoId || 'general_freight', { size: 38, isAuctionWon, isTender, isHazmat: cargo?.isHazmat, trailer: cargo?.trailer })}
-            <span style="font-size:9.5px; font-weight:900; color:var(--gold); font-family:monospace; margin-top:2px;">${j.weight}t</span>
+            <span style="font-size:9.5px; font-weight:900; color:var(--gold); font-family:var(--font-mono); margin-top:2px;">${j.weight}t</span>
           </div>
           <div style="min-width:0;">
             <div style="display:flex; align-items:center; gap:6px;">
@@ -171,7 +171,7 @@ export function renderJobCard(S: any, j: any) {
                 </span>
               ` : ''}
               ${isTender ? `
-                <span style="font-size:7px; background:rgba(56,189,248,0.15); border:1px solid #38bdf8; color:#38bdf8; padding:0 4px; border-radius:2px; font-weight:800; font-family:monospace; text-transform:uppercase;">
+                <span style="font-size:7px; background:rgba(56,189,248,0.15); border:1px solid var(--blu); color:var(--blu); padding:0 4px; border-radius:2px; font-weight:800; font-family:var(--font-mono); text-transform:uppercase;">
                   ${tender?.client || 'LINEHAUL TENDER'}
                 </span>
               ` : ''}
@@ -184,7 +184,7 @@ export function renderJobCard(S: any, j: any) {
               ` : ''}
             </div>
 
-            <div style="font-size:10px; color:var(--mu); font-family:monospace; margin-top:2px; display:flex; align-items:center; gap:6px;">
+            <div style="font-size:10px; color:var(--mu); font-family:var(--font-mono); margin-top:2px; display:flex; align-items:center; gap:6px;">
               <span style="color:var(--gold); font-weight:700;">${locFrom?.name || j.from}</span>
               <span>${j.isRoundTrip ? '⇄' : '→'}</span>
               <span style="color:var(--tx); font-weight:700;">${locTo?.name || j.to}</span>
@@ -193,7 +193,7 @@ export function renderJobCard(S: any, j: any) {
             </div>
 
             ${isAuctionWon && timeLeft > 0 ? `
-              <div style="font-size:9px; color:var(--grn); font-weight:800; font-family:monospace; margin-top:2px;">
+              <div style="font-size:9px; color:var(--grn); font-weight:800; font-family:var(--font-mono); margin-top:2px;">
                 CONTRACT SECURED · Dispatches in: <span data-eta="${expiryTime}">${dur(timeLeft)}</span>
               </div>
             ` : ''}
@@ -202,10 +202,10 @@ export function renderJobCard(S: any, j: any) {
 
         <!-- Right: Contract Value & Dispatch Button -->
         <div style="text-align:right; flex-shrink:0; display:flex; flex-direction:column; align-items:flex-end;">
-          <div style="font-size:15px; font-weight:900; color:var(--grn); font-family:monospace;">
+          <div style="font-size:15px; font-weight:900; color:var(--grn); font-family:var(--font-mono);">
             ${fmt(j.pay || 0)}
           </div>
-          <div style="font-size:9px; color:var(--mu); font-family:monospace; margin-bottom:4px;">
+          <div style="font-size:9px; color:var(--mu); font-family:var(--font-mono); margin-bottom:4px;">
             $${(j.pay / Math.max(1, j.km)).toFixed(2)}/km
           </div>
           ${(() => {
@@ -222,7 +222,7 @@ export function renderJobCard(S: any, j: any) {
                         data-act="home-take" data-id="${j.id}">
                   ${label}
                 </button>
-                <div style="font-size:8px; font-family:monospace; margin-top:2px; color:${quota.isFree ? 'var(--grn)' : canAfford ? 'var(--gold)' : 'var(--red)'};">
+                <div style="font-size:8px; font-family:var(--font-mono); margin-top:2px; color:${quota.isFree ? 'var(--grn)' : canAfford ? 'var(--gold)' : 'var(--red)'};">
                   ${quota.isFree ? `${quota.freeRemaining} free daily dispatches left` : canAfford ? `4 Coins · Balance: ${quota.coinsBalance}` : `Needs 4 Coins (Have: ${quota.coinsBalance})`}
                 </div>
               `;

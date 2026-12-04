@@ -134,7 +134,7 @@ export function renderHubStorageSection(
   });
 
   return `
-    <div style="margin-top:10px; border-top:1px solid #1e293b; padding-top:10px; max-width:100%; overflow:hidden;">
+    <div style="margin-top:10px; border-top:1px solid var(--line); padding-top:10px; max-width:100%; overflow:hidden;">
       <!-- Sub-tabs inside Hub Console -->
       <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:4px; margin-bottom:10px;">
         <button class="btn ${hubStorageTab === 'overview' ? 'gold' : 'alt'}" style="padding:6px 4px; font-size:8.5px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" data-act="hub-storage-tab" data-tab="overview">
@@ -149,7 +149,7 @@ export function renderHubStorageSection(
       </div>
 
       ${hubStorageTab === 'yard' ? `
-        <div style="background:#080c16; border:1px solid #1a2336; border-radius:8px; padding:8px; box-sizing:border-box; max-width:100%;">
+        <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px; box-sizing:border-box; max-width:100%;">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:8px;">
             <span style="font-size:9.5px; font-weight:800; color:var(--gold); text-transform:uppercase; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
               ${hubCity} YARD (${yardTrailers.length}/${yardCap})
@@ -160,14 +160,14 @@ export function renderHubStorageSection(
           </div>
 
           ${pendingForHub.length > 0 ? `
-            <div style="background:#0f172a; border:1px solid #3b82f6; border-radius:6px; padding:7px; margin-bottom:8px;">
+            <div style="background:var(--s1); border:1px solid #3b82f6; border-radius:6px; padding:7px; margin-bottom:8px;">
               <div style="font-size:8.5px; font-weight:800; color:#60a5fa; margin-bottom:4px;">🚢 EN-ROUTE (${pendingForHub.length})</div>
               ${pendingForHub.map((pt: any) => {
                 const mins = Math.ceil(Math.max(0, pt.availableAt - Date.now()) / 60000);
                 const name = TRAILERS[pt.type as keyof typeof TRAILERS] || pt.type;
                 return `
                   <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:9px; padding:3px 0;">
-                    <span style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"><b>${name}</b> <span style="color:var(--mu); font-family:monospace;">(${mins}m)</span></span>
+                    <span style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"><b>${name}</b> <span style="color:var(--mu); font-family:var(--font-mono);">(${mins}m)</span></span>
                     <button class="btn gold" style="padding:2px 6px; font-size:7.5px; font-weight:900; flex-shrink:0;" data-act="hub-expedite-trailer" data-idx="${pt.idx}">
                       ⚡ $2.5k
                     </button>
@@ -184,7 +184,7 @@ export function renderHubStorageSection(
           ` : `
             <div style="display:flex; flex-direction:column; gap:6px;">
               ${Object.entries(groupedTrailers).map(([type, count]) => `
-                <div style="display:flex; flex-direction:column; gap:6px; background:#0e1320; border:1px solid #1e2638; border-radius:6px; padding:8px; box-sizing:border-box; max-width:100%;">
+                <div style="display:flex; flex-direction:column; gap:6px; background:var(--s1); border:1px solid var(--line); border-radius:6px; padding:8px; box-sizing:border-box; max-width:100%;">
                   <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
                     <div style="display:flex; align-items:center; gap:8px; min-width:0;">
                       <span style="font-size:16px; flex-shrink:0;">${getTrailerIcon(type as any)}</span>
@@ -192,12 +192,12 @@ export function renderHubStorageSection(
                         <div style="font-size:10.5px; font-weight:800; color:var(--tx); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${TRAILERS[type as keyof typeof TRAILERS] || type}</div>
                       </div>
                     </div>
-                    <span style="background:rgba(193,154,91,0.15); border:1px solid var(--gold); border-radius:4px; padding:1px 6px; font-size:8.5px; font-weight:900; color:var(--gold); font-family:monospace; flex-shrink:0;">
+                    <span style="background:rgba(13, 148, 136,0.15); border:1px solid var(--gold); border-radius:4px; padding:1px 6px; font-size:8.5px; font-weight:900; color:var(--gold); font-family:var(--font-mono); flex-shrink:0;">
                       ${count}x Staged
                     </span>
                   </div>
                   <div style="display:flex; align-items:center; gap:5px; width:100%;">
-                    <select id="hub-couple-${hubId}-${type}" style="flex:1; min-width:0; width:100%; background:#070a12; color:var(--tx); border:1px solid #1e2638; border-radius:4px; padding:4px 6px; font-size:9px; font-family:monospace; text-overflow:ellipsis;">
+                    <select id="hub-couple-${hubId}-${type}" style="flex:1; min-width:0; width:100%; background:var(--bg); color:var(--tx); border:1px solid var(--line); border-radius:4px; padding:4px 6px; font-size:9px; font-family:var(--font-mono); text-overflow:ellipsis;">
                       <option value="">-- Select Tractor --</option>
                       ${idleTrucksAtHub.map((f: any) => `
                         <option value="${f.id}">#${f.id} ${f.name}</option>
@@ -215,7 +215,7 @@ export function renderHubStorageSection(
                     if (otherHubs.length === 0) return '';
                     return `
                       <div style="display:flex; align-items:center; gap:5px; width:100%;">
-                        <select id="hub-transfer-${hubId}-${type}" style="flex:1; min-width:0; width:100%; background:#070a12; color:var(--tx); border:1px solid #1e2638; border-radius:4px; padding:4px 6px; font-size:9px; font-family:monospace; text-overflow:ellipsis;">
+                        <select id="hub-transfer-${hubId}-${type}" style="flex:1; min-width:0; width:100%; background:var(--bg); color:var(--tx); border:1px solid var(--line); border-radius:4px; padding:4px 6px; font-size:9px; font-family:var(--font-mono); text-overflow:ellipsis;">
                           <option value="">-- Move / Ship to Hub --</option>
                           ${otherHubs.map(h => {
                             const q = getTrailerTransferQuote(hubId, h.id, type as any);
@@ -224,7 +224,7 @@ export function renderHubStorageSection(
                             return `<option value="${h.id}">${h.city} [${h.region}] · ${tag} $${q.cost.toLocaleString()}</option>`;
                           }).join('')}
                         </select>
-                        <button class="btn alt" style="padding:4px 8px; font-size:8px; font-weight:800; color:#38bdf8; border-color:rgba(56,189,248,0.4); flex-shrink:0; white-space:nowrap;" data-act="hub-transfer-trailer" data-hub-id="${hubId}" data-trailer="${type}" data-select-id="hub-transfer-${hubId}-${type}">
+                        <button class="btn alt" style="padding:4px 8px; font-size:8px; font-weight:800; color:var(--blu); border-color:rgba(56,189,248,0.4); flex-shrink:0; white-space:nowrap;" data-act="hub-transfer-trailer" data-hub-id="${hubId}" data-trailer="${type}" data-select-id="hub-transfer-${hubId}-${type}">
                           ↪ MOVE
                         </button>
                       </div>
@@ -238,13 +238,13 @@ export function renderHubStorageSection(
       ` : ''}
 
       ${hubStorageTab === 'parts' ? `
-        <div style="background:#080c16; border:1px solid #1a2336; border-radius:8px; padding:10px;">
+        <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
             <div>
               <span style="font-size:10px; font-weight:800; color:#60a5fa; text-transform:uppercase;">
                 ${hubCity} SPARE PARTS WAREHOUSE (${totalPartsCount}/${partsCap} UNITS)
               </span>
-              <div style="font-size:8.5px; color:var(--mu); font-family:monospace; margin-top:1px;">
+              <div style="font-size:8.5px; color:var(--mu); font-family:var(--font-mono); margin-top:1px;">
                 Used automatically during repairs at this hub (labor-only fee)
               </div>
             </div>
@@ -267,8 +267,8 @@ export function renderHubStorageSection(
                 ${stockedEntries.map(([partKey, qty]) => {
                   const icon = PART_ICONS[partKey] || '🔧';
                   return `
-                    <div style="background:#0e1320; border:1px solid #1e2638; border-radius:8px; padding:10px 8px; display:flex; flex-direction:column; align-items:center; text-align:center; gap:5px; position:relative;">
-                      <span style="position:absolute; top:6px; right:6px; background:rgba(193,154,91,0.16); border:1px solid var(--gold); border-radius:4px; padding:1px 5px; font-size:9px; font-weight:900; color:var(--gold); font-family:monospace;">
+                    <div style="background:var(--s1); border:1px solid var(--line); border-radius:8px; padding:10px 8px; display:flex; flex-direction:column; align-items:center; text-align:center; gap:5px; position:relative;">
+                      <span style="position:absolute; top:6px; right:6px; background:rgba(13, 148, 136,0.16); border:1px solid var(--gold); border-radius:4px; padding:1px 5px; font-size:9px; font-weight:900; color:var(--gold); font-family:var(--font-mono);">
                         ${qty}x
                       </span>
                       <div style="width:34px; height:34px; background:rgba(59,130,246,0.1); border:1px solid rgba(59,130,246,0.25); border-radius:8px; display:grid; place-items:center; font-size:18px; margin-top:4px;">
@@ -277,7 +277,7 @@ export function renderHubStorageSection(
                       <div style="font-size:10px; font-weight:800; color:var(--tx); line-height:1.2;">
                         ${PART_LABELS[partKey] || partKey}
                       </div>
-                      <div style="font-size:8px; color:var(--grn); font-family:monospace;">
+                      <div style="font-size:8px; color:var(--grn); font-family:var(--font-mono);">
                         In Rack
                       </div>
                     </div>

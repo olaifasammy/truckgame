@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reference screen</title><link rel="stylesheet" href="game-ui.css"></head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <span class="brand">Haulage</span>
+    <div class="kpis">
+      <div class="kpi"><span class="label">Cash</span><span class="value num up">$482,300</span></div>
+      <div class="kpi"><span class="label">Profit / day</span><span class="value num up">+$12,480</span></div>
+      <div class="kpi"><span class="label">Fleet</span><span class="value num">14 / 18</span></div>
+      <div class="kpi"><span class="label">Date</span><span class="value num">12 Mar 2027</span></div>
+    </div>
+    <span class="spacer"></span>
+    <div class="speed"><button class="btn sm">||</button><button class="btn sm on">1x</button><button class="btn sm">2x</button><button class="btn sm">4x</button></div>
+  </header>
+  <main class="main">
+    <section class="panel">
+      <div class="tabs"><button class="on">Fleet</button><button>Jobs</button><button>Drivers</button><button>Finance</button></div>
+      <div class="panel-b flush">
+        <table class="tbl">
+          <thead><tr><th>Truck</th><th>Status</th><th>Route</th><th>Load</th><th class="r">Profit</th></tr></thead>
+          <tbody>
+            <tr class="sel"><td>TRK-014</td><td><span class="chip good">En route</span></td><td><div class="bar" style="--pct:62%"><i></i></div></td><td class="num">18.2 t</td><td class="r num up">+$1,240</td></tr>
+            <tr><td>TRK-009</td><td><span class="chip warn">Low fuel</span></td><td><div class="bar info" style="--pct:30%"><i></i></div></td><td class="num">9.0 t</td><td class="r num up">+$310</td></tr>
+            <tr><td>TRK-003</td><td><span class="chip bad">Broken</span></td><td class="dim">Depot</td><td class="num">0 t</td><td class="r num down">-$420</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <aside class="stack">
+      <section class="panel">
+        <div class="panel-h">Selected <span class="right chip">TRK-014</span></div>
+        <div class="panel-b">
+          <div class="field"><label>Driver</label><select class="input"><option>M. Reyes</option></select></div>
+          <p class="muted">Delivering steel coils to Rotterdam. ETA 4h 20m.</p>
+          <button class="btn primary">Reassign</button> <button class="btn danger">Sell</button>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="panel-h">Events</div>
+        <div class="panel-b flush list">
+          <div class="row"><span class="chip info">Job</span><span class="grow">New contract: Hamburg → Prague</span><span class="dim num">09:12</span></div>
+          <div class="empty">No more events</div>
+        </div>
+      </section>
+    </aside>
+  </main>
+  <footer class="log">TRK-014 delivered 18.2 t to Antwerp (+$1,240)</footer>
+</div>
+<div class="toasts"><div class="toast good">Contract completed: +$1,240</div></div>
+</body></html>

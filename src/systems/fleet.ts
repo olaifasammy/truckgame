@@ -15,11 +15,24 @@ import { getHubFacilityForCity, getHubBerthOccupancy, OVERFLOW_HUB_PARKING_DAILY
 import { recordTransaction, LedgerCategory } from '../core/ledger';
 import { getRegionalRetailFuelPrice } from '../domain/economy/fuel-market';
 import { VehicleMaintenance } from '../domain/trucks/maintenance';
+import {
+  getCityChargingAccess,
+  getEvBatteryCapacityKwh,
+  isElectricTruckModel
+} from '../domain/trucks/ev-charging';
 
 export const inspectCost = () => Math.round(500 * disc('scanner'));
 
 export const refuelCost = (t: any, S?: any) => {
   const model = TRUCK_MODELS[t.modelId] || { tankSize: 800 };
+  if (isElectricTruckModel(model)) {
+    const capKwh = getEvBatteryCapacityKwh(model);
+    const neededKwh = Math.max(0, capKwh - (t.fluids?.fuel || 0));
+    if (neededKwh <= 0) return 0;
+    const access = getCityChargingAccess(t.loc, S);
+    const rate = access.canCharge ? access.ratePerKwh : 0.30;
+    return Math.round(neededKwh * rate);
+  }
   const needed = Math.max(0, model.tankSize - (t.fluids?.fuel || 0));
   if (needed <= 0) return 0;
   const hubFacility = S ? getHubFacilityForCity(S, t.loc) : null;
@@ -69,6 +82,36 @@ export const refuel = (id: number) => set(S => {
   const t = idle(S, id);
   if (!t) return;
   const model = TRUCK_MODELS[t.modelId] || { tankSize: 800 };
+
+  if (isElectricTruckModel(model)) {
+    const capKwh = getEvBatteryCapacityKwh(model);
+    const neededKwh = Math.max(0, capKwh - (t.fluids?.fuel || 0));
+    if (neededKwh <= 0) return toast('Battery is already at 100% SoC', 'info');
+
+    const access = getCityChargingAccess(t.loc, S);
+    if (!access.canCharge) {
+      return toast(`No EV charging station at ${t.loc}. Build a Hub Charger or relocate to an MCS city.`, 'err');
+    }
+
+    const chargeCost = Math.round(neededKwh * access.ratePerKwh);
+    const srcLabel = access.source === 'hub' ? `${t.loc} Hub EV Station` : `${t.loc} Public MCS`;
+    if (chargeCost > 0) {
+      if (!pay(S, chargeCost, `EV Charge Unit #${id} (${srcLabel}: ${Math.round(neededKwh)} kWh)`, 'expense_fuel')) return;
+      if (!S.dailyStats) S.dailyStats = { revenue: 0, salaries: 0, fuel: 0, maintenance: 0, insurance: 0, loans: 0 };
+      S.dailyStats.fuel += chargeCost;
+    }
+
+    if (access.source === 'hub' && access.hubId && S.hubFacilities?.[access.hubId]) {
+      S.hubFacilities[access.hubId].evTotalKwhDispensed =
+        (S.hubFacilities[access.hubId].evTotalKwhDispensed || 0) + Math.round(neededKwh);
+    }
+
+    if (!t.fluids) t.fluids = { fuel: capKwh };
+    t.fluids.fuel = capKwh;
+    toast(`⚡ Charged ${t.name}: +${Math.round(neededKwh)} kWh at ${srcLabel} (-$${chargeCost.toLocaleString()})`, 'success');
+    return;
+  }
+
   const needed = Math.max(0, model.tankSize - (t.fluids?.fuel || 0));
   if (needed <= 0) return toast('Fuel tank is already at 100% capacity', 'info');
 

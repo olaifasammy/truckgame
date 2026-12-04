@@ -72,16 +72,16 @@ export function renderNextGenHardwareShop(S: any): string {
   const totalInstalled = NEXT_GEN_HARDWARE.filter(h => ownedHw[h.id]).length;
 
   return `
-    <div style="background:#090d16; border:1px solid rgba(255,255,255,0.08); border-radius:10px; overflow:hidden;">
+    <div style="background:var(--bg); border:1px solid var(--line); border-radius:10px; overflow:hidden;">
       
       <!-- Sleek Header Banner -->
-      <div style="padding:12px 14px; background:linear-gradient(90deg, #0d1527 0%, #090d16 100%); border-bottom:1px solid rgba(255,255,255,0.06); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+      <div style="padding:12px 14px; background:linear-gradient(135deg, #ffffff 0%, #f0fdfa 100%); border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
         <div>
           <div style="display:flex; align-items:center; gap:6px;">
-            <span style="font-size:9px; font-weight:900; color:#38bdf8; background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.3); padding:1px 6px; border-radius:4px; font-family:monospace; letter-spacing:0.5px;">
+            <span style="font-size:9px; font-weight:900; color:var(--blu); background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.3); padding:1px 6px; border-radius:4px; font-family:var(--font-mono); letter-spacing:0.5px;">
               ⚡ ADVANCED INFRASTRUCTURE DIVISION
             </span>
-            <span style="font-size:9px; color:var(--mu); font-family:monospace;">
+            <span style="font-size:9px; color:var(--mu); font-family:var(--font-mono);">
               ${totalInstalled}/${NEXT_GEN_HARDWARE.length} Hardwares Online
             </span>
           </div>
@@ -91,15 +91,15 @@ export function renderNextGenHardwareShop(S: any): string {
         </div>
 
         <div style="display:flex; gap:8px; align-items:center;">
-          <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:6px; padding:4px 8px; text-align:right;">
+          <div style="background:var(--s2); border:1px solid var(--line); border-radius:6px; padding:4px 8px; text-align:right;">
             <div style="font-size:7px; color:var(--mu); text-transform:uppercase;">AUX POWER</div>
-            <div style="font-size:11px; font-weight:900; color:#10b981; font-family:monospace;">
+            <div style="font-size:11px; font-weight:900; color:#10b981; font-family:var(--font-mono);">
               +${stats.nextGenCleanKw} kW
             </div>
           </div>
-          <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:6px; padding:4px 8px; text-align:right;">
+          <div style="background:var(--s2); border:1px solid var(--line); border-radius:6px; padding:4px 8px; text-align:right;">
             <div style="font-size:7px; color:var(--mu); text-transform:uppercase;">YIELD BOOST</div>
-            <div style="font-size:11px; font-weight:900; color:var(--gold); font-family:monospace;">
+            <div style="font-size:11px; font-weight:900; color:var(--gold); font-family:var(--font-mono);">
               +${stats.nextGenBonusYieldPct}%
             </div>
           </div>
@@ -107,7 +107,7 @@ export function renderNextGenHardwareShop(S: any): string {
       </div>
 
       <!-- Horizontal Scrollable Hardware Carousel -->
-      <div style="display:flex; gap:10px; overflow-x:auto; padding:12px; background:#060911; scroll-snap-type:x mandatory; -webkit-overflow-scrolling:touch;">
+      <div style="display:flex; gap:10px; overflow-x:auto; padding:12px; background:var(--bg); scroll-snap-type:x mandatory; -webkit-overflow-scrolling:touch;">
         ${NEXT_GEN_HARDWARE.map(hw => {
           const isInstalled = !!ownedHw[hw.id];
           const hasVip = playerVip >= hw.requiredVipLevel;
@@ -116,22 +116,22 @@ export function renderNextGenHardwareShop(S: any): string {
           const canPurchase = !isInstalled && hasVip && canAffordCash && canAffordBonds;
 
           return `
-            <div style="flex:0 0 260px; min-width:260px; scroll-snap-align:start; background:#0b0f1a; border:1px solid ${isInstalled ? hw.accentColor + '80' : 'rgba(255,255,255,0.08)'}; border-radius:8px; padding:10px; display:flex; flex-direction:column; justify-content:space-between; position:relative; box-shadow:${isInstalled ? `0 0 12px ${hw.glowColor}` : 'none'};">
+            <div style="flex:0 0 260px; min-width:260px; scroll-snap-align:start; background:var(--bg); border:1px solid ${isInstalled ? hw.accentColor + '80' : 'var(--line)'}; border-radius:8px; padding:10px; display:flex; flex-direction:column; justify-content:space-between; position:relative; box-shadow:${isInstalled ? `0 0 12px ${hw.glowColor}` : 'none'};">
               
               <div>
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
                   <div style="display:flex; align-items:center; gap:5px;">
                     <span style="font-size:15px;">${hw.icon}</span>
-                    <span style="font-size:8px; font-weight:900; color:${hw.accentColor}; font-family:monospace; background:${hw.accentColor}18; border:1px solid ${hw.accentColor}30; padding:1px 5px; border-radius:3px;">
+                    <span style="font-size:8px; font-weight:900; color:${hw.accentColor}; font-family:var(--font-mono); background:${hw.accentColor}18; border:1px solid ${hw.accentColor}30; padding:1px 5px; border-radius:3px;">
                       TIER ${hw.tier} · ${hw.codename}
                     </span>
                   </div>
                   ${isInstalled ? `
-                    <span style="font-size:7px; font-weight:900; color:var(--grn); background:rgba(34,197,94,0.15); border:1px solid rgba(34,197,94,0.3); padding:1px 5px; border-radius:3px; font-family:monospace;">
+                    <span style="font-size:7px; font-weight:900; color:var(--grn); background:rgba(34,197,94,0.15); border:1px solid rgba(34,197,94,0.3); padding:1px 5px; border-radius:3px; font-family:var(--font-mono);">
                       ● ONLINE
                     </span>
                   ` : `
-                    <span style="font-size:7px; font-weight:800; color:${hasVip ? 'var(--mu)' : '#ef4444'}; font-family:monospace;">
+                    <span style="font-size:7px; font-weight:800; color:${hasVip ? 'var(--mu)' : '#ef4444'}; font-family:var(--font-mono);">
                       VIP ${hw.requiredVipLevel}+
                     </span>
                   `}
@@ -145,28 +145,28 @@ export function renderNextGenHardwareShop(S: any): string {
                 </div>
 
                 <!-- Technical Specs Matrix -->
-                <div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:4px; margin-top:8px; padding:6px; background:rgba(0,0,0,0.3); border-radius:5px; border:1px solid rgba(255,255,255,0.05);">
+                <div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:4px; margin-top:8px; padding:6px; background:var(--bg); border-radius:5px; border:1px solid var(--line);">
                   <div>
                     <div style="font-size:6px; color:var(--mu); text-transform:uppercase;">HASH YIELD</div>
-                    <div style="font-size:9px; font-weight:900; color:var(--gold); font-family:monospace;">
+                    <div style="font-size:9px; font-weight:900; color:var(--gold); font-family:var(--font-mono);">
                       +${hw.bonusYieldPct}%
                     </div>
                   </div>
                   <div>
                     <div style="font-size:6px; color:var(--mu); text-transform:uppercase;">POWER EFF.</div>
-                    <div style="font-size:9px; font-weight:900; color:#10b981; font-family:monospace;">
+                    <div style="font-size:9px; font-weight:900; color:#10b981; font-family:var(--font-mono);">
                       -${hw.bonusPowerEfficiencyPct}%
                     </div>
                   </div>
                   <div>
                     <div style="font-size:6px; color:var(--mu); text-transform:uppercase;">AUX POWER</div>
-                    <div style="font-size:9px; font-weight:900; color:#38bdf8; font-family:monospace;">
+                    <div style="font-size:9px; font-weight:900; color:var(--blu); font-family:var(--font-mono);">
                       +${hw.auxiliaryPowerKw} kW
                     </div>
                   </div>
                   <div>
                     <div style="font-size:6px; color:var(--mu); text-transform:uppercase;">PUE DROP</div>
-                    <div style="font-size:9px; font-weight:900; color:#a855f7; font-family:monospace;">
+                    <div style="font-size:9px; font-weight:900; color:#a855f7; font-family:var(--font-mono);">
                       -${hw.pueReduction.toFixed(2)}
                     </div>
                   </div>
@@ -180,10 +180,10 @@ export function renderNextGenHardwareShop(S: any): string {
               </div>
 
               <!-- Price & Purchase CTA -->
-              <div style="margin-top:8px; padding-top:6px; border-top:1px solid rgba(255,255,255,0.06);">
+              <div style="margin-top:8px; padding-top:6px; border-top:1px solid var(--line);">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
                   <span style="font-size:7px; color:var(--mu); text-transform:uppercase;">COST</span>
-                  <div style="font-size:9px; font-weight:900; color:var(--tx); font-family:monospace;">
+                  <div style="font-size:9px; font-weight:900; color:var(--tx); font-family:var(--font-mono);">
                     $${hw.cashCost.toLocaleString()}${hw.bondsCost > 0 ? ` + ${hw.bondsCost} FLB` : ''}
                   </div>
                 </div>
@@ -221,10 +221,10 @@ export function renderNextGenAestheticBay(S: any): string {
   const stats = calculateMiningStats(S);
 
   return `
-    <div style="background:#090d16; border:1px solid #1e293b; border-radius:10px; padding:14px; margin-bottom:12px; position:relative; overflow:hidden;">
+    <div style="background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:14px; margin-bottom:12px; position:relative; overflow:hidden;">
       
       <!-- Subdued grid background -->
-      <div style="position:absolute; top:0; left:0; right:0; bottom:0; opacity:0.04; background-image:linear-gradient(#38bdf8 1px, transparent 1px), linear-gradient(90deg, #38bdf8 1px, transparent 1px); background-size:16px 16px; pointer-events:none;"></div>
+      <div style="position:absolute; top:0; left:0; right:0; bottom:0; opacity:0.04; background-image:linear-gradient(var(--blu) 1px, transparent 1px), linear-gradient(90deg, var(--blu) 1px, transparent 1px); background-size:16px 16px; pointer-events:none;"></div>
 
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; position:relative; z-index:1;">
         <div style="display:flex; align-items:center; gap:8px;">
@@ -233,7 +233,7 @@ export function renderNextGenAestheticBay(S: any): string {
             Datacenter Architecture & Advanced Infrastructure
           </span>
         </div>
-        <div style="font-size:9px; color:var(--gold); font-family:monospace; font-weight:800;">
+        <div style="font-size:9px; color:var(--gold); font-family:var(--font-mono); font-weight:800;">
           ${installedHardware.length} Infrastructure Nodes Active
         </div>
       </div>
@@ -243,7 +243,7 @@ export function renderNextGenAestheticBay(S: any): string {
         ${NEXT_GEN_HARDWARE.map(hw => {
           const isActive = !!ownedHw[hw.id];
           return `
-            <div style="background:#0d1322; border:1px solid ${isActive ? hw.accentColor : '#1e293b'}; border-radius:6px; padding:8px; position:relative; overflow:hidden; transition:border-color 0.3s ease;">
+            <div style="background:var(--bg); border:1px solid ${isActive ? hw.accentColor : 'var(--line)'}; border-radius:6px; padding:8px; position:relative; overflow:hidden; transition:border-color 0.3s ease;">
               
               ${isActive ? `
                 <div style="position:absolute; top:0; left:0; width:3px; height:100%; background:${hw.accentColor}; box-shadow:0 0 8px ${hw.accentColor};"></div>
@@ -251,21 +251,21 @@ export function renderNextGenAestheticBay(S: any): string {
 
               <div style="display:flex; justify-content:space-between; align-items:center;">
                 <span style="font-size:14px;">${hw.icon}</span>
-                <span style="font-size:7px; font-weight:900; color:${isActive ? hw.accentColor : 'var(--mu)'}; font-family:monospace;">
+                <span style="font-size:7px; font-weight:900; color:${isActive ? hw.accentColor : 'var(--mu)'}; font-family:var(--font-mono);">
                   ${isActive ? 'ONLINE' : 'STANDBY'}
                 </span>
               </div>
 
-              <div style="font-size:9px; font-weight:900; color:${isActive ? 'var(--tx)' : 'var(--mu)'}; margin-top:4px; font-family:monospace;">
+              <div style="font-size:9px; font-weight:900; color:${isActive ? 'var(--tx)' : 'var(--mu)'}; margin-top:4px; font-family:var(--font-mono);">
                 ${hw.codename}
               </div>
 
-              <div style="font-size:7px; color:var(--mu); margin-top:2px; font-family:monospace;">
+              <div style="font-size:7px; color:var(--mu); margin-top:2px; font-family:var(--font-mono);">
                 ${isActive ? hw.aestheticName : 'Awaiting Deployment'}
               </div>
 
               <!-- Animated pulse meter when active -->
-              <div style="height:3px; background:#161f30; border-radius:2px; overflow:hidden; margin-top:6px;">
+              <div style="height:3px; background:var(--bg); border-radius:2px; overflow:hidden; margin-top:6px;">
                 <div style="height:100%; width:${isActive ? '100%' : '0%'}; background:${hw.accentColor}; box-shadow:${isActive ? `0 0 6px ${hw.accentColor}` : 'none'};"></div>
               </div>
             </div>
@@ -274,7 +274,7 @@ export function renderNextGenAestheticBay(S: any): string {
       </div>
 
       <!-- Telemetry Strip -->
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:10px; padding-top:8px; border-top:1px solid #161f30; font-size:8px; color:var(--mu); font-family:monospace; position:relative; z-index:1;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:10px; padding-top:8px; border-top:1px solid #161f30; font-size:8px; color:var(--mu); font-family:var(--font-mono); position:relative; z-index:1;">
         <div>
           <span>Multi-Token Extraction: </span>
           <b style="color:${stats.dualMiningUnlocked ? '#f43f5e' : 'var(--mu)'};">${stats.dualMiningUnlocked ? 'AUTHORIZED (DUAL-COIN READY)' : 'INACTIVE'}</b>

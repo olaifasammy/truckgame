@@ -1,4 +1,5 @@
 import { TRUCK_MODELS } from './trucks.data';
+import { getEvBatteryCapacityKwh, isElectricTruckModel } from './ev-charging';
 import { Truck, TruckModel, TrailerType } from './trucks.types';
 import { getEffectiveTruckSpecs } from './upgrades';
 import { Driver } from '../drivers/drivers.types';
@@ -172,18 +173,17 @@ export function calculatePerformance(
 
   // 8. Brake Specific Fuel Consumption (BSFC) (g/kWh)
   let baseBsfc = 192; // Modern Euro 6 Common Rail baseline (44% thermal efficiency)
-  if (model.fuelType === 'Electric') {
+  if (isElectricTruckModel(model)) {
     // Electric powertrain battery drain (kWh / 100 km)
-    const elecKwhPer100Km = ((totalEnginePowerKw / 0.92) / speedKmH) * 100;
-    const equivLitersPer100Km = parseFloat((elecKwhPer100Km * 0.12).toFixed(1));
+    const elecKwhPer100Km = Math.max(95, parseFloat((((totalEnginePowerKw / 0.92) / speedKmH) * 100).toFixed(1)));
 
     return {
       topSpeed: Math.round(speedKmH),
-      acceleration: 0.85,
-      fuelConsumption: equivLitersPer100Km,
-      oilConsumption: 0.05,
-      brakingDistance: 32,
-      tractionFactor: 0.95,
+      acceleration: 0.92,
+      fuelConsumption: elecKwhPer100Km,
+      oilConsumption: (model.oilCapacity || 0) > 0 ? 0.01 : 0,
+      brakingDistance: 30,
+      tractionFactor: 0.96,
       environmentalLoad: 1.0
     };
   }
@@ -312,7 +312,9 @@ export function fuelCostForTrip(km: number, truck: Truck, payload = 0, env?: Env
  */
 export function createTruck(id: number, modelId: string, name: string, loc: string, trailer: TrailerType | null = null): Truck {
   const model = TRUCK_MODELS[modelId] || TRUCK_MODELS['scania_s730'];
-  
+  const isEv = isElectricTruckModel(model);
+  const initialFuel = isEv ? getEvBatteryCapacityKwh(model) : model.tankSize;
+
   const truck: Truck = {
     id,
     modelId,
@@ -324,21 +326,21 @@ export function createTruck(id: number, modelId: string, name: string, loc: stri
     driverId: null,
     trailer,
     fluids: {
-      fuel: model.tankSize,
+      fuel: initialFuel,
       oil: model.oilCapacity,
       coolant: 100,
-      adBlue: 100,
+      adBlue: isEv ? 0 : 100,
       transmissionOil: 100
     },
     components: {
-      engine: { health: 100, wearRate: 1 },
-      transmission: { health: 100, wearRate: 1 },
-      brakes: { health: 100, wearRate: 1 },
+      engine: { health: 100, wearRate: isEv ? 0.45 : 1 },
+      transmission: { health: 100, wearRate: isEv ? 0.4 : 1 },
+      brakes: { health: 100, wearRate: isEv ? 0.45 : 1 },
       tires: { health: 100, wearRate: 1 },
       windshield: { health: 100, wearRate: 1 },
-      oilFilter: { health: 100, wearRate: 1 },
-      fuelFilter: { health: 100, wearRate: 1 },
-      airFilter: { health: 100, wearRate: 1 },
+      oilFilter: { health: 100, wearRate: isEv ? ((model.oilCapacity || 0) > 0 ? 0.3 : 0) : 1 },
+      fuelFilter: { health: 100, wearRate: isEv ? 0 : 1 },
+      airFilter: { health: 100, wearRate: isEv ? 0 : 1 },
       suspension: { health: 100, wearRate: 1 }
     },
     upgrades: {

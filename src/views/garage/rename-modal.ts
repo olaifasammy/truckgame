@@ -76,20 +76,20 @@ export function renderRenameModal(S: GameState): string {
   const escaped = renameDraft.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
   return `
-    <div style="position:fixed; inset:0; background:rgba(5,8,18,0.85); z-index:1200; display:flex; align-items:center; justify-content:center; padding:16px;">
+    <div style="position:fixed; inset:0; background:rgba(10,45,70,0.45); z-index:1200; display:flex; align-items:center; justify-content:center; padding:16px;">
       <div style="position:absolute; inset:0;" data-act="close-rename-modal"></div>
-      <div style="background:#0f172a; border:1px solid var(--gold); border-radius:12px; width:100%; max-width:400px; padding:18px; position:relative; z-index:1; box-shadow:0 12px 36px rgba(0,0,0,0.6);">
+      <div style="background:var(--s1); border:1px solid var(--gold); border-radius:12px; width:100%; max-width:400px; padding:18px; position:relative; z-index:1; box-shadow:0 12px 36px rgba(0,0,0,0.6);">
         <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px;">
           <div>
             <div style="font-size:10px; font-weight:800; color:var(--gold); text-transform:uppercase; letter-spacing:0.5px;">FLEET REGISTRY</div>
             <div style="font-size:15px; font-weight:900; color:var(--tx); margin-top:2px;">Rename Unit #${t.id}</div>
-            <div style="font-size:10px; color:var(--mu); font-family:monospace; margin-top:1px;">${m.brand} ${m.name}${t.regNo ? ` · ${t.regNo}` : ''}</div>
+            <div style="font-size:10px; color:var(--mu); font-family:var(--font-mono); margin-top:1px;">${m.brand} ${m.name}${t.regNo ? ` · ${t.regNo}` : ''}</div>
           </div>
           <button type="button" style="background:none; border:none; color:var(--mu); font-size:18px; cursor:pointer; padding:0;" data-act="close-rename-modal" aria-label="Close">✕</button>
         </div>
 
         <div style="margin-bottom:14px;">
-          <label for="rename-truck-input" style="display:block; font-size:10px; font-weight:800; color:var(--mu); font-family:monospace; margin-bottom:6px; text-transform:uppercase;">Unit Callsign / Name</label>
+          <label for="rename-truck-input" style="display:block; font-size:10px; font-weight:800; color:var(--mu); font-family:var(--font-mono); margin-bottom:6px; text-transform:uppercase;">Unit Callsign / Name</label>
           <input
             id="rename-truck-input"
             type="text"
@@ -98,7 +98,7 @@ export function renderRenameModal(S: GameState): string {
             placeholder="Enter truck name..."
             data-act="rename-truck-input"
             onkeydown="if(event.key==='Enter'){event.preventDefault(); document.getElementById('confirm-rename-btn')?.click();} else if(event.key==='Escape'){event.preventDefault(); document.querySelector('[data-act=close-rename-modal]')?.click();}"
-            style="width:100%; background:#000000; color:var(--tx); border:1px solid #1f293d; border-radius:8px; padding:10px 12px; font-size:13px; font-weight:700; outline:none; box-sizing:border-box;"
+            style="width:100%; background:var(--bg); color:var(--tx); border:1px solid var(--line); border-radius:8px; padding:10px 12px; font-size:13px; font-weight:700; outline:none; box-sizing:border-box;"
           />
         </div>
 

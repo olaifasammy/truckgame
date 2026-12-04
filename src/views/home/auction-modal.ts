@@ -68,19 +68,19 @@ export function renderModalOverlay(S: any) {
   }
 
   existing.style.cssText = `
-    position: fixed; inset: 0; background: rgba(5,8,18,0.92); backdrop-filter: blur(4px);
+    position: fixed; inset: 0; background:rgba(10,45,70,0.45); backdrop-filter: blur(4px);
     z-index: 2000; display: flex; align-items: center; justify-content: center; padding: 16px;
   `;
 
   const defaultBidVal = preservedInputValue || String(Math.max(totalCost + 100, auc.currentBid - 250));
 
   existing.innerHTML = `
-    <div id="auc-modal-content" style="background:#0e1320; border:2px solid var(--gold); border-radius:12px; width:100%; max-width:440px; max-height:92vh; overflow-y:auto; padding:18px; box-shadow:0 25px 60px rgba(0,0,0,0.9); position:relative; color:var(--tx);">
+    <div id="auc-modal-content" style="background:var(--s1); border:2px solid var(--gold); border-radius:12px; width:100%; max-width:440px; max-height:92vh; overflow-y:auto; padding:18px; box-shadow:0 25px 60px rgba(0,0,0,0.9); position:relative; color:var(--tx);">
       <!-- Close Button -->
-      <button id="close-auc-modal" style="position:absolute; top:12px; right:14px; background:rgba(255,255,255,0.06); border:none; color:var(--mu); font-size:14px; cursor:pointer; width:28px; height:28px; border-radius:6px; display:grid; place-items:center; z-index:10;">✕</button>
+      <button id="close-auc-modal" style="position:absolute; top:12px; right:14px; background:var(--s2); border:none; color:var(--mu); font-size:14px; cursor:pointer; width:28px; height:28px; border-radius:6px; display:grid; place-items:center; z-index:10;">✕</button>
       
       <!-- Spot Clearance & Daily Dispatch Telematics Pill -->
-      <div style="display:flex; justify-content:space-between; align-items:center; background:#070b14; border:1px solid rgba(193,154,91,0.25); border-radius:6px; padding:6px 10px; margin-bottom:10px; font-size:9px; font-family:monospace;">
+      <div style="display:flex; justify-content:space-between; align-items:center; background:var(--bg); border:1px solid rgba(13, 148, 136,0.25); border-radius:6px; padding:6px 10px; margin-bottom:10px; font-size:9px; font-family:var(--font-mono);">
         <span style="color:var(--gold); font-weight:800;">★ FREIGHT BIDDING ROOM</span>
         <span style="color:${quota.isFree ? 'var(--grn)' : 'var(--gold)'};">
           Daily Dispatches: <b>${quota.freeRemaining}/5 Free</b> ${!quota.isFree ? '(Extra: 4 Coins)' : ''}
@@ -88,8 +88,8 @@ export function renderModalOverlay(S: any) {
       </div>
 
       <!-- Auction Header -->
-      <div style="border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:10px; margin-bottom:12px;">
-        <div style="display:flex; align-items:center; gap:6px; font-size:10px; color:var(--gold); font-family:monospace; text-transform:uppercase; font-weight:800;">
+      <div style="border-bottom:1px solid var(--line); padding-bottom:10px; margin-bottom:12px;">
+        <div style="display:flex; align-items:center; gap:6px; font-size:10px; color:var(--gold); font-family:var(--font-mono); text-transform:uppercase; font-weight:800;">
           <span>REVERSE FREIGHT BIDDING ROOM</span>
           <span>·</span>
           <span>HIGH-VALUE CONTRACT</span>
@@ -100,7 +100,7 @@ export function renderModalOverlay(S: any) {
             <h3 style="margin:0 0 2px; font-size:16px; font-weight:900; color:var(--tx); line-height:1.2;">
               ${cargo?.name || 'Commercial Freight Contract'}
             </h3>
-            <div style="font-size:11px; color:var(--mu); font-family:monospace;">
+            <div style="font-size:11px; color:var(--mu); font-family:var(--font-mono);">
               Client: <b style="color:var(--tx);">${company?.name || 'Shipper Consortium'}</b> · ${auc.from} → ${auc.to} (${auc.km} km · ${auc.weight}t)
             </div>
           </div>
@@ -108,23 +108,23 @@ export function renderModalOverlay(S: any) {
       </div>
 
       <!-- Live Auction Telematics Box -->
-      <div style="background:#070a12; border:1px solid ${isWinning ? 'var(--grn)' : '#1e2638'}; border-radius:8px; padding:12px; text-align:center; margin-bottom:12px;">
-        <div style="font-size:9px; color:var(--mu); text-transform:uppercase; letter-spacing:1px; font-family:monospace;">
+      <div style="background:var(--bg); border:1px solid ${isWinning ? 'var(--grn)' : 'var(--line)'}; border-radius:8px; padding:12px; text-align:center; margin-bottom:12px;">
+        <div style="font-size:9px; color:var(--mu); text-transform:uppercase; letter-spacing:1px; font-family:var(--font-mono);">
           CURRENT WINNING LOWEST BID
         </div>
-        <div style="font-size:28px; font-weight:900; color:${isWinning ? 'var(--grn)' : 'var(--gold)'}; font-family:monospace; margin:4px 0;" data-auc-bid="${auc.id}">
+        <div style="font-size:28px; font-weight:900; color:${isWinning ? 'var(--grn)' : 'var(--gold)'}; font-family:var(--font-mono); margin:4px 0;" data-auc-bid="${auc.id}">
           ${fmt(auc.currentBid || 0)}
         </div>
-        <div style="font-size:11px; color:var(--tx); font-family:monospace;">
+        <div style="font-size:11px; color:var(--tx); font-family:var(--font-mono);">
           Leading Carrier: <b style="color:${isWinning ? 'var(--grn)' : 'var(--gold)'};" data-auc-winner="${auc.id}">${isWinning ? '★ Your Fleet (Lowest Bidder)' : auc.currentWinnerName}</b>
         </div>
-        <div style="font-size:11px; font-weight:800; color:${timeLeft < 20000 ? 'var(--red)' : 'var(--mu)'}; font-family:monospace; margin-top:4px;">
+        <div style="font-size:11px; font-weight:800; color:${timeLeft < 20000 ? 'var(--red)' : 'var(--mu)'}; font-family:var(--font-mono); margin-top:4px;">
           ⏱️ Contract Closes In: <b data-auction-eta="${auc.expiresAt}">${dur(timeLeft)}</b>
         </div>
       </div>
 
       <!-- Financial Cost & Profit Telematics -->
-      <div style="background:#111827; border:1px solid #1f293d; border-radius:8px; padding:10px 12px; margin-bottom:12px; font-size:10px; font-family:monospace;">
+      <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin-bottom:12px; font-size:10px; font-family:var(--font-mono);">
         <div style="font-size:8px; font-weight:800; color:var(--gold); text-transform:uppercase; margin-bottom:6px;">
           OPERATIONAL MARGIN ANALYSIS
         </div>
@@ -136,7 +136,7 @@ export function renderModalOverlay(S: any) {
           <span>Est. CDL Driver Payroll:</span>
           <span style="color:var(--tx);">${fmt(estDriverPay)}</span>
         </div>
-        <div style="display:flex; justify-content:space-between; border-top:1px solid rgba(255,255,255,0.06); padding-top:4px; font-weight:800;">
+        <div style="display:flex; justify-content:space-between; border-top:1px solid var(--line); padding-top:4px; font-weight:800;">
           <span style="color:var(--tx);">Projected Operating Profit:</span>
           <span style="color:${netProfit > 0 ? 'var(--grn)' : 'var(--red)'};">${fmt(netProfit)} (${profitMargin}%)</span>
         </div>
@@ -145,30 +145,30 @@ export function renderModalOverlay(S: any) {
       <!-- Smart Undercut Quick Bid Buttons -->
       <div style="margin-bottom:12px;">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-          <span style="font-size:9px; color:var(--mu); font-family:monospace; text-transform:uppercase;">
+          <span style="font-size:9px; color:var(--mu); font-family:var(--font-mono); text-transform:uppercase;">
             Smart Bid Undercut Options
           </span>
-          ${isWinning ? `<span style="font-size:8px; color:var(--grn); font-weight:800; font-family:monospace;">● LOWEST TENDER SECURED</span>` : ''}
+          ${isWinning ? `<span style="font-size:8px; color:var(--grn); font-weight:800; font-family:var(--font-mono);">● LOWEST TENDER SECURED</span>` : ''}
         </div>
         <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px;">
           <button id="bid-opt-1" class="btn alt" style="padding:8px 4px; font-size:10px; font-weight:800;" ${under1 >= auc.currentBid || isWinning ? 'disabled' : ''}>
-            -$150<br><span style="font-size:9px; color:var(--gold); font-family:monospace;">${fmt(under1)}</span>
+            -$150<br><span style="font-size:9px; color:var(--gold); font-family:var(--font-mono);">${fmt(under1)}</span>
           </button>
           <button id="bid-opt-2" class="btn alt" style="padding:8px 4px; font-size:10px; font-weight:800;" ${under2 >= auc.currentBid || isWinning ? 'disabled' : ''}>
-            -$350<br><span style="font-size:9px; color:var(--gold); font-family:monospace;">${fmt(under2)}</span>
+            -$350<br><span style="font-size:9px; color:var(--gold); font-family:var(--font-mono);">${fmt(under2)}</span>
           </button>
           <button id="bid-opt-3" class="btn alt" style="padding:8px 4px; font-size:10px; font-weight:800;" ${under3 >= auc.currentBid || isWinning ? 'disabled' : ''}>
-            -$750<br><span style="font-size:9px; color:var(--gold); font-family:monospace;">${fmt(under3)}</span>
+            -$750<br><span style="font-size:9px; color:var(--gold); font-family:var(--font-mono);">${fmt(under3)}</span>
           </button>
         </div>
       </div>
 
       <!-- Custom Bid Input & Submit -->
-      <div style="background:#111827; border:1px solid #1f293d; border-radius:8px; padding:10px 12px; margin-bottom:14px; display:flex; gap:8px; align-items:center;">
+      <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin-bottom:14px; display:flex; gap:8px; align-items:center;">
         <div style="flex:1;">
-          <div style="font-size:8px; color:var(--mu); text-transform:uppercase; font-family:monospace; margin-bottom:2px;">Custom Bid ($ USD)</div>
+          <div style="font-size:8px; color:var(--mu); text-transform:uppercase; font-family:var(--font-mono); margin-bottom:2px;">Custom Bid ($ USD)</div>
           <input id="custom-bid-input" type="number" value="${defaultBidVal}" min="1000" max="${auc.currentBid - 1}" 
-            style="width:100%; background:#070a12; border:1px solid #1f293d; border-radius:4px; padding:6px 10px; color:var(--tx); font-family:monospace; font-size:13px; font-weight:800; outline:none;" />
+            style="width:100%; background:var(--bg); border:1px solid var(--line); border-radius:4px; padding:6px 10px; color:var(--tx); font-family:var(--font-mono); font-size:13px; font-weight:800; outline:none;" />
         </div>
         <button id="submit-custom-bid" class="btn gold" style="padding:10px 14px; font-size:10px; font-weight:900; text-transform:uppercase; letter-spacing:0.5px; height:auto; align-self:flex-end;">
           PLACE BID
@@ -179,11 +179,11 @@ export function renderModalOverlay(S: any) {
       <div style="font-size:10px; font-weight:800; color:var(--mu); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:6px;">
         Live Tender Audit Log
       </div>
-      <div style="max-height:100px; overflow-y:auto; background:#070a12; border:1px solid #161e2e; border-radius:6px; padding:8px; font-size:10px; font-family:monospace;">
+      <div style="max-height:100px; overflow-y:auto; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:8px; font-size:10px; font-family:var(--font-mono);">
         ${auc.bidHistory.length === 0 ? `
           <div style="color:var(--mu); text-align:center; padding:8px;">No tenders recorded yet. Place the opening bid!</div>
         ` : auc.bidHistory.map((h: any, i: number) => `
-          <div style="display:flex; justify-content:space-between; padding:3px 0; border-bottom:1px solid rgba(255,255,255,0.04);">
+          <div style="display:flex; justify-content:space-between; padding:3px 0; border-bottom:1px solid var(--line);">
             <span style="color:${i === 0 ? 'var(--grn)' : h.bidderId === 'player' ? 'var(--gold)' : 'var(--tx)'}; font-weight:${i === 0 ? '800' : '500'};">
               ${i === 0 ? '👑 ' : ''}${h.bidderName}
             </span>

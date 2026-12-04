@@ -300,20 +300,20 @@ export default {
           <button class="btn alt" style="padding:6px 12px; font-size:11px; font-weight:800; display:flex; align-items:center; gap:6px;" data-act="back-to-garage">
             ← BACK TO FLEET DEPOT
           </button>
-          <span style="font-size:10px; color:var(--mu); font-family:monospace;">
+          <span style="font-size:10px; color:var(--mu); font-family:var(--font-mono);">
             CERTIFIED SAE J1939 WORKSHOP
           </span>
         </div>
 
         <!-- Heavy Fleet Mechanic Workshop Command Header -->
-        <div class="header-banner" style="background:#0e1320; border:1px solid #1f293d; border-radius:12px; padding:14px; margin-bottom:12px; box-shadow:0 8px 24px rgba(0,0,0,0.5);">
-          <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.06); padding-bottom:10px; margin-bottom:10px;">
+        <div class="header-banner" style="background:var(--s1); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:12px; box-shadow:0 8px 24px rgba(0,0,0,0.5);">
+          <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--line); padding-bottom:10px; margin-bottom:10px;">
             <div style="display:flex; align-items:center; gap:10px;">
-              <div style="width:36px; height:36px; background:var(--gold); color:#0a0f1d; border-radius:8px; display:grid; place-items:center; font-size:20px; font-weight:900;">
+              <div style="width:36px; height:36px; background:var(--gold); color:#ffffff; border-radius:8px; display:grid; place-items:center; font-size:20px; font-weight:900;">
                 ${ic('wrench')}
               </div>
               <div>
-                <div style="font-size:9px; font-weight:800; color:var(--gold); letter-spacing:1px; text-transform:uppercase; font-family:monospace;">COMMERCIAL FLEET SERVICE</div>
+                <div style="font-size:9px; font-weight:800; color:var(--gold); letter-spacing:1px; text-transform:uppercase; font-family:var(--font-mono);">COMMERCIAL FLEET SERVICE</div>
                 <h2 style="margin:0; font-size:17px; font-weight:900; color:var(--tx);">Heavy Vehicle Mechanic Workshop</h2>
               </div>
             </div>
@@ -324,27 +324,27 @@ export default {
 
           <!-- Diagnostic Health Tiles -->
           <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px;">
-            <div style="background:#080c16; border:1px solid #1a2336; border-radius:8px; padding:8px 6px; text-align:center;">
+            <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 6px; text-align:center;">
               <div style="font-size:7px; font-weight:800; color:var(--mu); text-transform:uppercase;">UNITS INSPECTED</div>
-              <div style="font-size:13px; font-weight:900; color:var(--tx); font-family:monospace; margin-top:2px;">
+              <div style="font-size:13px; font-weight:900; color:var(--tx); font-family:var(--font-mono); margin-top:2px;">
                 ${fleetInRegion.length} <span style="font-size:8px; color:var(--mu);">${repairRegionFilter !== 'All' ? `in ${repairRegionFilter}` : 'Rigs'}</span>
               </div>
             </div>
-            <div style="background:#080c16; border:1px solid ${criticalCount > 0 ? 'rgba(239,68,68,0.5)' : '#1a2336'}; border-radius:8px; padding:8px 6px; text-align:center;">
+            <div style="background:var(--bg); border:1px solid ${criticalCount > 0 ? 'rgba(239,68,68,0.5)' : 'var(--line)'}; border-radius:8px; padding:8px 6px; text-align:center;">
               <div style="font-size:7px; font-weight:800; color:${criticalCount > 0 ? '#ef4444' : 'var(--mu)'}; text-transform:uppercase;">CRITICAL FAULTS</div>
-              <div style="font-size:13px; font-weight:900; color:${criticalCount > 0 ? '#ef4444' : 'var(--tx)'}; font-family:monospace; margin-top:2px;">
+              <div style="font-size:13px; font-weight:900; color:${criticalCount > 0 ? '#ef4444' : 'var(--tx)'}; font-family:var(--font-mono); margin-top:2px;">
                 ${criticalCount} <span style="font-size:8px; color:var(--mu);">&lt; 50%</span>
               </div>
             </div>
-            <div style="background:#080c16; border:1px solid ${warningCount > 0 ? 'rgba(193,154,91,0.5)' : '#1a2336'}; border-radius:8px; padding:8px 6px; text-align:center;">
+            <div style="background:var(--bg); border:1px solid ${warningCount > 0 ? 'rgba(13, 148, 136,0.5)' : 'var(--line)'}; border-radius:8px; padding:8px 6px; text-align:center;">
               <div style="font-size:7px; font-weight:800; color:${warningCount > 0 ? 'var(--gold)' : 'var(--mu)'}; text-transform:uppercase;">SERVICE DUE</div>
-              <div style="font-size:13px; font-weight:900; color:${warningCount > 0 ? 'var(--gold)' : 'var(--tx)'}; font-family:monospace; margin-top:2px;">
+              <div style="font-size:13px; font-weight:900; color:${warningCount > 0 ? 'var(--gold)' : 'var(--tx)'}; font-family:var(--font-mono); margin-top:2px;">
                 ${warningCount} <span style="font-size:8px; color:var(--mu);">Wear</span>
               </div>
             </div>
-            <div style="background:#080c16; border:1px solid #1a2336; border-radius:8px; padding:8px 6px; text-align:center;">
+            <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 6px; text-align:center;">
               <div style="font-size:7px; font-weight:800; color:var(--grn); text-transform:uppercase;">ROAD READY</div>
-              <div style="font-size:13px; font-weight:900; color:var(--grn); font-family:monospace; margin-top:2px;">
+              <div style="font-size:13px; font-weight:900; color:var(--grn); font-family:var(--font-mono); margin-top:2px;">
                 ${optimalCount} <span style="font-size:8px; color:var(--mu);">Mint</span>
               </div>
             </div>
@@ -389,12 +389,12 @@ export default {
           const stockCount = Object.values(hubFac.partsInventory || {}).reduce((sum: number, q: any) => sum + Number(q || 0), 0);
           const hubCode = getHubCode(selectedHub.city);
           return `
-            <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; padding:8px 12px; margin-bottom:12px; background:#0b101d; border:1px solid #1e2638; border-radius:8px; font-size:10px; font-family:monospace;">
+            <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; padding:8px 12px; margin-bottom:12px; background:var(--bg); border:1px solid var(--line); border-radius:8px; font-size:10px; font-family:var(--font-mono);">
               <div title="${selectedHub.name}"><b style="color:var(--gold);">${hubCode}</b> · Workshop Lv.${hubFac.workshopLevel || 1}</div>
               <div style="display:flex; flex-wrap:wrap; gap:12px; color:var(--mu);">
                 <span>Hoist Bays: <b style="color:${activeHoists >= bayCapacity ? '#ef4444' : 'var(--grn)'};">${activeHoists}/${bayCapacity}</b></span>
                 <span>Parts Rack: <b style="color:var(--tx);">${stockCount} units</b></span>
-                <span>Mechanics Crew: <b style="color:#38bdf8;">${mechanicCount} assigned</b></span>
+                <span>Mechanics Crew: <b style="color:var(--blu);">${mechanicCount} assigned</b></span>
               </div>
             </div>
           `;
@@ -425,7 +425,7 @@ export default {
         ` : workshopTab === 'bay' ? `
           <!-- TAB 2: ACTIVE HYDRAULIC LIFT & REPAIR BAY -->
           ${!truck ? `
-            <div class="card" style="padding:24px; text-align:center; background:#0b1120; border-radius:10px;">
+            <div class="card" style="padding:24px; text-align:center; background:var(--bg); border-radius:10px;">
               <div style="font-size:12px; font-weight:900; color:var(--gold); margin-bottom:6px;">🔧 HYDRAULIC LIFT BAY — EMPTY</div>
               <div style="font-size:10px; color:var(--mu); margin-bottom:14px;">
                 No truck is currently being worked on at ${selectedHub ? getHubCode(selectedHub.city) : 'this workshop'}. Select a truck from the Fleet Diagnostic Scan to hoist it onto a bay.
@@ -436,13 +436,13 @@ export default {
             </div>
           ` : `
             <!-- Hoist Bay Switcher Bar -->
-            <div style="background:#0e1320; border:1px solid #1f293d; border-radius:8px; padding:8px 12px; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <div style="background:var(--s1); border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
               <div style="display:flex; align-items:center; gap:8px;">
                 <span style="font-size:10px; font-weight:800; color:var(--gold); text-transform:uppercase;">BAY #1 HYDRAULIC HOIST:</span>
                 <span style="font-size:12px; font-weight:900; color:var(--tx);">${truck.name}</span>
               </div>
               <div style="display:flex; gap:4px; align-items:center;">
-                <span style="font-size:9px; color:var(--mu); font-family:monospace; margin-right:4px;">SWITCH UNIT:</span>
+                <span style="font-size:9px; color:var(--mu); font-family:var(--font-mono); margin-right:4px;">SWITCH UNIT:</span>
                 ${availableBayTrucks.map((flt: any) => `
                   <button class="btn ${flt.id === truck?.id ? 'gold' : 'alt'}" style="padding:2px 8px; font-size:8px; font-weight:800;" data-act="hoist-truck-to-bay" data-id="${flt.id}">
                     #${flt.id}
@@ -477,7 +477,7 @@ export default {
                   🛠️ This truck is currently undergoing maintenance on the Hydraulic Lift and is unavailable for dispatch until service completes.
                 </div>
               ` : repairsQueue.some((r: any) => r.truckId === truck.id && r.scheduled) ? `
-                <div style="background:rgba(56,189,248,0.1); border:1px solid #38bdf8; border-radius:8px; padding:12px; text-align:center; color:#38bdf8; font-weight:700; font-size:12px; margin-bottom:12px;">
+                <div style="background:rgba(56,189,248,0.1); border:1px solid var(--blu); border-radius:8px; padding:12px; text-align:center; color:var(--blu); font-weight:700; font-size:12px; margin-bottom:12px;">
                   🕒 SERVICE PRE-PAID & SCHEDULED: This truck is queued. It will automatically be hoisted into the bay the moment it completes its current transit.
                 </div>
               ` : truck.status === 'busy' ? `
@@ -509,11 +509,11 @@ export default {
                     const stock = activePartsInv[key] || 0;
                     
                     return `
-                      <div class="card" style="padding:10px; border:1px solid ${isSelected ? 'var(--gold)' : 'var(--line)'}; background:${isSelected ? 'rgba(193,154,91,0.08)' : 'var(--bg)'}; display:flex; justify-content:space-between; align-items:center; cursor:pointer;" data-act="toggle-repair-part" data-part="${key}">
+                      <div class="card" style="padding:10px; border:1px solid ${isSelected ? 'var(--gold)' : 'var(--line)'}; background:${isSelected ? 'rgba(13, 148, 136,0.08)' : 'var(--bg)'}; display:flex; justify-content:space-between; align-items:center; cursor:pointer;" data-act="toggle-repair-part" data-part="${key}">
                         <div>
                           <div style="font-size:11px; font-weight:800; color:var(--tx);">${PART_LABELS[key] || key}</div>
                           <div style="font-size:10px; color:${health < 50 ? '#ef4444' : health < 75 ? 'var(--gold)' : 'var(--grn)'}; font-weight:700;">Health: ${health}%</div>
-                          ${stock > 0 ? `<div style="font-size:8px; color:var(--grn); font-family:monospace; margin-top:2px;">📦 In Stock: ${stock}</div>` : ''}
+                          ${stock > 0 ? `<div style="font-size:8px; color:var(--grn); font-family:var(--font-mono); margin-top:2px;">📦 In Stock: ${stock}</div>` : ''}
                         </div>
                         <div style="text-align:right;">
                           <div style="font-size:11px; font-weight:900; color:${isMint ? 'var(--grn)' : eff.fromInventory ? 'var(--grn)' : 'var(--gold)'};">
@@ -537,11 +537,11 @@ export default {
                     const stock = (S.partsInventory && S.partsInventory[fluid.key]) || 0;
 
                     return `
-                      <div class="card" style="padding:10px; border:1px solid ${isSelected ? 'var(--gold)' : 'var(--line)'}; background:${isSelected ? 'rgba(193,154,91,0.08)' : 'var(--bg)'}; display:flex; justify-content:space-between; align-items:center; cursor:pointer;" data-act="toggle-repair-part" data-part="${fluid.key}">
+                      <div class="card" style="padding:10px; border:1px solid ${isSelected ? 'var(--gold)' : 'var(--line)'}; background:${isSelected ? 'rgba(13, 148, 136,0.08)' : 'var(--bg)'}; display:flex; justify-content:space-between; align-items:center; cursor:pointer;" data-act="toggle-repair-part" data-part="${fluid.key}">
                         <div>
                           <div style="font-size:11px; font-weight:800; color:var(--tx);">${fluid.label}</div>
                           <div style="font-size:10px; color:${fluid.val < 30 ? '#ef4444' : 'var(--grn)'}; font-weight:700;">Level: ${fluid.val}%</div>
-                          ${stock > 0 ? `<div style="font-size:8px; color:var(--grn); font-family:monospace; margin-top:2px;">📦 In Stock: ${stock}</div>` : ''}
+                          ${stock > 0 ? `<div style="font-size:8px; color:var(--grn); font-family:var(--font-mono); margin-top:2px;">📦 In Stock: ${stock}</div>` : ''}
                         </div>
                         <div style="text-align:right;">
                           <div style="font-size:11px; font-weight:900; color:${isFull ? 'var(--grn)' : eff.fromInventory ? 'var(--grn)' : 'var(--gold)'};">
@@ -579,8 +579,8 @@ export default {
         ` : workshopTab === 'upgrade' ? `
           <!-- TAB: SEPARATE UPGRADE & TUNING BAY (SCOPED TO SELECTED TRUCK ONLY) -->
           ${!truck ? `
-            <div class="card" style="padding:24px; text-align:center; background:#0b1120; border-radius:10px;">
-              <div style="font-size:12px; font-weight:900; color:#38bdf8; margin-bottom:6px;">⚡ UPGRADE BAY — NO UNIT SELECTED</div>
+            <div class="card" style="padding:24px; text-align:center; background:var(--bg); border-radius:10px;">
+              <div style="font-size:12px; font-weight:900; color:var(--blu); margin-bottom:6px;">⚡ UPGRADE BAY — NO UNIT SELECTED</div>
               <div style="font-size:10px; color:var(--mu); margin-bottom:14px;">
                 Click ⚡ UPGRADE on a specific truck in the Hub Garage or Fleet Diagnostic Scan to upgrade that truck.
               </div>
@@ -592,7 +592,7 @@ export default {
             <div class="card" style="padding:12px 14px; background:var(--s1); margin-bottom:12px;">
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                 <div>
-                  <div style="font-size:10px; color:#38bdf8; font-weight:900; text-transform:uppercase;">⚡ UPGRADE & TUNING BAY · UNIT #${truck.id}</div>
+                  <div style="font-size:10px; color:var(--blu); font-weight:900; text-transform:uppercase;">⚡ UPGRADE & TUNING BAY · UNIT #${truck.id}</div>
                   <div style="font-size:15px; font-weight:900;">${truck.name} <span style="font-size:11px; color:var(--mu); font-weight:600;">(${model?.brand || ''} ${model?.name || ''})</span></div>
                 </div>
                 <button class="btn alt" style="padding:5px 10px; font-size:9px; font-weight:800;" data-act="set-workshop-mode" data-tab="bay">
@@ -605,7 +605,7 @@ export default {
         ` : workshopTab === 'parts' ? `
           <!-- TAB 3: HUB SPARE PARTS STORAGE RACK -->
           ${!selectedHub ? `
-            <div class="card" style="padding:28px; text-align:center; color:var(--mu); background:#0b1120; border-radius:10px;">
+            <div class="card" style="padding:28px; text-align:center; color:var(--mu); background:var(--bg); border-radius:10px;">
               Select an owned hub above to inspect its local spare parts storage rack.
             </div>
           ` : (() => {
@@ -619,7 +619,7 @@ export default {
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
                   <div>
                     <div style="font-size:12px; font-weight:900; color:var(--gold);">📦 ${getHubCode(selectedHub.city)} — Spare Parts Storage Rack</div>
-                    <div style="font-size:10px; color:var(--mu); font-family:monospace; margin-top:2px;">
+                    <div style="font-size:10px; color:var(--mu); font-family:var(--font-mono); margin-top:2px;">
                       Stored: <b style="color:var(--tx);">${cap.current}/${cap.capacity} units</b> (${pct}%) · Used automatically during repairs at this hub (labor-only fee)
                     </div>
                   </div>
@@ -628,12 +628,12 @@ export default {
                   </button>
                 </div>
 
-                <div style="height:4px; background:rgba(255,255,255,0.06); border-radius:2px; overflow:hidden; margin-bottom:12px;">
+                <div style="height:4px; background:var(--s2); border-radius:2px; overflow:hidden; margin-bottom:12px;">
                   <div style="width:${pct}%; height:100%; background:${pct >= 90 ? '#ef4444' : 'var(--grn)'};"></div>
                 </div>
 
                 ${storedParts.length === 0 ? `
-                  <div style="padding:20px; text-align:center; color:var(--mu); background:var(--bg); border:1px dashed var(--line); border-radius:8px; font-size:11px; font-family:monospace;">
+                  <div style="padding:20px; text-align:center; color:var(--mu); background:var(--bg); border:1px dashed var(--line); border-radius:8px; font-size:11px; font-family:var(--font-mono);">
                     Parts storage rack is empty at ${selectedHub.city}. Purchase wholesale spare parts in the OEM Parts Store to stock this hub.
                   </div>
                 ` : `
@@ -646,10 +646,10 @@ export default {
                             <span style="font-size:14px; line-height:1; flex-shrink:0;">${icon}</span>
                             <div style="min-width:0;">
                               <div style="font-size:10px; font-weight:800; color:var(--tx); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${PART_LABELS[partKey] || partKey}</div>
-                              <div style="font-size:8px; color:var(--mu); font-family:monospace;">In Rack</div>
+                              <div style="font-size:8px; color:var(--mu); font-family:var(--font-mono);">In Rack</div>
                             </div>
                           </div>
-                          <div style="font-size:12px; font-weight:900; font-family:monospace; color:var(--grn); flex-shrink:0;">${qty}x</div>
+                          <div style="font-size:12px; font-weight:900; font-family:var(--font-mono); color:var(--grn); flex-shrink:0;">${qty}x</div>
                         </div>
                       `;
                     }).join('')}
@@ -681,7 +681,7 @@ export default {
                       </div>
                     </div>
                     <div style="font-size:10px; color:var(--mu); margin-bottom:6px;">Services: ${rep.parts.join(', ').toUpperCase()}</div>
-                    ${isWaiting ? '' : `<div class="bar" style="height:6px; background:rgba(255,255,255,0.06); border-radius:3px; overflow:hidden;"><div style="width:${pct}%; height:100%; background:var(--gold); border-radius:3px; transition:width 1s linear;"></div></div>`}
+                    ${isWaiting ? '' : `<div class="bar" style="height:6px; background:var(--s2); border-radius:3px; overflow:hidden;"><div style="width:${pct}%; height:100%; background:var(--gold); border-radius:3px; transition:width 1s linear;"></div></div>`}
                   </div>
                 `;
               }).join('')}

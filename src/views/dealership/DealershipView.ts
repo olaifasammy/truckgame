@@ -62,21 +62,21 @@ export function renderDealership(S: any, state: any) {
         <button class="btn alt" style="padding:6px 12px; font-size:11px; font-weight:800; display:flex; align-items:center; gap:6px;" data-act="close-showroom">
           ${ic('back')} ALL MANUFACTURERS
         </button>
-        <div style="font-size:10px; color:var(--mu); font-family:monospace;">
+        <div style="font-size:10px; color:var(--mu); font-family:var(--font-mono);">
           FLEET BERTHS: <b style="color:var(--tx);">${S.fleet.length} / ${slots(S)}</b>
         </div>
       </div>
 
       <!-- Executive Showroom Hero Banner -->
-      <div style="background:#0e1320; border:1px solid #1e2638; border-radius:10px; padding:20px; margin-bottom:16px; position:relative; overflow:hidden;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; border-bottom:1px solid rgba(255,255,255,0.06); padding-bottom:14px;">
+      <div style="background:var(--s1); border:1px solid var(--line); border-radius:10px; padding:20px; margin-bottom:16px; position:relative; overflow:hidden;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; border-bottom:1px solid var(--line); padding-bottom:14px;">
           <div style="display:flex; align-items:center; gap:16px;">
             <!-- Large Authentic Manufacturer Logo -->
-            <div style="width:84px; height:56px; background:#080c16; border:1px solid #1a2336; border-radius:8px; display:grid; place-items:center; flex-shrink:0; padding:4px;">
+            <div style="width:84px; height:56px; background:var(--bg); border:1px solid var(--line); border-radius:8px; display:grid; place-items:center; flex-shrink:0; padding:4px;">
               ${getManufacturerLogoSvg(activeShowroomBrand, 76, 48)}
             </div>
             <div>
-              <div style="display:flex; align-items:center; gap:6px; font-size:10px; color:var(--gold); font-family:monospace; text-transform:uppercase; letter-spacing:1px; font-weight:800;">
+              <div style="display:flex; align-items:center; gap:6px; font-size:10px; color:var(--gold); font-family:var(--font-mono); text-transform:uppercase; letter-spacing:1px; font-weight:800;">
                 <span>OFFICIAL FACTORY SHOWROOM</span>
                 <span>·</span>
                 <span>${info.country.toUpperCase()}</span>
@@ -92,8 +92,8 @@ export function renderDealership(S: any, state: any) {
 
           <!-- Showroom Lineup Count -->
           <div style="text-align:right;">
-            <div style="font-size:9px; color:var(--mu); text-transform:uppercase; font-family:monospace;">LINEUP</div>
-            <div style="font-size:18px; font-weight:900; color:var(--gold); font-family:monospace;">
+            <div style="font-size:9px; color:var(--mu); text-transform:uppercase; font-family:var(--font-mono);">LINEUP</div>
+            <div style="font-size:18px; font-weight:900; color:var(--gold); font-family:var(--font-mono);">
               ${brandModels.length}
             </div>
           </div>
@@ -107,7 +107,7 @@ export function renderDealership(S: any, state: any) {
         </div>
 
         <!-- Showroom Statistics Bar -->
-        <div style="display:flex; gap:20px; font-size:10px; font-family:monospace;">
+        <div style="display:flex; gap:20px; font-size:10px; font-family:var(--font-mono);">
           <div style="display:flex; flex-direction:column;">
             <span style="color:var(--mu); font-size:8px; text-transform:uppercase;">Regional Spec</span>
             <span style="color:var(--tx); font-weight:800;">${info.region.toUpperCase()} STANDARD</span>
@@ -146,14 +146,13 @@ export function renderDealership(S: any, state: any) {
   // ================= MAIN DIRECTORY VIEW =================
   const regions = [
     { label: 'European Heavy Commercials', region: 'Europe', brands: ['Scania', 'Volvo', 'Mercedes-Benz', 'MAN', 'DAF', 'Iveco'] },
-    { label: 'American Long-Haul Classics', region: 'America', brands: ['Kenworth', 'Peterbilt', 'Freightliner', 'Mack'] },
-    { label: 'Asian Precision Logistics', region: 'Asia', brands: ['Hino', 'Isuzu'] },
-    { label: 'Sustainable Next-Gen Mobility', region: 'America', brands: ['Tesla', 'Nikola', 'Hyundai'] }
+    { label: 'American Long-Haul & Next-Gen', region: 'America', brands: ['Kenworth', 'Peterbilt', 'Freightliner', 'Mack', 'Tesla', 'Nikola'] },
+    { label: 'Asian Precision & Hydrogen Logistics', region: 'Asia', brands: ['Hino', 'Isuzu', 'Hyundai'] }
   ].filter(r => r.brands.some(b => MANUFACTURERS[b]?.region === r.region));
 
   return `
     <!-- Dealership Top Banner & Section Navigation -->
-    <div style="background:#0e1320; border:1px solid #1e2638; border-radius:10px; padding:12px 16px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center;">
+    <div style="background:var(--s1); border:1px solid var(--line); border-radius:10px; padding:12px 16px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center;">
       <div>
         <div style="font-size:9px; font-weight:800; color:var(--gold); letter-spacing:1px; text-transform:uppercase;">
           COMMERCIAL OEM VEHICLE & TRAILER DEALERSHIP
@@ -163,8 +162,8 @@ export function renderDealership(S: any, state: any) {
         </div>
       </div>
       <div style="text-align:right;">
-        <div style="font-size:8px; color:var(--mu); text-transform:uppercase; font-family:monospace;">FLEET / TRAILERS</div>
-        <div style="font-size:12px; font-weight:900; color:var(--tx); font-family:monospace;">
+        <div style="font-size:8px; color:var(--mu); text-transform:uppercase; font-family:var(--font-mono);">FLEET / TRAILERS</div>
+        <div style="font-size:12px; font-weight:900; color:var(--tx); font-family:var(--font-mono);">
           ${S.fleet.length}/${slots(S)} Tractors · <span style="color:var(--gold);">${(S.trailers || []).length} Trailers in Yard</span>
         </div>
       </div>
@@ -183,7 +182,7 @@ export function renderDealership(S: any, state: any) {
     ${dealershipSection === 'tractors' ? `
       <!-- Global Search -->
       <div style="margin-bottom:14px; position:relative;">
-        <input type="text" placeholder="Search manufacturers, regions or descriptions..." value="${searchText}" data-act="dealership-search" style="width:100%; background:#0e1320; border:1px solid #1e2638; border-radius:8px; padding:10px 14px 10px 36px; color:var(--tx); font-size:11px; font-weight:600; outline:none; transition:border-color 0.2s;" oninput="this.dispatchEvent(new CustomEvent('change', {bubbles:true, detail:{value:this.value}}))">
+        <input type="text" placeholder="Search manufacturers, regions or descriptions..." value="${searchText}" data-act="dealership-search" style="width:100%; background:var(--s1); border:1px solid var(--line); border-radius:8px; padding:10px 14px 10px 36px; color:var(--tx); font-size:11px; font-weight:600; outline:none; transition:border-color 0.2s;" oninput="this.dispatchEvent(new CustomEvent('change', {bubbles:true, detail:{value:this.value}}))">
         <div style="position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--mu); font-size:14px;">${ic('search')}</div>
         ${searchText ? `<button style="position:absolute; right:10px; top:50%; transform:translateY(-50%); background:none; border:none; color:var(--mu); cursor:pointer;" onclick="this.previousElementSibling.previousElementSibling.value=''; this.previousElementSibling.previousElementSibling.dispatchEvent(new CustomEvent('change', {bubbles:true, detail:{value:''}}))">✕</button>` : ''}
       </div>
@@ -208,7 +207,7 @@ export function renderDealership(S: any, state: any) {
 
         if (filteredRegions.length === 0) {
           return `
-            <div style="background:#0e1320; border:1px solid #1e2638; border-radius:10px; padding:40px 20px; text-align:center; color:var(--mu); font-size:12px; font-family:monospace; margin-top:20px;">
+            <div style="background:var(--s1); border:1px solid var(--line); border-radius:10px; padding:40px 20px; text-align:center; color:var(--mu); font-size:12px; font-family:var(--font-mono); margin-top:20px;">
               <div style="font-size:24px; margin-bottom:12px;">🔍</div>
               <div style="color:var(--gold); font-weight:800; margin-bottom:8px; text-transform:uppercase;">No Results Found</div>
               No manufacturers matching "<b>${searchText}</b>" were found in the current regional catalog.
@@ -219,7 +218,7 @@ export function renderDealership(S: any, state: any) {
         return filteredRegions.map(r => `
           <div style="margin:16px 0 8px; font-size:10px; font-weight:800; color:var(--gold); letter-spacing:1px; text-transform:uppercase; display:flex; align-items:center; gap:8px;">
             <span>${r.label}</span>
-            <span style="flex:1; height:1px; background:rgba(255,255,255,0.08);"></span>
+            <span style="flex:1; height:1px; background:var(--s2);"></span>
           </div>
           ${r.brands.map(brandKey => {
             const info = MANUFACTURERS[brandKey];

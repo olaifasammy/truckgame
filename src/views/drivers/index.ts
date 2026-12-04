@@ -73,7 +73,7 @@ export default {
           <div style="display:flex; justify-content:space-between; align-items:center; background:var(--s1); border:1px solid var(--line); border-radius:8px; padding:10px 14px; margin-bottom:12px; font-size:11px;">
             <div style="display:flex; align-items:center; gap:8px;">
               <span style="color:var(--gold); font-weight:800;">🔄 Candidate Market Refresh:</span>
-              <span style="color:var(--tx); font-family:monospace; font-weight:800;">${countdownStr}</span>
+              <span style="color:var(--tx); font-family:var(--font-mono); font-weight:800;">${countdownStr}</span>
             </div>
             <button class="btn gold" style="padding:4px 10px; font-size:10px; font-weight:800;" data-act="refresh-driver-pool">
               Agency Search ($2,500)
@@ -94,7 +94,7 @@ export default {
         <div style="margin-bottom:12px;">
           <div style="position:relative;">
             <div style="position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--mu); font-size:14px;">${ic('search')}</div>
-            <input id="driver-search-input" type="text" class="input" style="width:100%; background:#000000; color:var(--tx); border:1px solid var(--line); border-radius:8px; padding:0 36px 0 36px; height:40px; font-size:12px; outline:none; box-sizing:border-box;" placeholder="Search by driver name, region or trait..." value="${searchQuery.replace(/"/g, '&quot;')}" data-act="driver-search" />
+            <input id="driver-search-input" type="text" class="input" style="width:100%; background:var(--bg); color:var(--tx); border:1px solid var(--line); border-radius:8px; padding:0 36px 0 36px; height:40px; font-size:12px; outline:none; box-sizing:border-box;" placeholder="Search by driver name, region or trait..." value="${searchQuery.replace(/"/g, '&quot;')}" data-act="driver-search" />
             ${searchQuery ? `<button class="btn alt" style="position:absolute; right:6px; top:50%; transform:translateY(-50%); padding:2px 7px; font-size:10px; border-radius:4px;" data-act="clear-driver-search">✕</button>` : ''}
           </div>
         </div>
@@ -105,7 +105,7 @@ export default {
             <div class="card" style="padding:24px; text-align:center; color:var(--mu);">
               ${activeTab === 'employed' ? `No drivers employed in ${selectedRegion === 'All' ? 'any region' : selectedRegion}.` : `
                 <div style="font-size:13px; font-weight:800; color:var(--tx); margin-bottom:6px;">No candidate drivers currently available in ${selectedRegion.toUpperCase()}</div>
-                <div style="font-size:11px; margin-bottom:12px;">Next candidate market batch arrives in <b style="color:var(--gold); font-family:monospace;">${countdownStr}</b></div>
+                <div style="font-size:11px; margin-bottom:12px;">Next candidate market batch arrives in <b style="color:var(--gold); font-family:var(--font-mono);">${countdownStr}</b></div>
                 <button class="btn gold" style="padding:8px 16px; font-size:11px; font-weight:800;" data-act="refresh-driver-pool">
                   Pay Agency Search Fee ($2,500) to Refresh Instantly
                 </button>
@@ -126,7 +126,7 @@ export default {
         ${totalPages > 1 ? `
           <div style="display:flex; justify-content:center; align-items:center; gap:10px; margin-top:20px; padding:10px;">
             <button class="btn alt" style="padding:6px 12px; font-size:10px; font-weight:800;" data-act="driver-page" data-page="${page - 1}" ${page === 1 ? 'disabled' : ''}>PREV</button>
-            <span style="font-size:11px; font-family:monospace; color:var(--mu);">PAGE ${page} / ${totalPages}</span>
+            <span style="font-size:11px; font-family:var(--font-mono); color:var(--mu);">PAGE ${page} / ${totalPages}</span>
             <button class="btn alt" style="padding:6px 12px; font-size:10px; font-weight:800;" data-act="driver-page" data-page="${page + 1}" ${page === totalPages ? 'disabled' : ''}>NEXT</button>
           </div>
         ` : ''}

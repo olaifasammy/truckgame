@@ -4,6 +4,13 @@ import { getHubCharacteristics } from './characteristics';
 import { pushNote } from '../../systems/notify';
 import { toast } from '../../core/ui';
 import { TRUCK_MODELS } from '../trucks/trucks.data';
+import {
+  EV_CHARGER_TIERS,
+  EvChargerTier,
+  getEvBatteryCapacityKwh,
+  getRegionElectricityRate,
+  isElectricTruckModel
+} from '../trucks/ev-charging';
 
 import { recordTransaction } from '../../core/ledger';
 import { getHubWholesaleFuelPrice, getRegionalRetailFuelPrice } from '../economy/fuel-market';
@@ -19,6 +26,9 @@ export interface HubFacility {
   trailers: string[];       // Trailers currently staged at this hub
   partsRackCapacity: number;   // Max spare part units in hub warehouse (+20 per level)
   partsInventory: Record<string, number>; // Spare parts stock stored at this hub
+  evChargingLevel: number;  // 0 = None, 1 = 150kW DC, 2 = 350kW HPC, 3 = 1MW MCS
+  evChargerBays: number;    // Number of active EV charging bays (0, 2, 3, 4)
+  evTotalKwhDispensed?: number; // Cumulative kWh dispensed at this hub
 }
 
 export interface PendingFuelOrder {
@@ -68,10 +78,18 @@ export function ensureHubFacilities(S: any): Record<string, HubFacility> {
         trailerYardCapacity: 4,
         trailers: isHq && Array.isArray(S.trailers) ? [...S.trailers] : [],
         partsRackCapacity: 20,
-        partsInventory: isHq && S.partsInventory ? { ...S.partsInventory } : {}
+        partsInventory: isHq && S.partsInventory ? { ...S.partsInventory } : {},
+        evChargingLevel: 0,
+        evChargerBays: 0,
+        evTotalKwhDispensed: 0
       };
     } else {
       const fac = S.hubFacilities[depotId];
+      if (typeof fac.evChargingLevel !== 'number') fac.evChargingLevel = 0;
+      if (typeof fac.evChargerBays !== 'number') {
+        fac.evChargerBays = EV_CHARGER_TIERS[Math.max(0, Math.min(3, fac.evChargingLevel))]?.bays || 0;
+      }
+      if (typeof fac.evTotalKwhDispensed !== 'number') fac.evTotalKwhDispensed = 0;
       if (!fac.trailerYardCapacity) fac.trailerYardCapacity = (fac.level || 1) * 4;
       if (!Array.isArray(fac.trailers)) {
         fac.trailers = isHq && Array.isArray(S.trailers) ? [...S.trailers] : [];
@@ -132,10 +150,60 @@ export function getHubFacility(S: any, hubId: string): HubFacility {
       trailerYardCapacity: 4,
       trailers: [],
       partsRackCapacity: 20,
-      partsInventory: {}
+      partsInventory: {},
+      evChargingLevel: 0,
+      evChargerBays: 0,
+      evTotalKwhDispensed: 0
     };
   }
   return S.hubFacilities[hubId];
+}
+
+export function getHubEvChargerTier(facility: Pick<HubFacility, 'evChargingLevel'> | null | undefined): EvChargerTier {
+  const lvl = Math.max(0, Math.min(EV_CHARGER_TIERS.length - 1, facility?.evChargingLevel || 0));
+  return EV_CHARGER_TIERS[lvl];
+}
+
+export function getHubEvUpgradeCost(facility: Pick<HubFacility, 'evChargingLevel'> | null | undefined): number | null {
+  const lvl = Math.max(0, facility?.evChargingLevel || 0);
+  if (lvl >= EV_CHARGER_TIERS.length - 1) return null;
+  return EV_CHARGER_TIERS[lvl + 1].upgradeCostUsd;
+}
+
+export function getHubElectricityRate(hubId: string): number {
+  const hub = REGIONAL_HUBS.find(h => h.id === hubId);
+  return getRegionElectricityRate(hub?.region, 'depot');
+}
+
+export function upgradeHubEvCharger(S: any, hubId: string): boolean {
+  const hub = REGIONAL_HUBS.find(h => h.id === hubId);
+  if (!hub) return false;
+  const facility = getHubFacility(S, hubId);
+  const currentLvl = Math.max(0, facility.evChargingLevel || 0);
+  if (currentLvl >= 1) {
+    toast(`${hub.name} EV Charging Station is already built (upgrades automatically with Hub Level).`, 'info');
+    return false;
+  }
+
+  const targetLvl = Math.min(EV_CHARGER_TIERS.length - 1, Math.max(1, facility.level || 1));
+  const tier = EV_CHARGER_TIERS[targetLvl];
+  const cost = EV_CHARGER_TIERS[1].upgradeCostUsd;
+  if (S.money < cost) {
+    toast(`Insufficient cash to build EV Charging Station at ${hub.name}. Need $${cost.toLocaleString()}.`, 'err');
+    return false;
+  }
+
+  recordTransaction(S, 'expense_unlock', -cost, `EV Charger Install (${hub.name}: ${tier.name})`);
+  facility.evChargingLevel = tier.level;
+  facility.evChargerBays = tier.bays;
+
+  pushNote(S, `⚡ Installed ${tier.name} (${tier.bays} bays) at ${hub.name} for $${cost.toLocaleString()}. Upgrades automatically with Hub Level.`, {
+    title: 'EV CHARGING STATION ONLINE',
+    type: 'ops',
+    priority: 1
+  });
+  toast(`⚡ ${hub.name}: ${tier.name} online!`, 'success');
+  return true;
 }
 
 /**
@@ -307,6 +375,11 @@ export function upgradeHubFacility(S: any, hubId: string): boolean {
   facility.fuelCapacity = baseCap + (newLvl - 1) * 10000;
   facility.trailerYardCapacity = newLvl * 4;
   facility.partsRackCapacity = newLvl * 20;
+  if ((facility.evChargingLevel || 0) >= 1) {
+    const nextEvLvl = Math.min(EV_CHARGER_TIERS.length - 1, newLvl);
+    facility.evChargingLevel = nextEvLvl;
+    facility.evChargerBays = EV_CHARGER_TIERS[nextEvLvl].bays;
+  }
 
   const totalBerths = getHubTotalBerths(S, hubId);
   const yieldPct = (newLvl - 1) * 4;
@@ -466,7 +539,8 @@ export function buyHubWholesaleFuel(S: any, hubId: string, liters: number): bool
 }
 
 /**
- * Refuels all idle trucks currently parked at this hub from its fuel tank.
+ * Refuels diesel tractors from the hub tank and charges electric tractors
+ * from the hub EV Charging Station (if installed).
  */
 export function bulkRefuelHubFleet(S: any, hubId: string): { refueledCount: number; litersUsed: number; cost: number } {
   const hub = REGIONAL_HUBS.find(h => h.id === hubId);
@@ -480,61 +554,107 @@ export function bulkRefuelHubFleet(S: any, hubId: string): { refueledCount: numb
   }
 
   let totalLitersNeeded = 0;
-  const truckNeeds: { truck: any; needed: number }[] = [];
+  let totalKwhNeeded = 0;
+  const dieselNeeds: { truck: any; needed: number }[] = [];
+  const evNeeds: { truck: any; neededKwh: number; capKwh: number }[] = [];
 
   for (const t of parkedTrucks) {
     const model = TRUCK_MODELS[t.modelId] || { tankSize: 800 };
-    const curFuel = t.fluids?.fuel ?? model.tankSize;
-    const needed = Math.max(0, model.tankSize - curFuel);
-    if (needed > 0) {
-      totalLitersNeeded += needed;
-      truckNeeds.push({ truck: t, needed });
+    if (isElectricTruckModel(model)) {
+      const capKwh = getEvBatteryCapacityKwh(model);
+      const curKwh = t.fluids?.fuel ?? capKwh;
+      const neededKwh = Math.max(0, capKwh - curKwh);
+      if (neededKwh > 0) {
+        totalKwhNeeded += neededKwh;
+        evNeeds.push({ truck: t, neededKwh, capKwh });
+      }
+    } else {
+      const curFuel = t.fluids?.fuel ?? model.tankSize;
+      const needed = Math.max(0, model.tankSize - curFuel);
+      if (needed > 0) {
+        totalLitersNeeded += needed;
+        dieselNeeds.push({ truck: t, needed });
+      }
     }
   }
 
-  if (totalLitersNeeded <= 0) {
-    toast(`All ${parkedTrucks.length} tractors parked at ${hub.name} already have 100% full tanks!`, 'info');
+  if (totalLitersNeeded <= 0 && totalKwhNeeded <= 0) {
+    toast(`All ${parkedTrucks.length} tractors parked at ${hub.name} are already at 100% fuel/charge!`, 'info');
     return { refueledCount: 0, litersUsed: 0, cost: 0 };
   }
 
+  let servicedCount = 0;
+  let totalCashPaid = 0;
   let fromTank = 0;
-  let remainingNeeded = totalLitersNeeded;
+  let remainingDiesel = totalLitersNeeded;
 
-  if (facility.fuelLiters > 0) {
-    fromTank = Math.min(facility.fuelLiters, totalLitersNeeded);
-    facility.fuelLiters -= fromTank;
-    remainingNeeded -= fromTank;
-  }
+  if (totalLitersNeeded > 0) {
+    if (facility.fuelLiters > 0) {
+      fromTank = Math.min(facility.fuelLiters, totalLitersNeeded);
+      facility.fuelLiters -= fromTank;
+      remainingDiesel -= fromTank;
+    }
 
-  let stationCashPaid = 0;
-  if (remainingNeeded > 0) {
-    stationCashPaid = Math.round(remainingNeeded * 2.50);
-    if (S.money < stationCashPaid) {
-      // Revert tank usage if player can't afford commercial fallback
+    const retailDieselPrice = getRegionalRetailFuelPrice(hub.city, S);
+    const stationCashPaid = remainingDiesel > 0 ? Math.round(remainingDiesel * retailDieselPrice) : 0;
+    if (stationCashPaid > 0 && S.money < stationCashPaid) {
       facility.fuelLiters += fromTank;
-      toast(`Insufficient cash to top off fleet from commercial pumps. Need $${stationCashPaid.toLocaleString()}.`, 'err');
+      toast(`Insufficient cash to top off diesel fleet from commercial pumps. Need $${stationCashPaid.toLocaleString()}.`, 'err');
       return { refueledCount: 0, litersUsed: 0, cost: 0 };
     }
-    S.money -= stationCashPaid;
+    if (stationCashPaid > 0) {
+      recordTransaction(S, 'expense_fuel', -stationCashPaid, `Fleet Refuel (${hub.name}: ${Math.round(remainingDiesel)}L commercial)`);
+      totalCashPaid += stationCashPaid;
+    }
+
+    for (const item of dieselNeeds) {
+      const model = TRUCK_MODELS[item.truck.modelId] || { tankSize: 800 };
+      if (!item.truck.fluids) item.truck.fluids = { fuel: model.tankSize };
+      item.truck.fluids.fuel = model.tankSize;
+      servicedCount++;
+    }
   }
 
-  // Refuel all trucks to 100%
-  for (const item of truckNeeds) {
-    const model = TRUCK_MODELS[item.truck.modelId] || { tankSize: 800 };
-    if (!item.truck.fluids) item.truck.fluids = { fuel: model.tankSize };
-    item.truck.fluids.fuel = model.tankSize;
+  let evBlockedNoCharger = false;
+  if (totalKwhNeeded > 0) {
+    if ((facility.evChargingLevel || 0) >= 1) {
+      const depotRate = getHubElectricityRate(hubId);
+      const evCost = Math.round(totalKwhNeeded * depotRate);
+      if (S.money < evCost) {
+        toast(`Insufficient cash for hub EV charging (${Math.round(totalKwhNeeded)} kWh @ $${depotRate.toFixed(2)}/kWh = $${evCost}).`, 'err');
+      } else {
+        if (evCost > 0) {
+          recordTransaction(S, 'expense_fuel', -evCost, `Hub EV Fleet Charge (${hub.name}: ${Math.round(totalKwhNeeded)} kWh @ $${depotRate.toFixed(2)}/kWh)`);
+          totalCashPaid += evCost;
+        }
+        facility.evTotalKwhDispensed = (facility.evTotalKwhDispensed || 0) + Math.round(totalKwhNeeded);
+        for (const item of evNeeds) {
+          if (!item.truck.fluids) item.truck.fluids = { fuel: item.capKwh };
+          item.truck.fluids.fuel = item.capKwh;
+          servicedCount++;
+        }
+      }
+    } else {
+      evBlockedNoCharger = true;
+    }
   }
 
-  const msg = fromTank > 0 && stationCashPaid > 0
-    ? `Fleet Refueled: ${truckNeeds.length} tractors filled (${Math.round(fromTank)}L from Hub Tank + ${Math.round(remainingNeeded)}L commercial pump: -$${stationCashPaid.toLocaleString()}).`
-    : fromTank > 0
-    ? `Fleet Refueled: ${truckNeeds.length} tractors filled with ${Math.round(fromTank)}L from ${hub.name} Tank ($0 cash)!`
-    : `Fleet Refueled: ${truckNeeds.length} tractors filled at commercial pumps (-$${stationCashPaid.toLocaleString()}).`;
+  const parts: string[] = [];
+  if (dieselNeeds.length > 0) {
+    parts.push(`${dieselNeeds.length} diesel (${Math.round(fromTank)}L tank${remainingDiesel > 0 ? `, ${Math.round(remainingDiesel)}L pump` : ''})`);
+  }
+  if (evNeeds.length > 0 && !evBlockedNoCharger) {
+    parts.push(`${evNeeds.length} EV (+${Math.round(totalKwhNeeded)} kWh)`);
+  }
+  if (evBlockedNoCharger) {
+    parts.push(`${evNeeds.length} EV skipped (no Hub Charger built)`);
+  }
 
-  pushNote(S, msg, { title: 'TERMINAL FLEET REFUEL', type: 'ops' });
-  toast(msg, 'success');
+  const msg = `Terminal Service at ${hub.name}: ${parts.join(' · ')}${totalCashPaid > 0 ? ` (-$${totalCashPaid.toLocaleString()})` : ''}.`;
+  pushNote(S, msg, { title: 'TERMINAL FLEET SERVICE', type: 'ops' });
+  toast(msg, evBlockedNoCharger && dieselNeeds.length === 0 ? 'err' : 'success');
 
-  return { refueledCount: truckNeeds.length, litersUsed: totalLitersNeeded, cost: stationCashPaid };
+  return { refueledCount: servicedCount, litersUsed: totalLitersNeeded, cost: totalCashPaid };
 }
 
 export const OVERFLOW_HUB_PARKING_DAILY_FEE = 60;

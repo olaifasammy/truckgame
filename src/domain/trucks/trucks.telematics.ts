@@ -1,4 +1,5 @@
 import { TRUCK_MODELS } from './trucks.data';
+import { isElectricTruckModel } from './ev-charging';
 import { ensureJourney, isRepositioning, tankCapacity } from './trucks.journey';
 
 /** @deprecated Phases are now real timed stages on the job (see trucks.journey.ts). Kept so old imports compile. */
@@ -185,6 +186,7 @@ export function getTruckTelematics(
   // 2. Active job: read the journey state
   const a = activeJob;
   ensureJourney(a, truck, nowMs);
+  const isEv = isElectricTruckModel(model);
 
   const stage: string = a.stage;
   const repo = isRepositioning(a);
@@ -245,11 +247,19 @@ export function getTruckTelematics(
     stateIcon = '☕';
   } else if (stage === 'refueling') {
     state = 'refueling';
-    phase = 'En-Route Fueling Station';
-    stateLabel = 'HIGH-FLOW COMMERCIAL DIESEL REFUELING';
-    stateDescription = 'Stationed at an interstate travel plaza; bunkering ultra-low sulfur diesel and topping up DEF.';
-    stateBadgeColor = '#eab308';
-    stateIcon = '⛽';
+    if (isEv) {
+      phase = 'Megawatt Charging Station';
+      stateLabel = 'MEGAWATT EV FAST CHARGING (MCS)';
+      stateDescription = 'Connected to high-power MCS corridor charger; replenishing HV lithium battery pack.';
+      stateBadgeColor = '#38bdf8';
+      stateIcon = '⚡';
+    } else {
+      phase = 'En-Route Fueling Station';
+      stateLabel = 'HIGH-FLOW COMMERCIAL DIESEL REFUELING';
+      stateDescription = 'Stationed at an interstate travel plaza; bunkering ultra-low sulfur diesel and topping up DEF.';
+      stateBadgeColor = '#eab308';
+      stateIcon = '⛽';
+    }
   } else {
     const m = moveLabel[a.mode] || moveLabel.cruising;
     state = m[0];
@@ -320,7 +330,7 @@ export function getTruckTelematics(
     engineRpm,
     currentGear: dt.gear,
     fuelBurnRate,
-    fuelBurnUnit: moving ? 'L/100km' : 'L/h',
+    fuelBurnUnit: isEv ? (moving ? 'kWh/100km' : 'kW') : (moving ? 'L/100km' : 'L/h'),
     instantL100km: instL100,
     avgL100km: instL100,
     turboBoostBar,
@@ -351,7 +361,7 @@ export function getTruckTelematics(
 /**
  * Renders a standardized, modular driving state badge for UI components.
  */
-export function getDrivingStateBadge(state: DrivingState, compact: boolean = false): string {
+export function getDrivingStateBadge(state: DrivingState, compact: boolean = false, isElectric: boolean = false): string {
   const meta: Record<DrivingState, { label: string; icon: string; bg: string; border: string; text: string }> = {
     parking: { label: 'PARKED', icon: '🅿️', bg: 'rgba(148,163,184,0.12)', border: 'rgba(148,163,184,0.3)', text: '#94a3b8' },
     delivering: { label: 'DELIVERING', icon: '🚚', bg: 'rgba(251,191,36,0.12)', border: 'rgba(251,191,36,0.3)', text: '#fbbf24' },
@@ -362,7 +372,9 @@ export function getDrivingStateBadge(state: DrivingState, compact: boolean = fal
     slow_down: { label: 'SLOW DOWN', icon: '⚠️', bg: 'rgba(249,115,22,0.15)', border: 'rgba(249,115,22,0.4)', text: '#f97316' },
     braking: { label: 'BRAKING', icon: '🛑', bg: 'rgba(239,68,68,0.15)', border: 'rgba(239,68,68,0.4)', text: '#ef4444' },
     resting: { label: 'HOS REST', icon: '☕', bg: 'rgba(168,85,247,0.15)', border: 'rgba(168,85,247,0.4)', text: '#c084fc' },
-    refueling: { label: 'REFUELING', icon: '⛽', bg: 'rgba(234,179,8,0.15)', border: 'rgba(234,179,8,0.4)', text: '#fbbf24' },
+    refueling: isElectric
+      ? { label: 'CHARGING', icon: '⚡', bg: 'rgba(56,189,248,0.15)', border: 'rgba(56,189,248,0.4)', text: '#38bdf8' }
+      : { label: 'REFUELING', icon: '⛽', bg: 'rgba(234,179,8,0.15)', border: 'rgba(234,179,8,0.4)', text: '#fbbf24' },
     unloading: { label: 'UNLOADING', icon: '🏁', bg: 'rgba(56,189,248,0.15)', border: 'rgba(56,189,248,0.4)', text: '#38bdf8' }
   };
 

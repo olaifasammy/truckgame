@@ -124,13 +124,13 @@ export default {
         <div style="font-size:11px; font-weight:800; color:var(--gold); letter-spacing:1px; text-transform:uppercase;">
           LIVE BID AUCTIONS (${filteredAuctions.length})
         </div>
-        <div style="font-size:9px; font-family:monospace; color:var(--grn); font-weight:800;">
+        <div style="font-size:9px; font-family:var(--font-mono); color:var(--grn); font-weight:800;">
           ${quota.freeRemaining}/5 Free Dispatches
         </div>
       </div>
 
       ${filteredAuctions.length > 0 ? filteredAuctions.map((j: any) => renderAuctionCard(S, j)).join('') : `
-        <div style="background:#0e1320; border:1px solid #1e2638; border-radius:10px; padding:24px; text-align:center; color:var(--mu); font-size:11px; font-family:monospace;">
+        <div style="background:var(--s1); border:1px solid var(--line); border-radius:10px; padding:24px; text-align:center; color:var(--mu); font-size:11px; font-family:var(--font-mono);">
           NO LIVE BID AUCTIONS IN THIS SECTOR RIGHT NOW. REGULAR FREIGHT IS MANAGED PER HUB IN YOUR GARAGE.
         </div>
       `}
