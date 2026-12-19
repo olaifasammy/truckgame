@@ -177,7 +177,7 @@ export function getDispatchEligibilityError(
   }
 
   // Electric Truck Range & Megawatt Charging Station (MCS) Feasibility
-  const evPlan = evaluateEvRoutePlan(truck, job.from, job.to, job.km || 0, job.weight || 15, state);
+  const evPlan = evaluateEvRoutePlan(state, truck, job.from, job.to, job.km || 0, job.weight || 15);
   if (!evPlan.canComplete && evPlan.reason) {
     return evPlan.reason;
   }

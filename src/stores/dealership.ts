@@ -13,6 +13,7 @@ export let activeChassisFilter: string = 'all';
 export let selectedModelKey: string | null = null;
 export let configQuantity = 1;
 export let configTrailer: TrailerType | 'none' = 'none';
+export let configColor: string | null = null;
 export let configRegion: RegionName | null = null;
 export let configDestination = 'LAGOS';
 export let selectedTrailerHubId: string | null = null;
@@ -68,6 +69,7 @@ action('inspect-truck', d => {
   selectedModelKey = (d as any).model;
   configQuantity = 1;
   configTrailer = 'none'; // Default to Bobtail to prevent accidental purchases
+  configColor = null;
   buyConfirm = false;
   if (buyConfirmTimeout) clearTimeout(buyConfirmTimeout);
   
@@ -147,6 +149,22 @@ action('config-trailer', d => {
   refresh();
 });
 
+action('config-color', d => {
+  const c = (d as any).color;
+  configColor = c ? String(c) : null;
+  (window as any).__forceRender = true;
+  refresh();
+});
+
+action('config-color-custom', d => {
+  const c = (d as any).value;
+  if (c) {
+    configColor = String(c);
+    (window as any).__forceRender = true;
+    refresh();
+  }
+});
+
 action('config-dest', d => {
   configDestination = (d as any).value;
   buyConfirm = false;
@@ -184,7 +202,7 @@ action('execute-batch-buy', () => {
   if (buyConfirmTimeout) clearTimeout(buyConfirmTimeout);
   buyConfirm = false;
 
-  buyTruckBatch(selectedModelKey, tType, configQuantity, configDestination);
+  buyTruckBatch(selectedModelKey, tType, configQuantity, configDestination, configColor || undefined);
   selectedModelKey = null;
   refresh();
 });
@@ -201,6 +219,7 @@ export default {
     selectedModelKey,
     configQuantity,
     configTrailer,
+    configColor,
     configRegion,
     configDestination,
     selectedTrailerHubId,

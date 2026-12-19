@@ -136,4 +136,22 @@ describe('Driver Simulation (Phase 4 Mileage Pay & Regional Permits)', () => {
     // At least some candidates refreshed
     assert.notDeepEqual(S.pool, initialPool);
   });
+
+  it('does not spam low-morale fuel-siphoning incidents on rapid simulation ticks', () => {
+    const busyLowMoraleDriver: any = { id: 99, name: 'Rajesh Yang', morale: 5, stress: 80 };
+    const simState: any = {
+      money: 50000,
+      fleet: [{ id: 1, status: 'busy', driverId: 99 }],
+      drivers: [busyLowMoraleDriver],
+      notes: []
+    };
+
+    // Simulate 100 rapid 5-second ticks (~0.000058 days each)
+    for (let i = 0; i < 100; i++) {
+      processDriverLifecycleTick(simState, 0.000058);
+    }
+
+    const siphonNotes = simState.notes.filter((n: any) => String(n.msg || '').includes('siphoned fuel'));
+    assert.ok(siphonNotes.length <= 1, `Expected at most 1 incident across 100 rapid ticks, got ${siphonNotes.length}`);
+  });
 });

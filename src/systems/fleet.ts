@@ -3,19 +3,21 @@ import { set } from '../core/store';
 import { toast } from '../core/ui';
 import { TRUCK_MODELS, TRAILERS, TRAILER_PRICES } from '../domain/trucks/trucks.data';
 import { TrailerType } from '../domain/trucks/trucks.types';
-import { stats, distKm, tripMs, applyWear, syncUsage } from './calc';
+import { stats, distKm, tripMs, applyWear, syncUsage, getRouteEnv } from './calc';
 import { pushNote } from './notify';
 import { processScheduledRepair } from './maintenance';
 import { disc } from './perks';
 import { slots } from './offices';
 import { createTruck } from '../domain/trucks/trucks.physics';
 import { LOCATIONS } from '../data/world';
-import { getHubFacilityForCity, getHubBerthOccupancy, OVERFLOW_HUB_PARKING_DAILY_FEE, getHubFacility, canStoreTrailerInHub } from '../domain/hubs/hub-facility';
+import { getHubFacilityForCity, getHubBerthOccupancy, OVERFLOW_HUB_PARKING_DAILY_FEE, getHubFacility, canStoreTrailerInHub, isCityUnlockedHub } from '../domain/hubs/hub-facility';
 
 import { recordTransaction, LedgerCategory } from '../core/ledger';
 import { getRegionalRetailFuelPrice } from '../domain/economy/fuel-market';
 import { VehicleMaintenance } from '../domain/trucks/maintenance';
+import { initJourney } from '../domain/trucks/trucks.journey';
 import {
+  evaluateEvRoutePlan,
   getCityChargingAccess,
   getEvBatteryCapacityKwh,
   isElectricTruckModel
@@ -201,11 +203,23 @@ export function transportInfo(S: any, t: any, city: string) {
   const locFrom = LOCATIONS[t.loc];
   const locTo = LOCATIONS[city];
   const isCrossContinent = locFrom && locTo && locFrom.region !== locTo.region;
+
+  const model = TRUCK_MODELS[t.modelId];
+  const isEv = isElectricTruckModel(model);
+  let insufficientFuel = (t.fluids?.fuel ?? 0) < fuelNeeded;
+
+  if (isEv) {
+    const evPlan = evaluateEvRoutePlan(S, t, t.loc, city, km, 0);
+    const destCanChargeOrHub = getCityChargingAccess(city, S).canCharge || isCityUnlockedHub(S, city);
+    // Allow EVs to relocate along MCS corridors or back to an owned hub / MCS terminal
+    // (en-route MCS or roadside mobile rescue charging handles low-SoC recovery)
+    insufficientFuel = !evPlan.canComplete && !destCanChargeOrHub;
+  }
   
   const why = t.status !== 'idle' ? 'busy' 
     : isCrossContinent ? 'region'
     : !t.driverId ? 'driver' 
-    : t.fluids.fuel < fuelNeeded ? 'fuel' 
+    : insufficientFuel ? 'fuel' 
     : avgHealth < 20 ? 'cond' : null;
   return { km, fuel: fuelNeeded, ms: tripMs(km, st.topSpeed), why };
 }
@@ -225,7 +239,7 @@ export const transport = (id: number, city: string) => set(S => {
   const st = stats(S, t);
   const duration = tripMs(i.km, st.topSpeed);
   
-  S.active.push({ 
+  const moveLeg: any = { 
     id: S.nextId++, 
     kind: 'move', 
     cargo: 'Repositioning', 
@@ -236,8 +250,12 @@ export const transport = (id: number, city: string) => set(S => {
     pay: 0, 
     truck: id, 
     start: now, 
-    end: now + duration 
-  });
+    end: now + duration,
+    env: getRouteEnv(t.loc, city, 0, i.km, now, S.simulationDay || 1),
+    simDay: S.simulationDay || 1
+  };
+  initJourney(moveLeg, t, now);
+  S.active.push(moveLeg);
   
   t.status = 'busy';
   toast(`Dispatching Unit #${id} deadhead to ${city}...`);
@@ -257,7 +275,7 @@ export const onTruckArrival = (S: any, truckId: number) => {
   processScheduledRepair(S, truckId);
 };
 
-export const buyTruckBatch = (modelId: string, trailerType: TrailerType | null, quantity: number, destinationCity: string) => {
+export const buyTruckBatch = (modelId: string, trailerType: TrailerType | null, quantity: number, destinationCity: string, color?: string) => {
   set(S => {
     const m = TRUCK_MODELS[modelId];
     if (!m) return toast('Invalid model');
@@ -278,6 +296,7 @@ export const buyTruckBatch = (modelId: string, trailerType: TrailerType | null, 
       const truck = newTruck(S, modelId, trailerType, destinationCity);
       truck.status = 'delivering';
       truck.availableAt = arrivalTime;
+      if (color) truck.color = color;
       S.fleet.push(truck);
     }
 

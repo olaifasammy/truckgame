@@ -396,7 +396,7 @@ export function renderTruckCard(S: GameState, t: Truck, viewState: TruckCardView
 
       ${open ? `
         <div style="margin-top:14px; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px; position:relative; min-height:80px; display:flex; align-items:center; justify-content:center;">
-          ${getTruckSilhouetteSvg(m, 'var(--gold)', m.axle, t.trailer, undefined, t.status === 'busy')}
+          ${getTruckSilhouetteSvg(m, 'var(--gold)', m.axle, t.trailer, t.color, t.status === 'busy')}
         </div>
 
         <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin-top:12px;">

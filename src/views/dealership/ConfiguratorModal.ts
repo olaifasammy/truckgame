@@ -6,6 +6,17 @@ import { getManufacturerLogoSvg } from '../../domain/trucks/trucks.logos';
 import { isRegionUnlocked, getOwnedHubsInRegion, RegionName } from '../../domain/logistics/network';
 import { slots } from '../../systems/offices';
 
+const FLEET_PAINT_SWATCHES = [
+  { name: 'Arctic White', hex: '#e2e8f0' },
+  { name: 'Obsidian Black', hex: '#1e293b' },
+  { name: 'Crimson Red', hex: '#b91c1c' },
+  { name: 'Royal Blue', hex: '#1d4ed8' },
+  { name: 'Emerald Green', hex: '#047857' },
+  { name: 'Sunset Gold', hex: '#d97706' },
+  { name: 'Burnt Orange', hex: '#c2410c' },
+  { name: 'Gunmetal Slate', hex: '#475569' }
+];
+
 export function renderConfiguratorModal(
   S: any, 
   selectedModelKey: string | null,
@@ -13,6 +24,7 @@ export function renderConfiguratorModal(
   config: {
     quantity: number,
     trailer: TrailerType | 'none',
+    color: string | null,
     region: RegionName | null,
     destination: string,
     buyConfirm: boolean
@@ -45,7 +57,49 @@ export function renderConfiguratorModal(
 
         <!-- Vehicle Blueprint Graphic (Connected Rig or Bobtail) -->
         <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 14px; margin-bottom:14px; min-height:68px; display:flex; align-items:center; justify-content:center;">
-          ${getTruckSilhouetteSvg(inspectedModel, 'var(--gold)', inspectedModel.axle, config.trailer)}
+          ${getTruckSilhouetteSvg(inspectedModel, 'var(--gold)', inspectedModel.axle, config.trailer, config.color || undefined)}
+        </div>
+
+        <!-- Cab Paint & Fleet Livery Selector -->
+        <div style="margin-bottom:14px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <span style="font-size:10px; font-weight:800; color:var(--tx); text-transform:uppercase; letter-spacing:0.5px;">Cab Paint &amp; Fleet Livery</span>
+            <span style="font-size:9px; font-family:var(--font-mono); color:var(--mu);">
+              ${config.color ? (FLEET_PAINT_SWATCHES.find(s => s.hex.toLowerCase() === config.color?.toLowerCase())?.name || config.color.toUpperCase()) : 'OEM Factory Standard'}
+            </span>
+          </div>
+          <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 10px;">
+            <button
+              type="button"
+              data-act="config-color"
+              data-color=""
+              title="OEM Factory Standard"
+              style="height:24px; padding:0 8px; border-radius:6px; font-size:9px; font-weight:800; cursor:pointer; background:var(--s1); color:var(--tx); border:${!config.color ? '2px solid var(--gold)' : '1px solid var(--line)'};"
+            >OEM</button>
+            ${FLEET_PAINT_SWATCHES.map(swatch => {
+              const selected = config.color?.toLowerCase() === swatch.hex.toLowerCase();
+              return `
+                <button
+                  type="button"
+                  data-act="config-color"
+                  data-color="${swatch.hex}"
+                  title="${swatch.name}"
+                  aria-label="Paint color ${swatch.name}"
+                  style="width:24px; height:24px; border-radius:6px; background:${swatch.hex}; cursor:pointer; padding:0; border:${selected ? '2px solid var(--gold)' : '1px solid rgba(148,163,184,0.45)'}; box-shadow:${selected ? '0 0 0 2px rgba(245,158,11,0.3)' : 'none'};"
+                ></button>
+              `;
+            }).join('')}
+            <label title="Custom Paint Color" style="margin-left:auto; display:inline-flex; align-items:center; gap:5px; cursor:pointer; font-size:9px; font-weight:700; color:var(--mu);">
+              <span>CUSTOM</span>
+              <input
+                type="color"
+                data-act="config-color-custom"
+                value="${config.color || '#2b4a6f'}"
+                aria-label="Custom cab paint color"
+                style="width:26px; height:24px; border:1px solid var(--line); border-radius:6px; background:transparent; padding:0; cursor:pointer;"
+              />
+            </label>
+          </div>
         </div>
 
         <!-- 1. Trailer Attachment Specification -->

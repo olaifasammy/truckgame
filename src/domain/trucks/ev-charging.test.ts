@@ -11,6 +11,8 @@ import {
 import { TRUCK_MODELS } from './trucks.data';
 import { fuelPer100km } from '../simulation/physics';
 import { createTruck } from './trucks.physics';
+import { getDispatchEligibilityError } from '../dispatch/validation';
+import { transportInfo } from '../../systems/fleet';
 import {
   bulkRefuelHubFleet,
   ensureHubFacilities,
@@ -157,5 +159,40 @@ describe('Electric Trucks & Hub EV Charging Stations', () => {
     assert.equal(plan.isElectric, true);
     assert.equal(plan.canComplete, true);
     assert.ok(plan.chargingStops >= 1);
+  });
+
+  it('allows low-battery EV truck at a non-hub city to relocate to an owned hub and enforces EV range on dispatch', () => {
+    const evTruck = {
+      ...createTruck(20, 'merc_eactros_600', 'eActros-Reloc', 'KUMASI', 'curtain'),
+      driverId: 1,
+      fluids: { fuel: 25, oil: 0, coolant: 100, adBlue: 0, transmissionOil: 100 },
+      components: { engine: { health: 100 }, gearbox: { health: 100 }, brakes: { health: 100 }, tires: { health: 100 } }
+    };
+    const S: any = {
+      depots: ['hub_abidjan'],
+      licenses: ['Africa'],
+      trailers: ['curtain'],
+      drivers: [{ id: 1, name: 'Test Driver', status: 'idle', fatigue: 0, certs: [], region: 'Africa' }],
+      fleet: [evTruck],
+      hubFacilities: {}
+    };
+
+    // Relocating from non-hub/non-MCS KUMASI to owned hub ABIDJAN must NOT fail with 'fuel'
+    const moveInfo = transportInfo(S, evTruck, 'ABIDJAN');
+    assert.equal(moveInfo.why, null);
+
+    // Dispatching an EV on a route exceeding its range with no MCS corridor must be blocked
+    const longNonMcsJob: any = {
+      id: 999,
+      from: 'KUMASI',
+      to: 'TAMALE',
+      km: 900,
+      weight: 20,
+      trailer: 'curtain',
+      cargo: 'general'
+    };
+    // Put truck at KUMASI with low battery and no MCS in KUMASI or TAMALE
+    const dispatchErr = getDispatchEligibilityError(S, evTruck, longNonMcsJob, S.drivers[0]);
+    assert.ok(dispatchErr && dispatchErr.includes('EV Range Exceeded'), `Expected EV range error, got: ${dispatchErr}`);
   });
 });

@@ -16,6 +16,7 @@ export function renderDealership(S: any, state: any) {
     selectedModelKey,
     configQuantity,
     configTrailer,
+    configColor,
     configRegion,
     configDestination,
     selectedTrailerHubId,
@@ -135,6 +136,7 @@ export function renderDealership(S: any, state: any) {
       ${renderConfiguratorModal(S, selectedModelKey, inspectedModel, {
         quantity: configQuantity,
         trailer: configTrailer,
+        color: configColor ?? null,
         region: configRegion,
         destination: configDestination,
         buyConfirm: buyConfirm

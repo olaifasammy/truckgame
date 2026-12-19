@@ -108,14 +108,21 @@ export function processDriverLifecycleTick(S: any, daysElapsed: number): { resig
       }
     }
 
-    // Low morale consequences: Fuel Theft & Careless Delays
-    if ((drv.morale ?? 80) < 30 && S.money > 2000) {
-      const siphoned = Math.round(180 + Math.random() * 220);
-      S.money = Math.max(0, S.money - siphoned);
-      pushNote(S, `⚠️ ${drv.name} (Morale: ${Math.round(drv.morale)}%) siphoned fuel / incurred unapproved expense (-$${siphoned}).`, {
-        title: 'DISGRUNTLED DRIVER INCIDENT',
-        type: 'alert'
-      });
+    // Low morale consequences: Fuel Theft & Careless Delays (at most once per simulation day per driver, scaled by daysElapsed)
+    if ((drv.incidentCooldownDays || 0) > 0) {
+      drv.incidentCooldownDays = Math.max(0, drv.incidentCooldownDays - daysElapsed);
+    }
+    if ((drv.morale ?? 80) < 30 && S.money > 2000 && (drv.incidentCooldownDays || 0) <= 0) {
+      const incidentChance = Math.min(0.25, 0.20 * daysElapsed);
+      if (Math.random() < incidentChance) {
+        const siphoned = Math.round(180 + Math.random() * 220);
+        S.money = Math.max(0, S.money - siphoned);
+        drv.incidentCooldownDays = 1;
+        pushNote(S, `⚠️ ${drv.name} (Morale: ${Math.round(drv.morale)}%) siphoned fuel / incurred unapproved expense (-$${siphoned}).`, {
+          title: 'DISGRUNTLED DRIVER INCIDENT',
+          type: 'alert'
+        });
+      }
     }
 
     // Idle driver quits if morale collapses to <= 15
