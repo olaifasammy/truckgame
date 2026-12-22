@@ -577,7 +577,7 @@ export function renderExchangeTab(S: any) {
           <!-- Telemetry Banner & Substation Power Box -->
           <div style="background:var(--bg); border:1px solid var(--line); border-radius:10px; overflow:hidden;">
             
-            <div style="padding:10px 14px; border-bottom:1px solid var(--line); background:linear-gradient(135deg, #ffffff 0%, #f0fdfa 100%); display:flex; justify-content:space-between; align-items:center;">
+            <div style="padding:10px 14px; border-bottom:1px solid var(--line); background:linear-gradient(135deg, var(--s1) 0%, var(--s2) 100%); display:flex; justify-content:space-between; align-items:center;">
               <div>
                 <span style="font-size:9px; color:${miningStats.activeSubsCount > 0 ? 'var(--grn)' : 'var(--mu)'}; font-weight:900;">
                   ${miningStats.activeSubsCount > 0 ? '🟢 LIVE OPERATIONAL' : '⚪ FARM IDLE'}

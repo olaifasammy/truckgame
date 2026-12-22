@@ -12,8 +12,10 @@ import network from './network';
 import dispatch from './dispatch';
 import copilot from './copilot';
 import government from './government';
+import townhall from './townhall';
+import settings from './settings';
 import devtools from './devtools';
 
-[home, garage, dispatch, company, network, finance, government, store, rankings, repair, drivers, notifications, copilot, devtools].forEach(register);
+[home, garage, dispatch, company, network, finance, government, townhall, settings, store, rankings, repair, drivers, notifications, copilot, devtools].forEach(register);
 
 

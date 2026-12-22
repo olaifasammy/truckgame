@@ -91,8 +91,8 @@ action('map-pan', d => {
 
 export default {
   id: 'home',
-  icon: 'briefcase',
-  label: 'Jobs',
+  icon: 'home',
+  label: 'Dashboard',
   render: (S: any) => {
     // Re-render modal overlays if active
     if (activeAuctionModalId !== null) {
@@ -102,41 +102,10 @@ export default {
       setTimeout(() => renderSelectorOverlay(S), 0);
     }
 
-    const currentRegion = homeState.selectedRegion;
-    const allAuctions = S.auctions || [];
-
-    // Filter by region if a specific region is active
-    const filteredAuctions = allAuctions.filter((a: any) => {
-      if (currentRegion === 'All') return true;
-      const locFrom = LOCATIONS[a.from];
-      const locTo = LOCATIONS[a.to];
-      return locFrom?.region === currentRegion || locTo?.region === currentRegion;
-    });
-
-    const quota = getDailyBidDispatchQuota(S);
-
     return `
       ${renderOnboardingBanner(S)}
       ${renderMap(S)}
-
-      <!-- Live Bidding & Reverse Freight Auctions Section -->
-      <div id="auctions-section" class="sec" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:6px;">
-        <div style="font-size:11px; font-weight:800; color:var(--gold); letter-spacing:1px; text-transform:uppercase;">
-          LIVE BID AUCTIONS (${filteredAuctions.length})
-        </div>
-        <div style="font-size:9px; font-family:var(--font-mono); color:var(--grn); font-weight:800;">
-          ${quota.freeRemaining}/5 Free Dispatches
-        </div>
-      </div>
-
-      ${filteredAuctions.length > 0 ? filteredAuctions.map((j: any) => renderAuctionCard(S, j)).join('') : `
-        <div style="background:var(--s1); border:1px solid var(--line); border-radius:10px; padding:24px; text-align:center; color:var(--mu); font-size:11px; font-family:var(--font-mono);">
-          NO LIVE BID AUCTIONS IN THIS SECTOR RIGHT NOW. REGULAR FREIGHT IS MANAGED PER HUB IN YOUR GARAGE.
-        </div>
-      `}
-
       ${renderTelematicsOverlay(S)}
-      <div style="height:20px;"></div>
     `;
   }
 };

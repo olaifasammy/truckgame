@@ -393,7 +393,7 @@ export function renderCollateralLoanDesk(S: any, assetId: string): string {
   const activeLoans: any[] = S.cryptoLoans || [];
 
   return `
-    <div style="background:linear-gradient(135deg, #ffffff 0%, #f0fdfa 100%); border:1px solid rgba(14,165,233,0.3); border-radius:10px; padding:14px;">
+    <div style="background:linear-gradient(135deg, var(--s1) 0%, var(--s2) 100%); border:1px solid rgba(59,130,246,0.35); border-radius:10px; padding:14px;">
       <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:8px;">
         <div>
           <div style="font-size:8px; color:var(--blu); font-weight:800; text-transform:uppercase;">CREDIT FACILITY</div>

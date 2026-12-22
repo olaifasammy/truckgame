@@ -50,7 +50,7 @@ export function renderInsuranceTab(S: any): string {
     <div style="display:flex; flex-direction:column; gap:14px;">
 
       <!-- Underwriting & Risk Summary -->
-      <div style="background:linear-gradient(135deg, #ffffff 0%, var(--bg) 100%); border:1px solid var(--line); border-radius:12px; padding:14px;">
+      <div style="background:linear-gradient(135deg, var(--s1) 0%, var(--bg) 100%); border:1px solid var(--line); border-radius:12px; padding:14px;">
         <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
           <div>
             <div style="font-size:9px; font-weight:900; color:var(--gold); letter-spacing:1.2px; text-transform:uppercase;">COMMERCIAL CARRIER UNDERWRITING</div>

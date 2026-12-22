@@ -137,7 +137,7 @@ export default {
     const pendingTrailersCount = (S.pendingTrailers || []).length;
 
     return `
-      <div class="profile-wrap" style="position:relative; background:linear-gradient(180deg, #ffffff 0%, #f2f6fa 100%); border-bottom:1px solid var(--line); padding:28px 16px 20px; text-align:center;">
+      <div class="profile-wrap" style="position:relative; background:linear-gradient(180deg, var(--s1) 0%, var(--bg) 100%); border-bottom:1px solid var(--line); padding:28px 16px 20px; text-align:center;">
         <button
           type="button"
           data-act="tab"
@@ -206,7 +206,7 @@ export default {
       </div>
 
       <!-- MINISTRY OF TRANSPORT & REGULATORY AFFAIRS QUICK HUB BANNER -->
-      <div class="card" style="margin: 0 14px 14px; padding: 12px 14px; background: linear-gradient(135deg, #ffffff 0%, #f0fdfa 100%); border: 1px solid rgba(245,158,11,0.3); border-radius: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+      <div class="card" style="margin: 0 14px 14px; padding: 12px 14px; background: linear-gradient(135deg, var(--s1) 0%, var(--s2) 100%); border: 1px solid rgba(255,215,0,0.3); border-radius: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
         <div style="display:flex; align-items:center; gap:10px;">
           <div style="font-size:22px;">🏛️</div>
           <div>
@@ -224,7 +224,7 @@ export default {
         const aiState = S.aiState || {};
         const isSubActive = !!(aiState.subscriptionActive && Date.now() < (aiState.expiresTimestamp || 0));
         return `
-          <div class="card" style="margin: 0 14px 14px; padding: 14px; background: linear-gradient(135deg, #ffffff 0%, #f0fdfa 100%); border: 1px solid var(--gold); border-radius: 12px; display: flex; flex-direction: column; gap: 10px;">
+          <div class="card" style="margin: 0 14px 14px; padding: 14px; background: linear-gradient(135deg, var(--s1) 0%, var(--s2) 100%); border: 1px solid var(--gold); border-radius: 12px; display: flex; flex-direction: column; gap: 10px;">
             <div style="display:flex; justify-content:space-between; align-items:center;">
               <div style="display:flex; align-items:center; gap:8px;">
                 <div style="width:34px; height:34px; border-radius:8px; background:rgba(59,130,246,0.15); border:1px solid rgba(59,130,246,0.3); color:var(--blu); display:grid; place-items:center;">
@@ -423,9 +423,9 @@ export default {
           </div>
 
           <!-- 2. Global Network & Regional Hubs Gateway Card -->
-          <div class="card" style="padding:10px 12px; margin:0; background:linear-gradient(135deg, #ffffff, #f0fdfa); border:1px solid var(--gold); border-radius:10px; display:flex; justify-content:space-between; align-items:center; gap:8px; cursor:pointer;" data-act="tab" data-id="network">
+          <div class="card" style="padding:10px 12px; margin:0; background:linear-gradient(135deg, var(--s1), var(--s2)); border:1px solid var(--gold); border-radius:10px; display:flex; justify-content:space-between; align-items:center; gap:8px; cursor:pointer;" data-act="tab" data-id="network">
             <div style="display:flex; align-items:center; gap:9px; min-width:0;">
-              <div style="width:28px; height:28px; background:var(--gold); color:#ffffff; border-radius:6px; display:grid; place-items:center; font-size:14px; flex-shrink:0;">
+              <div style="width:28px; height:28px; background:var(--gold); color:#0b1120; border-radius:6px; display:grid; place-items:center; font-size:14px; flex-shrink:0;">
                 ${ic('globe')}
               </div>
               <div style="min-width:0;">

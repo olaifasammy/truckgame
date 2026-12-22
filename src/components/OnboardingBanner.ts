@@ -31,7 +31,7 @@ export function renderOnboardingBanner(S: any): string {
   const progressPct = step3Done ? 100 : step2Done ? 66 : step1Done ? 33 : 0;
 
   return `
-    <section aria-label="First Run Mission" style="background:linear-gradient(135deg, #ffffff, #f0fdfa); border:1px solid rgba(13,148,136,0.38); border-radius:12px; padding:14px; margin:0 0 12px; box-shadow:0 6px 20px rgba(10,45,70,0.08);">
+    <section aria-label="First Run Mission" style="background:linear-gradient(135deg, var(--s1), var(--s2)); border:1px solid rgba(255,215,0,0.38); border-radius:12px; padding:14px; margin:0 0 12px; box-shadow:var(--shadow-md);">
       <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:10px;">
         <div>
           <div style="font-size:11px; font-weight:900; color:var(--gold); letter-spacing:0.8px; text-transform:uppercase;">

@@ -7,7 +7,7 @@ import { TRAILER_CATALOG } from '../../data/dealership.data';
 export function renderTrailerDepot(S: any, selectedTrailerHubId: string | null) {
   return `
     <!-- Hazmat Consignor Supplied Information Notice -->
-    <div style="background:linear-gradient(135deg, #ffffff 0%, #fef2f2 100%); border:1px solid rgba(220,38,38,0.3); border-radius:10px; padding:12px 16px; margin-bottom:14px;">
+    <div style="background:linear-gradient(135deg, var(--s1) 0%, rgba(239,68,68,0.12) 100%); border:1px solid rgba(239,68,68,0.35); border-radius:10px; padding:12px 16px; margin-bottom:14px;">
       <div style="display:flex; align-items:flex-start; gap:12px;">
         <span style="font-size:22px; flex-shrink:0;">☣️</span>
         <div>

@@ -5,7 +5,7 @@ import './app.css'; // Consolidated Navy/Camel/Green theme
 import { load, get, set, subscribe, reset } from './core/store';
 import { $, toast } from './core/ui';
 import { find } from './core/router';
-import authView from './views/auth';
+import welcomeView, { setWelcomeDismissHandler } from './views/welcome';
 import './views/index';
 import * as header from './ui/header';
 import * as nav from './ui/nav';
@@ -49,23 +49,33 @@ try {
 
 (window as any).__getStore = get;
 
+// Hardware Back / Swipe-Back Handler: return from any subpage to Dashboard, or close app on Dashboard
+const tabHistory: string[] = [];
+(window as any).__handleHardwareBack = (): boolean => {
+  const st = get();
+  if (!st || !st.isAuthenticated || splashActive || welcomeActive) return false;
+  if (st.tab && st.tab !== 'home') {
+    const prev = tabHistory.pop();
+    const target = prev && prev !== st.tab ? prev : 'home';
+    set((s) => {
+      s.tab = target;
+    });
+    return true;
+  }
+  return false; // On Dashboard ('home'), let MainActivity finish() the app
+};
+
 let lastRenderedTab = '';
 let lastViewHtml = '';
 let lastWidgetHtml = '';
 let lastRenderTime = 0;
-let isPopStateNav = false;
+let splashActive = true;
+let welcomeActive = true;
 
-if (!history.state) {
-  history.replaceState({ tab: S.tab || 'company' }, '', `#${S.tab || 'company'}`);
-}
-
-window.addEventListener('popstate', (e) => {
-  const targetTab = e.state?.tab || 'company';
-  isPopStateNav = true;
-  set(st => {
-    st.tab = targetTab;
-  });
-  isPopStateNav = false;
+setWelcomeDismissHandler(() => {
+  welcomeActive = false;
+  (window as any).__forceRender = true;
+  renderApp(get());
 });
 
 function renderApp(st: any) {
@@ -79,27 +89,50 @@ function renderApp(st: any) {
     if (!force && now - lastRenderTime < 50 && lastRenderedTab === st.tab) return;
     lastRenderTime = now;
 
-    if (!st.isAuthenticated) {
-      const authHtml = authView.render(st);
-      if (lastRenderedTab !== 'auth' || lastViewHtml !== authHtml || force) {
-        viewEl.innerHTML = authHtml;
-        lastViewHtml = authHtml;
+    const appEl = $('app');
+    const headerEl = $('header');
+    const navEl = $('nav');
+
+    if (splashActive) {
+      if (appEl) appEl.classList.add('no-chrome');
+      if (headerEl) headerEl.style.display = 'none';
+      if (navEl) navEl.style.display = 'none';
+      const splashHtml = welcomeView.renderSplash();
+      if (lastRenderedTab !== 'splash' || lastViewHtml !== splashHtml || force) {
+        viewEl.innerHTML = splashHtml;
+        lastViewHtml = splashHtml;
       }
-      lastRenderedTab = 'auth';
+      lastRenderedTab = 'splash';
       return;
     }
 
-    const headerEl = $('header');
-    const navEl = $('nav');
+    if (welcomeActive || (!st.isAuthenticated && !st.hasOnboarded)) {
+      if (appEl) appEl.classList.add('no-chrome');
+      if (headerEl) headerEl.style.display = 'none';
+      if (navEl) navEl.style.display = 'none';
+      const welcomeHtml = welcomeView.render(st);
+      if (lastRenderedTab !== 'welcome' || lastViewHtml !== welcomeHtml || force) {
+        viewEl.innerHTML = welcomeHtml;
+        lastViewHtml = welcomeHtml;
+      }
+      lastRenderedTab = 'welcome';
+      return;
+    }
+
+    if (appEl) appEl.classList.remove('no-chrome');
     if (headerEl) { headerEl.style.display = 'flex'; header.render(st); }
     if (navEl) { navEl.style.display = 'flex'; nav.render(st); }
 
     const targetTab = st.tab || 'company';
-    const view = find(targetTab && find(targetTab) ? targetTab : 'company');
-    
-    if (!isPopStateNav && lastRenderedTab && lastRenderedTab !== targetTab) {
-      history.pushState({ tab: targetTab }, '', `#${targetTab}`);
+    if (lastRenderedTab && lastRenderedTab !== targetTab && lastRenderedTab !== 'splash' && lastRenderedTab !== 'welcome') {
+      if (targetTab === 'home') {
+        tabHistory.length = 0;
+      } else if (tabHistory[tabHistory.length - 1] !== lastRenderedTab) {
+        tabHistory.push(lastRenderedTab);
+        if (tabHistory.length > 10) tabHistory.shift();
+      }
     }
+    const view = find(targetTab && find(targetTab) ? targetTab : 'company');
     
     // Prevent view re-render disruption if user is actively typing in an input, textarea, or select
     const activeEl = document.activeElement;
@@ -185,11 +218,18 @@ function renderApp(st: any) {
 subscribe(st => renderApp(st));
 
 try {
-  // Initial render trigger
+  // Initial render trigger (shows splash screen first)
   renderApp(S);
 
+  // Transition out of splash screen into Welcome or Command Center
+  setTimeout(() => {
+    splashActive = false;
+    (window as any).__forceRender = true;
+    renderApp(get());
+  }, 1500);
+
   // Welcome & Offline Catchup logic
-  if (S.isAuthenticated) {
+  if (S.isAuthenticated || S.hasOnboarded) {
     const lastActiveStr = localStorage.getItem('last_active');
     const now = Date.now();
     

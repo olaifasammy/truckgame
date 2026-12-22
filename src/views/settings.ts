@@ -1,0 +1,196 @@
+import { get, set, refresh, reset } from '../core/store';
+import { action, toast } from '../core/ui';
+import { ic } from '../core/icons';
+import { homeState } from './home/state';
+
+function ensureSettings(S: any) {
+  if (!S.settings) {
+    S.settings = {
+      mapMode: '2d',
+      soundEnabled: true,
+      telemetryLive: true,
+      autoSave: true,
+      distanceUnit: 'km',
+    };
+  }
+  return S.settings;
+}
+
+action('settings-back', () => {
+  set((S) => {
+    S.tab = 'home';
+  });
+});
+
+action('settings-map-mode', (d) => {
+  const mode = (d as any).mode;
+  if (mode !== '2d' && mode !== 'city' && mode !== 'globe') return;
+  set((S) => {
+    const st = ensureSettings(S);
+    st.mapMode = mode;
+    homeState.mapViewMode = mode;
+  });
+  toast(
+    mode === '2d'
+      ? 'Map set to 2D City Canvas (Fast)'
+      : mode === 'city'
+        ? 'Map set to 3D City Hub'
+        : 'Map set to 3D Satellite Globe',
+    'success'
+  );
+  refresh();
+});
+
+action('settings-toggle', (d) => {
+  const key = (d as any).key as string;
+  set((S) => {
+    const st = ensureSettings(S);
+    st[key] = !st[key];
+  });
+  refresh();
+});
+
+action('settings-unit', (d) => {
+  const unit = (d as any).unit === 'mi' ? 'mi' : 'km';
+  set((S) => {
+    const st = ensureSettings(S);
+    st.distanceUnit = unit;
+  });
+  refresh();
+});
+
+action('settings-reset-save', () => {
+  if (confirm('Reset company save and return to Welcome screen?')) {
+    reset();
+    location.reload();
+  }
+});
+
+export default {
+  id: 'settings',
+  icon: 'settings',
+  label: 'Settings',
+  hidden: true,
+  render: (S: any) => {
+    const st = ensureSettings(S);
+    const activeMap = st.mapMode || homeState.mapViewMode || '2d';
+
+    const mapOptions: Array<{ id: '2d' | 'city' | 'globe'; title: string; desc: string; badge: string }> = [
+      {
+        id: '2d',
+        title: '2D City Map (Highway Trucker)',
+        desc: 'Crisp ultra-fast 2D coastal city canvas with live traffic, harbor port, and zero WebGL lag.',
+        badge: 'FASTEST',
+      },
+      {
+        id: 'city',
+        title: '3D City Operations Map',
+        desc: 'Interactive Three.js 3D coastal city with orbit camera and building pins.',
+        badge: '3D',
+      },
+      {
+        id: 'globe',
+        title: '3D Satellite Globe',
+        desc: 'Global Earth sphere with great-circle route arcs and live truck telemetry cones.',
+        badge: 'EARTH',
+      },
+    ];
+
+    return `
+      <div style="display:flex; flex-direction:column; gap:12px; padding-bottom:24px;">
+        <div style="background:linear-gradient(135deg, var(--s1), var(--s2)); border:1px solid var(--line); border-radius:14px; padding:14px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <button class="btn alt" style="padding:6px 10px; font-size:10px; display:inline-flex; align-items:center; gap:5px;" data-act="settings-back">
+              ${ic('back')} Dashboard
+            </button>
+            <span style="font-size:10px; font-family:var(--font-mono); color:var(--gold); font-weight:800;">SYSTEM CONFIG</span>
+          </div>
+          <div style="font-size:18px; font-weight:900; color:var(--tx);">App Settings</div>
+          <div style="font-size:11px; color:var(--mu); margin-top:2px;">
+            Configure map renderer, simulation preferences, and company data.
+          </div>
+        </div>
+
+        <!-- Map View Mode Selector -->
+        <div style="background:var(--s1); border:1px solid var(--line); border-radius:14px; padding:14px;">
+          <div style="font-size:11px; font-weight:800; color:var(--gold); letter-spacing:1px; text-transform:uppercase; margin-bottom:10px;">
+            Dashboard Map Renderer
+          </div>
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            ${mapOptions
+              .map((opt) => {
+                const isSelected = activeMap === opt.id;
+                return `
+                  <button
+                    data-act="settings-map-mode"
+                    data-mode="${opt.id}"
+                    style="text-align:left; padding:11px 12px; border-radius:12px; cursor:pointer; background:${isSelected ? 'rgba(255,215,0,0.12)' : 'var(--bg)'}; border:1px solid ${isSelected ? 'var(--gold)' : 'var(--line)'}; display:flex; justify-content:space-between; align-items:center; gap:10px;"
+                  >
+                    <div style="min-width:0; flex:1;">
+                      <div style="display:flex; align-items:center; gap:6px;">
+                        <span style="font-size:13px; font-weight:800; color:${isSelected ? 'var(--gold)' : 'var(--tx)'};">${opt.title}</span>
+                        <span style="font-size:9px; font-family:var(--font-mono); padding:2px 6px; border-radius:999px; background:${isSelected ? 'var(--gold)' : 'var(--s2)'}; color:${isSelected ? '#090d16' : 'var(--mu)'}; font-weight:900;">${opt.badge}</span>
+                      </div>
+                      <div style="font-size:11px; color:var(--mu); margin-top:3px; line-height:1.35;">${opt.desc}</div>
+                    </div>
+                    <span style="width:18px; height:18px; border-radius:50%; border:2px solid ${isSelected ? 'var(--gold)' : 'var(--line)'}; background:${isSelected ? 'var(--gold)' : 'transparent'}; flex-shrink:0;"></span>
+                  </button>
+                `;
+              })
+              .join('')}
+          </div>
+        </div>
+
+        <!-- Gameplay & Display Toggles -->
+        <div style="background:var(--s1); border:1px solid var(--line); border-radius:14px; padding:14px; display:flex; flex-direction:column; gap:10px;">
+          <div style="font-size:11px; font-weight:800; color:var(--gold); letter-spacing:1px; text-transform:uppercase;">
+            Preferences
+          </div>
+
+          ${[
+            { key: 'telemetryLive', label: 'Live Telemetry Sync', desc: 'Update truck ETAs and odometers every second' },
+            { key: 'autoSave', label: 'Background Auto-Save', desc: 'Persist company state automatically every 10 seconds' },
+            { key: 'soundEnabled', label: 'UI Feedback Alerts', desc: 'Show toast confirmations for dispatch and purchases' },
+          ]
+            .map((item) => {
+              const on = st[item.key] !== false;
+              return `
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid var(--line);">
+                  <div>
+                    <div style="font-size:12px; font-weight:800; color:var(--tx);">${item.label}</div>
+                    <div style="font-size:10.5px; color:var(--mu);">${item.desc}</div>
+                  </div>
+                  <button class="btn ${on ? 'gold' : 'alt'}" style="padding:6px 12px; font-size:10px; min-width:54px;" data-act="settings-toggle" data-key="${item.key}">
+                    ${on ? 'ON' : 'OFF'}
+                  </button>
+                </div>
+              `;
+            })
+            .join('')}
+
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding-top:4px;">
+            <div>
+              <div style="font-size:12px; font-weight:800; color:var(--tx);">Distance Units</div>
+              <div style="font-size:10.5px; color:var(--mu);">Display route distances in kilometers or miles</div>
+            </div>
+            <div style="display:flex; gap:5px;">
+              <button class="btn ${st.distanceUnit !== 'mi' ? 'gold' : 'alt'}" style="padding:6px 10px; font-size:10px;" data-act="settings-unit" data-unit="km">KM</button>
+              <button class="btn ${st.distanceUnit === 'mi' ? 'gold' : 'alt'}" style="padding:6px 10px; font-size:10px;" data-act="settings-unit" data-unit="mi">MI</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Company Data -->
+        <div style="background:var(--s1); border:1px solid rgba(239,68,68,0.35); border-radius:14px; padding:14px; display:flex; justify-content:space-between; align-items:center; gap:10px;">
+          <div>
+            <div style="font-size:12px; font-weight:800; color:#f87171;">Reset Company Save</div>
+            <div style="font-size:10.5px; color:var(--mu);">Wipe current career and start fresh from Welcome screen.</div>
+          </div>
+          <button class="btn alt" style="padding:7px 12px; font-size:10px; border-color:#ef4444; color:#f87171;" data-act="settings-reset-save">
+            Reset
+          </button>
+        </div>
+      </div>
+    `;
+  },
+};

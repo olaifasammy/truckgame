@@ -309,7 +309,7 @@ export default {
         <div class="header-banner" style="background:var(--s1); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:12px; box-shadow:0 8px 24px rgba(0,0,0,0.5);">
           <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--line); padding-bottom:10px; margin-bottom:10px;">
             <div style="display:flex; align-items:center; gap:10px;">
-              <div style="width:36px; height:36px; background:var(--gold); color:#ffffff; border-radius:8px; display:grid; place-items:center; font-size:20px; font-weight:900;">
+              <div style="width:36px; height:36px; background:var(--gold); color:#0b1120; border-radius:8px; display:grid; place-items:center; font-size:20px; font-weight:900;">
                 ${ic('wrench')}
               </div>
               <div>

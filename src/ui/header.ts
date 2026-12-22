@@ -1,8 +1,18 @@
-import { $, fmt } from '../core/ui';
-import { ic, torqueLineLogoSvg } from '../core/icons';
+import { $, fmt, action } from '../core/ui';
+import { set } from '../core/store';
+import { ic } from '../core/icons';
 import { getCompanyProgression, renderProgressLogoRing } from '../domain/company/progression';
 
 let lastHeaderHtml = '';
+
+action('header-back', () => {
+  const handled = (window as any).__handleHardwareBack?.();
+  if (!handled) {
+    set((S) => {
+      S.tab = 'home';
+    });
+  }
+});
 
 export function render(S: any) {
   const unreadCount = (S.notes || []).filter((n: any) => !n.read).length;
@@ -10,54 +20,61 @@ export function render(S: any) {
   if (!h) return;
 
   const prog = getCompanyProgression(S);
+  const bonds = (S.coins || 0) >= 1000
+    ? Math.round(S.coins || 0).toLocaleString()
+    : (S.coins || 0) % 1 === 0
+      ? (S.coins || 0)
+      : (S.coins || 0).toFixed(1);
 
-  // Commercial DOT registration number derived deterministically from company name
+  const showBackBtn = Boolean(S.tab && S.tab !== 'home');
+
   const nextHtml = `
-    <div style="width:100%; display:flex; justify-content:space-between; align-items:center; gap:8px;">
-      <!-- Left: TorqueLine Brand, Logo Ring & Carrier Identity with Rank -->
-      <div style="display:flex; align-items:center; gap:8px; min-width:0; cursor:pointer;" data-act="tab" data-id="company" title="Logistics HQ · Current Rank: ${prog.title}">
-        <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
-          ${torqueLineLogoSvg('w-8 h-8')}
-          ${renderProgressLogoRing(S, 34, 2.5)}
-        </div>
-        <div style="min-width:0;">
-          <div style="font-size:13px; font-weight:800; color:var(--tx); letter-spacing:0.2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-transform:uppercase;">
-            ${S.company}
+    <div class="app-header-bar">
+      <!-- Left: Back Button (on subpages) + App Logo Ring + Carrier Identity -->
+      <div style="display:flex; align-items:center; gap:7px; min-width:0; flex:1;">
+        ${showBackBtn ? `
+          <button class="app-icon-btn" data-act="header-back" aria-label="Back" title="Back" style="flex-shrink:0;">
+            ${ic('back')}
+          </button>
+        ` : ''}
+        <div class="app-header-brand" data-act="tab" data-id="company" role="button" tabindex="0" title="Logistics HQ · ${prog.title}">
+          <div class="app-header-avatar">
+            ${renderProgressLogoRing(S, 38, 2.5)}
           </div>
-          <div style="display:flex; align-items:center; gap:5px; margin-top:2px;">
-            <span style="display:inline-flex; align-items:center; background:${prog.color}18; color:${prog.color}; border:1px solid ${prog.color}45; padding:1px 5px; border-radius:4px; font-weight:700; font-family:var(--font-mono); font-size:10px; letter-spacing:0.3px;">
-              ${prog.title.toUpperCase()}
-            </span>
+          <div class="app-header-title-wrap">
+            <div class="app-header-company">${S.company}</div>
+            <div class="app-header-meta">
+              <span class="app-rank-pill" style="background:${prog.color}1f; color:${prog.color}; border-color:${prog.color}55;">
+                ${prog.title.toUpperCase()}
+              </span>
+              <span class="app-hq-pill">${S.hqCity || 'HQ'}</span>
+            </div>
           </div>
         </div>
       </div>
 
-      <!-- Right: Operating Capital, Bonds & Tactical Controls -->
-      <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
-        <div style="text-align:right; font-family:var(--font-mono); line-height:1.25;">
-          <div style="font-size:13px; font-weight:700; color:var(--grn);" id="hdr-cash-val" title="Operating Cash">
-            ${fmt(S.money)}
-          </div>
-          <div style="font-size:10px; font-weight:600; color:var(--gold); display:flex; align-items:center; justify-content:flex-end; gap:3px;" title="Fleet Bonds">
-            <span style="color:var(--mu); font-size:10px;">BONDS:</span>
-            <span id="hdr-coin-val">${(S.coins || 0) >= 1000 ? Math.round(S.coins || 0).toLocaleString() : (S.coins || 0) % 1 === 0 ? S.coins || 0 : (S.coins || 0).toFixed(2)}</span>
-          </div>
+      <!-- Right: Capital Capsule + Action Icons -->
+      <div class="app-header-right">
+        <div class="app-wallet-pill" data-act="tab" data-id="finance" role="button" tabindex="0" title="Finance &amp; Fleet Bonds">
+          <span class="app-wallet-cash" id="hdr-cash-val">${fmt(S.money)}</span>
+          <span class="app-wallet-bonds" title="Fleet Bonds">
+            <span class="app-bond-dot">◆</span>
+            <span id="hdr-coin-val">${bonds}</span>
+          </span>
         </div>
 
-        <div style="display:flex; align-items:center; gap:6px;">
-          <!-- Corporate Inbox Trigger -->
-          <button class="bell" data-act="tab" data-id="notifications" aria-label="Corporate Inbox (${unreadCount} unread)" style="background:var(--s2); border:1px solid var(--line); border-radius:8px; width:34px; height:34px; display:grid; place-items:center; cursor:pointer; position:relative; padding:0; margin-left:0; color:${unreadCount > 0 ? 'var(--gold)' : 'var(--mu)'};" title="Corporate Inbox · ${unreadCount} Unread Alerts">
+        <div class="app-header-actions">
+          <button class="app-icon-btn" data-act="tab" data-id="notifications" aria-label="Corporate Inbox (${unreadCount} unread)" title="Corporate Inbox">
             ${ic('bell')}
-            ${unreadCount > 0 ? `
-              <span style="position:absolute; top:-4px; right:-4px; background:var(--red); color:#fff; font-size:9px; font-weight:800; min-width:15px; height:15px; border-radius:8px; display:grid; place-items:center; padding:0 3px; font-family:var(--font-mono); border:1.5px solid #fff;">
-                ${unreadCount}
-              </span>
-            ` : ''}
+            ${unreadCount > 0 ? `<span class="app-icon-badge">${unreadCount > 99 ? '99+' : unreadCount}</span>` : ''}
           </button>
 
-          <!-- Carrier Rankings -->
-          <button class="rank-btn" data-act="tab" data-id="rankings" aria-label="Global Leaderboard Rankings" style="background:var(--s2); border:1px solid var(--line); border-radius:8px; width:34px; height:34px; display:grid; place-items:center; cursor:pointer; color:var(--gold); padding:0;" title="Global Leaderboard Rankings">
+          <button class="app-icon-btn gold" data-act="tab" data-id="rankings" aria-label="Global Leaderboard Rankings" title="Global Leaderboard">
             ${ic('up')}
+          </button>
+
+          <button class="app-icon-btn" data-act="tab" data-id="settings" aria-label="Settings" title="Settings">
+            ${ic('settings')}
           </button>
         </div>
       </div>

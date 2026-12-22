@@ -6,6 +6,7 @@ export const homeState = {
   inspectCity: null as string | null,
   mapLayer: 'all' as 'all' | 'active' | 'hubs' | 'weather',
   mapStyle: 'dark' as 'dark' | 'satellite',
+  mapViewMode: '2d' as '2d' | 'city' | 'globe',
   mapExpanded: false as boolean,
   zoomLevel: 1 as number,
   panX: 0 as number,

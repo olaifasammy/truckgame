@@ -1,546 +1,528 @@
-import { LOCATIONS, RegionName, LocationInfo } from '../../data/world';
-import { REGIONAL_HUBS } from '../../domain/logistics/network';
-import { refresh } from '../../core/store';
-import { openTelematicsModal } from '../telematics-modal';
-import { homeState } from './state';
+import * as THREE from 'three';
+import { set, refresh } from '../../core/store';
+import { action } from '../../core/ui';
 import { ic } from '../../core/icons';
-import { getTruckCode } from '../../domain/trucks/registration';
+import { homeState } from './state';
+import { buildCity3DScene, getCityBuildings, CityBuilding3D, CitySceneHandle } from './map3d-scene';
+import { createGlobeController, GlobeController } from './map3d-globe';
+import { createCity2DController, City2DController } from './map2d-city';
 
-if (typeof window !== 'undefined') {
-  (window as any).__openTelem = openTelematicsModal;
-}
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
+let renderer: THREE.WebGLRenderer | null = null;
+let scene: THREE.Scene | null = null;
+let camera: THREE.PerspectiveCamera | null = null;
+let sceneHandle: CitySceneHandle | null = null;
+let animFrameId: number | null = null;
+let lastContainerEl: HTMLElement | null = null;
+let lastRenderedMapMode: '2d' | 'globe' | 'city' | null = null;
+let globeCtrl: GlobeController | null = null;
+let city2dCtrl: City2DController | null = null;
 
-const ROAD_GEOMETRIES: Record<string, [number, number][]> = {
-  // Africa Corridors
-  'LAGOS-IBADAN': [[6.5244, 3.3792], [6.6500, 3.4200], [6.8500, 3.6500], [7.1500, 3.8500], [7.3775, 3.9470]],
-  'LAGOS-ABUJA': [[6.5244, 3.3792], [6.9000, 3.8000], [7.5000, 4.8000], [8.1000, 5.9000], [8.6000, 6.8000], [9.0765, 7.3986]],
-  'ABUJA-KANO': [[9.0765, 7.3986], [9.8000, 7.7000], [10.5000, 7.4500], [11.2000, 7.8000], [12.0022, 8.5919]],
-  'KANO-MAIDUGURI': [[12.0022, 8.5919], [11.8000, 9.8000], [11.7500, 11.0000], [11.8500, 12.2000], [11.8333, 13.1500]],
-  'LAGOS-ENUGU': [[6.5244, 3.3792], [6.6000, 4.5000], [6.3500, 5.6000], [6.2000, 6.7000], [6.4584, 7.5464]],
-  'ENUGU-ABUJA': [[6.4584, 7.5464], [7.3000, 7.5000], [8.2000, 7.6000], [9.0765, 7.3986]],
-
-  // Europe Corridors
-  'ROTTERDAM-MUNICH': [[51.9244, 4.4777], [51.4300, 6.8800], [50.1100, 8.6800], [49.4500, 11.0700], [48.1351, 11.5820]],
-  'MUNICH-INNSBRUCK': [[48.1351, 11.5820], [47.8500, 11.6000], [47.5000, 11.8000], [47.2692, 11.4041]],
-  'ROTTERDAM-LYON': [[51.9244, 4.4777], [50.8500, 4.3500], [49.0000, 2.5000], [47.3000, 5.0000], [45.7640, 4.8357]],
-  'MUNICH-GOTHENBURG': [[48.1351, 11.5820], [52.5200, 13.4000], [54.1500, 12.1000], [55.6000, 13.0000], [57.7088, 11.9746]],
-
-  // America Corridors
-  'CHICAGO-DENVER': [[41.8781, -87.6298], [41.6000, -93.6000], [41.2500, -95.9300], [40.8000, -99.8000], [41.1400, -104.8000], [39.7392, -104.9903]],
-  'CHICAGO-DALLAS': [[41.8781, -87.6298], [38.6200, -90.1900], [34.7400, -92.2800], [33.4200, -94.0400], [32.7767, -96.7970]],
-  'DALLAS-LOS_ANGELES': [[32.7767, -96.7970], [31.7600, -106.4800], [32.2200, -110.9700], [33.4400, -112.0700], [33.7200, -116.2000], [34.0522, -118.2437]],
-  'DENVER-SALT_LAKE_CITY': [[39.7392, -104.9903], [39.6300, -106.0000], [39.0600, -108.5500], [40.7608, -111.8910]],
-  'SALT_LAKE_CITY-LOS_ANGELES': [[40.7608, -111.8910], [37.1000, -113.5800], [36.1700, -115.1300], [34.8900, -117.0100], [34.0522, -118.2437]],
-
-  // Asia Corridors
-  'TOKYO-NAGOYA': [[35.6762, 139.6503], [35.4400, 139.6300], [35.1500, 138.6800], [34.7000, 137.7300], [35.1815, 136.9066]],
-  'TOKYO-NAGANO': [[35.6762, 139.6503], [35.8600, 139.6400], [36.3200, 139.0000], [36.6485, 138.1942]],
-  'SHANGHAI-ALMATY': [[31.2304, 121.4737], [34.2600, 108.9400], [36.0600, 103.8300], [43.8200, 87.6100], [43.2220, 76.8512]],
-  'NAGOYA-SHANGHAI': [[35.1815, 136.9066], [33.5900, 130.4000], [31.2304, 121.4737]]
+// Interactive Camera Orbit / Pan / Zoom State
+const camState = {
+  targetX: -2,
+  targetZ: 2,
+  distance: 86,
+  yaw: -0.45,
+  pitch: 0.72,
 };
 
-/**
- * Get natural curved road route waypoints between any two city keys synchronously
- */
-function getRouteWaypoints(fromKey: string, toKey: string): [number, number][] {
-  const pairKey = `${fromKey}-${toKey}`;
-  const revKey = `${toKey}-${fromKey}`;
-  if (ROAD_GEOMETRIES[pairKey]) return ROAD_GEOMETRIES[pairKey];
-  if (ROAD_GEOMETRIES[revKey]) return [...ROAD_GEOMETRIES[revKey]].reverse();
+let selectedBuildingId: string | null = 'COMPANY_HQ';
+let latestCompanyName = 'NexHaul HQ';
 
-  const f = LOCATIONS[fromKey], t = LOCATIONS[toKey];
-  if (!f || !t) return [];
-
-  const pts: [number, number][] = [];
-  const steps = 12;
-  const lat1 = f.latLng[0], lng1 = f.latLng[1];
-  const lat2 = t.latLng[0], lng2 = t.latLng[1];
-
-  const midLat = (lat1 + lat2) / 2;
-  const midLng = (lng1 + lng2) / 2;
-  const dLat = lat2 - lat1, dLng = lng2 - lng1;
-
-  const perpLat = -dLng * 0.12;
-  const perpLng = dLat * 0.12;
-
-  const ctrlLat = midLat + perpLat;
-  const ctrlLng = midLng + perpLng;
-
-  for (let i = 0; i <= steps; i++) {
-    const tVal = i / steps;
-    const lat = (1 - tVal) * (1 - tVal) * lat1 + 2 * (1 - tVal) * tVal * ctrlLat + tVal * tVal * lat2;
-    const lng = (1 - tVal) * (1 - tVal) * lng1 + 2 * (1 - tVal) * tVal * ctrlLng + tVal * tVal * lng2;
-    pts.push([+lat.toFixed(5), +lng.toFixed(5)]);
-  }
-
-  ROAD_GEOMETRIES[pairKey] = pts;
-  return pts;
+function updateCameraPosition() {
+  if (!camera) return;
+  const sinP = Math.sin(camState.pitch);
+  const cosP = Math.cos(camState.pitch);
+  camera.position.set(
+    camState.targetX + camState.distance * cosP * Math.sin(camState.yaw),
+    camState.distance * sinP,
+    camState.targetZ + camState.distance * cosP * Math.cos(camState.yaw)
+  );
+  camera.lookAt(camState.targetX, 0.8, camState.targetZ);
 }
 
-let leafletMapInstance: any = null;
-let leafletMarkersGroup: any = null;
-let leafletLinesGroup: any = null;
-let lastContainer: HTMLElement | null = null;
-let lastRegion = '';
-let lastTileUrl = '';
-let latestStoreRef: any = null;
+function updateBuildingMarkers() {
+  if (!camera || !sceneHandle) return;
+  const overlay = document.getElementById('map3d-pins-layer');
+  if (!overlay) return;
 
-const DARK_BASEMAP_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
-const TOPO_BASEMAP_URL = 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png';
+  const width = overlay.clientWidth;
+  const height = overlay.clientHeight;
+  if (!width || !height) return;
 
-/**
- * Sync Leaflet Map state with Game Store synchronously and reliably
- */
-export function syncLeafletMap(S: any) {
-  latestStoreRef = S;
-  const container = document.getElementById('leaflet-map-container');
-  if (!container || typeof L === 'undefined') return;
+  const buildings = getCityBuildings(latestCompanyName);
+  const v = new THREE.Vector3();
 
-  if (lastContainer !== container) {
-    if (leafletMapInstance) {
-      try {
-        leafletMapInstance.off();
-        leafletMapInstance.remove();
-      } catch (e) {
-        console.warn('Map: Cleanup error', e);
-      }
-      leafletMapInstance = null;
-      leafletMarkersGroup = null;
-      leafletLinesGroup = null;
-      lastTileUrl = '';
+  buildings.forEach((b) => {
+    const pinEl = document.getElementById(`pin3d-${b.id}`);
+    if (!pinEl) return;
+    const wp = sceneHandle!.toWorld(b.nx, b.nz);
+    v.set(wp.x, 4.6, wp.z);
+    v.project(camera!);
+
+    if (v.z > 1) {
+      pinEl.style.display = 'none';
+      return;
     }
-    lastContainer = container;
-    lastRegion = '';
-  }
 
-  const currentRegion = homeState.selectedRegion;
-  const activeLayer = homeState.mapLayer || 'all';
-  const mapStyle = homeState.mapStyle || 'dark';
-  const openId = homeState.openJobId;
-  const oj = (S.jobs || []).find((j: any) => j.id === openId);
-  const ends = oj ? [oj.from, oj.to] : [];
-  const ownedHubIds = S.depots || ['hub_lagos'];
+    const sx = (v.x * 0.5 + 0.5) * width;
+    const sy = (-v.y * 0.5 + 0.5) * height;
+    pinEl.style.display = 'flex';
+    pinEl.style.transform = `translate3d(${sx}px, ${sy}px, 0) translate(-50%, -100%)`;
+  });
+}
 
-  const targetTileUrl = mapStyle === 'satellite' ? TOPO_BASEMAP_URL : DARK_BASEMAP_URL;
+function startLoop() {
+  if (animFrameId !== null) cancelAnimationFrame(animFrameId);
+  let lastT = performance.now();
+  let lastRenderT = 0;
 
-  if (!leafletMapInstance) {
-    leafletMapInstance = L.map(container, {
-      center: [22.0, 12.0],
-      zoom: 2,
-      minZoom: 2,
-      maxZoom: 15,
-      zoomControl: false,
-      attributionControl: false,
-      fadeAnimation: true,
-      markerZoomAnimation: false,
-      trackResize: true,
-      preferCanvas: true
-    });
+  const tick = (now: number) => {
+    if (!renderer || !renderer.domElement.isConnected) {
+      animFrameId = null;
+      return;
+    }
+    animFrameId = requestAnimationFrame(tick);
 
-    L.control.zoom({ position: 'bottomright' }).addTo(leafletMapInstance);
-    leafletLinesGroup = L.layerGroup().addTo(leafletMapInstance);
-    leafletMarkersGroup = L.layerGroup().addTo(leafletMapInstance);
+    // Throttle to ~30fps on mobile WebView to keep UI snappy
+    if (now - lastRenderT < 32) return;
+    lastRenderT = now;
 
-    leafletMapInstance.on('zoomend', () => {
-      if (latestStoreRef) syncLeafletMap(latestStoreRef);
-    });
+    const dt = Math.min(0.08, (now - lastT) / 1000);
+    lastT = now;
 
-    setTimeout(() => {
-      if (leafletMapInstance) {
-        try {
-          leafletMapInstance.invalidateSize();
-        } catch (e) {}
-      }
-    }, 100);
-  }
+    if (!scene || !camera || !sceneHandle) return;
 
-  if (lastTileUrl !== targetTileUrl) {
-    leafletMapInstance.eachLayer((layer: any) => {
-      if (layer instanceof L.TileLayer) {
-        leafletMapInstance.removeLayer(layer);
+    // Animate 3D traffic vehicles along highway & avenues
+    sceneHandle.agents.forEach((ag) => {
+      ag.progress = (ag.progress + ag.dir * ag.speed * dt + 1) % 1;
+      const span = ag.max - ag.min;
+      const coord = ag.min + ag.progress * span;
+      if (ag.axis === 'z') {
+        ag.mesh.position.z = coord;
+      } else {
+        ag.mesh.position.x = coord;
       }
     });
 
-    L.tileLayer(targetTileUrl, {
-      subdomains: 'abc',
-      maxZoom: 15,
-      className: mapStyle === 'satellite' ? 'sat-map-tiles' : 'tactical-dark-tiles'
-    }).addTo(leafletMapInstance);
-    lastTileUrl = targetTileUrl;
-  }
+    // Pulse harbor lighthouse beacons
+    const pulse = 0.8 + 0.25 * Math.sin(now * 0.004);
+    sceneHandle.beacons.forEach((b) => b.scale.setScalar(pulse));
 
-  if (currentRegion !== lastRegion && currentRegion !== 'All') {
-    if (currentRegion === 'Africa') leafletMapInstance.flyTo([9.0, 8.0], 5, { animate: true });
-    else if (currentRegion === 'Europe') leafletMapInstance.flyTo([50.5, 10.0], 5, { animate: true });
-    else if (currentRegion === 'America') leafletMapInstance.flyTo([38.0, -96.0], 4, { animate: true });
-    else if (currentRegion === 'Asia') leafletMapInstance.flyTo([35.0, 105.0], 4, { animate: true });
-    lastRegion = currentRegion;
-  } else if (currentRegion !== lastRegion && currentRegion === 'All' && !homeState.inspectCity) {
-    leafletMapInstance.flyTo([22.0, 12.0], 2, { animate: true });
-    lastRegion = currentRegion;
-  } else if (leafletMapInstance) {
-    try {
-      leafletMapInstance.invalidateSize();
-    } catch (e) {}
-  }
+    renderer.render(scene, camera);
+    updateBuildingMarkers();
+  };
 
-  const currentZoom = leafletMapInstance.getZoom ? leafletMapInstance.getZoom() : 2;
+  animFrameId = requestAnimationFrame(tick);
+}
 
-  const visibleEntries = Object.entries(LOCATIONS).filter(([_, loc]) => {
-    if (currentRegion === 'All') return true;
-    return loc.region === currentRegion;
-  });
-  const cityKeys = visibleEntries.map(([k]) => k);
+function attachPointerControls(canvas: HTMLCanvasElement) {
+  let activePointers = new Map<number, { x: number; y: number }>();
+  let prevDist = 0;
+  let prevMid: { x: number; y: number } | null = null;
+  let dragStart: { x: number; y: number } | null = null;
+  let isOrbiting = false;
 
-  // Predefined Regional Highway Corridors
-  const CORRIDORS: { from: string; to: string; region: RegionName }[] = [
-    // --- AFRICA REGION ---
-    { from: 'LAGOS', to: 'IBADAN', region: 'Africa' },
-    { from: 'IBADAN', to: 'ILORIN', region: 'Africa' },
-    { from: 'ILORIN', to: 'KADUNA', region: 'Africa' },
-    { from: 'KADUNA', to: 'KANO', region: 'Africa' },
-    { from: 'KADUNA', to: 'SOKOTO', region: 'Africa' },
-    { from: 'KADUNA', to: 'JOS', region: 'Africa' },
-    { from: 'JOS', to: 'BAUCHI', region: 'Africa' },
-    { from: 'BAUCHI', to: 'MAIDUGURI', region: 'Africa' },
-    { from: 'LAGOS', to: 'BENIN_CITY', region: 'Africa' },
-    { from: 'BENIN_CITY', to: 'LOKOJA', region: 'Africa' },
-    { from: 'LOKOJA', to: 'ABUJA', region: 'Africa' },
-    { from: 'LOKOJA', to: 'MAKURDI', region: 'Africa' },
-    { from: 'MAKURDI', to: 'ENUGU', region: 'Africa' },
-    { from: 'ENUGU', to: 'PORT_HARCOURT', region: 'Africa' },
-    { from: 'PORT_HARCOURT', to: 'UYO', region: 'Africa' },
-    { from: 'UYO', to: 'CALABAR', region: 'Africa' },
-    { from: 'CALABAR', to: 'ENUGU', region: 'Africa' },
-    { from: 'PORT_HARCOURT', to: 'BENIN_CITY', region: 'Africa' },
-    { from: 'KANO', to: 'KATSINA', region: 'Africa' },
-    { from: 'BAUCHI', to: 'YOLA', region: 'Africa' },
-    { from: 'ABUJA', to: 'MINNA', region: 'Africa' },
-    { from: 'MINNA', to: 'KADUNA', region: 'Africa' },
-    { from: 'MINNA', to: 'ILORIN', region: 'Africa' },
-    { from: 'LAGOS', to: 'COTONOU', region: 'Africa' },
-    { from: 'COTONOU', to: 'LOME', region: 'Africa' },
-    { from: 'LOME', to: 'ACCRA', region: 'Africa' },
-    { from: 'LAGOS', to: 'ABUJA', region: 'Africa' },
-    { from: 'ENUGU', to: 'ABUJA', region: 'Africa' },
-
-    // --- EUROPE REGION ---
-    { from: 'ROTTERDAM', to: 'MUNICH', region: 'Europe' },
-    { from: 'MUNICH', to: 'INNSBRUCK', region: 'Europe' },
-    { from: 'ROTTERDAM', to: 'LYON', region: 'Europe' },
-    { from: 'MUNICH', to: 'GOTHENBURG', region: 'Europe' },
-    { from: 'LYON', to: 'MUNICH', region: 'Europe' },
-
-    // --- AMERICA REGION ---
-    { from: 'CHICAGO', to: 'DENVER', region: 'America' },
-    { from: 'CHICAGO', to: 'DALLAS', region: 'America' },
-    { from: 'DALLAS', to: 'LOS_ANGELES', region: 'America' },
-    { from: 'DENVER', to: 'SALT_LAKE_CITY', region: 'America' },
-    { from: 'SALT_LAKE_CITY', to: 'LOS_ANGELES', region: 'America' },
-    { from: 'CHICAGO', to: 'SALT_LAKE_CITY', region: 'America' },
-
-    // --- ASIA REGION ---
-    { from: 'TOKYO', to: 'NAGOYA', region: 'Asia' },
-    { from: 'TOKYO', to: 'NAGANO', region: 'Asia' },
-    { from: 'SHANGHAI', to: 'ALMATY', region: 'Asia' },
-    { from: 'NAGOYA', to: 'SHANGHAI', region: 'Asia' }
-  ];
-
-  const visibleCorridors = CORRIDORS.filter(c => currentRegion === 'All' || c.region === currentRegion);
-
-  const drawJobs = (activeLayer === 'all' || activeLayer === 'hubs') 
-    ? S.jobs.filter((j: any) => currentRegion === 'All' || cityKeys.includes(j.from) || cityKeys.includes(j.to))
-    : [];
-  
-  const drawActive = (activeLayer === 'all' || activeLayer === 'active')
-    ? (S.active || []).filter((j: any) => currentRegion === 'All' || cityKeys.includes(j.from) || cityKeys.includes(j.to))
-    : [];
-
-  // Clear map layers before rendering new state
-  leafletLinesGroup.clearLayers();
-  leafletMarkersGroup.clearLayers();
-
-  // 1. Draw Network Freight Highway Corridors (Clean, realistic highway casing)
-  visibleCorridors.forEach(c => {
-    const pts = getRouteWaypoints(c.from, c.to);
-    if (pts.length < 2) return;
-
-    L.polyline(pts, {
-      color: '#0f172a',
-      weight: 3.5,
-      opacity: 0.45
-    }).addTo(leafletLinesGroup);
-
-    L.polyline(pts, {
-      color: 'var(--blu)',
-      weight: 1.4,
-      opacity: 0.32
-    }).addTo(leafletLinesGroup);
-  });
-
-  // 2. Render Open/Selected Job Offer Route Highlight
-  drawJobs.forEach((j: any) => {
-    if (j.id !== openId) return;
-    const pts = getRouteWaypoints(j.from, j.to);
-    if (pts.length < 2) return;
-    L.polyline(pts, {
-      color: '#0f172a',
-      weight: 7,
-      opacity: 0.65
-    }).addTo(leafletLinesGroup);
-    L.polyline(pts, {
-      color: '#f59e0b',
-      weight: 3.5,
-      opacity: 0.95,
-      dashArray: '10, 6',
-      className: 'map-dash-flow'
-    }).addTo(leafletLinesGroup);
-  });
-
-  // 3. Render Active Transit Lines (Completed vs Remaining) & Moving Trucks
-  const now = Date.now();
-  const activeRouteCities = new Set<string>();
-  drawActive.forEach((j: any) => {
-    activeRouteCities.add(j.from);
-    activeRouteCities.add(j.to);
-    const pts = getRouteWaypoints(j.from, j.to);
-    if (pts.length < 2) return;
-
-    // Interpolate truck position along waypoints
-    const startMs = j.start || j.startTime || (now - 60000);
-    const endMs = j.end || (startMs + ((j.km || 200) / 60) * 3600 * 1000);
-    const totalDuration = Math.max(1000, endMs - startMs);
-    const elapsed = Math.max(0, now - startMs);
-    const pct = Math.min(0.99, Math.max(0.01, elapsed / totalDuration));
-
-    const pointCount = pts.length;
-    const targetIndex = Math.floor(pct * (pointCount - 1));
-    const nextIndex = Math.min(pointCount - 1, targetIndex + 1);
-    const segmentPct = (pct * (pointCount - 1)) - targetIndex;
-    
-    const p1 = pts[targetIndex], p2 = pts[nextIndex];
-    const curLat = p1[0] + (p2[0] - p1[0]) * segmentPct;
-    const curLng = p1[1] + (p2[1] - p1[1]) * segmentPct;
-
-    // Split route into completed (solid emerald) and remaining (subtle dashed)
-    const completedPts: [number, number][] = [...pts.slice(0, targetIndex + 1), [curLat, curLng]];
-    const remainingPts: [number, number][] = [[curLat, curLng], ...pts.slice(nextIndex)];
-
-    if (completedPts.length >= 2) {
-      L.polyline(completedPts, {
-        color: '#10b981',
-        weight: 3.5,
-        opacity: 0.9
-      }).addTo(leafletLinesGroup);
+  canvas.addEventListener('pointerdown', (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (activePointers.size === 1) {
+      dragStart = { x: e.clientX, y: e.clientY };
+      isOrbiting = e.shiftKey || e.button === 2;
+    } else if (activePointers.size === 2) {
+      const pts = Array.from(activePointers.values());
+      prevDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      prevMid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
     }
-    if (remainingPts.length >= 2) {
-      L.polyline(remainingPts, {
-        color: 'var(--grn)',
-        weight: 2,
-        opacity: 0.55,
-        dashArray: '6, 6'
-      }).addTo(leafletLinesGroup);
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (!activePointers.has(e.pointerId)) return;
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (activePointers.size === 1 && dragStart) {
+      const dx = e.clientX - dragStart.x;
+      const dy = e.clientY - dragStart.y;
+      dragStart = { x: e.clientX, y: e.clientY };
+
+      if (isOrbiting) {
+        camState.yaw -= dx * 0.007;
+        camState.pitch = Math.max(0.35, Math.min(1.38, camState.pitch + dy * 0.006));
+      } else {
+        // Pan relative to camera yaw
+        const panScale = camState.distance * 0.0018;
+        const cosY = Math.cos(camState.yaw);
+        const sinY = Math.sin(camState.yaw);
+        camState.targetX = Math.max(-42, Math.min(42, camState.targetX - (dx * cosY + dy * sinY) * panScale));
+        camState.targetZ = Math.max(-35, Math.min(35, camState.targetZ - (-dx * sinY + dy * cosY) * panScale));
+      }
+      updateCameraPosition();
+    } else if (activePointers.size === 2) {
+      const pts = Array.from(activePointers.values());
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      const mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+
+      if (prevDist > 0) {
+        const ratio = prevDist / Math.max(10, dist);
+        camState.distance = Math.max(20, Math.min(135, camState.distance * ratio));
+      }
+      if (prevMid) {
+        const dx = mid.x - prevMid.x;
+        const dy = mid.y - prevMid.y;
+        camState.yaw -= dx * 0.005;
+        camState.pitch = Math.max(0.35, Math.min(1.38, camState.pitch + dy * 0.004));
+      }
+      prevDist = dist;
+      prevMid = mid;
+      updateCameraPosition();
     }
+  });
 
-    // Bearing angle for directional arrow
-    const dLng = (p2[1] - p1[1]) * Math.PI / 180;
-    const lat1 = p1[0] * Math.PI / 180, lat2 = p2[0] * Math.PI / 180;
-    const y = Math.sin(dLng) * Math.cos(lat2);
-    const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng);
-    const bearing = Math.round((Math.atan2(y, x) * 180 / Math.PI + 360) % 360);
+  const endPtr = (e: PointerEvent) => {
+    activePointers.delete(e.pointerId);
+    if (activePointers.size < 2) {
+      prevDist = 0;
+      prevMid = null;
+    }
+    if (activePointers.size === 0) {
+      dragStart = null;
+    }
+  };
+  canvas.addEventListener('pointerup', endPtr);
+  canvas.addEventListener('pointercancel', endPtr);
 
-    const truckId = j.truck || j.truckId || 1;
-    const truckObj = (S.fleet || []).find((t: any) => t.id === truckId);
-    const driverObj = (S.drivers || []).find((d: any) => d.id === (truckObj?.driverId));
-    const driverName = driverObj ? driverObj.name : (truckObj ? truckObj.name : `Rig #${truckId}`);
-    const pctDisplay = Math.round(pct * 100);
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    camState.distance = Math.max(20, Math.min(135, camState.distance + e.deltaY * 0.04));
+    updateCameraPosition();
+  }, { passive: false });
 
-    const truckIcon = L.divIcon({
-      html: `
-        <div style="width:22px; height:22px; display:grid; place-items:center; cursor:pointer; transform:rotate(${bearing}deg); transition:transform 0.4s linear;" data-act="open-telematics" data-id="${truckId}">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" style="filter:drop-shadow(0 0 6px rgba(245,158,11,0.9));">
-            <path d="M12 2L19 20L12 16L5 20L12 2Z" fill="#f59e0b" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/>
-          </svg>
-        </div>`,
-      className: 'custom-truck-marker',
-      iconSize: [22, 22],
-      iconAnchor: [11, 11]
-    });
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+}
 
-    const popupHtml = `
-      <div style="font-family:sans-serif; padding:4px; color:var(--tx); min-width:190px;">
-        <div style="font-size:11px; font-weight:900; color:#10b981; text-transform:uppercase; display:flex; justify-content:space-between; align-items:center;">
-          <span>🚚 ${driverName}</span>
-          <span style="font-family:var(--font-mono); font-size:9px; color:#0d9488;">${pctDisplay}%</span>
-        </div>
-        <div style="font-size:10px; color:var(--mu); margin-top:2px; font-weight:700;">
-          Unit ${truckObj ? getTruckCode(truckObj) : truckId} · ${truckObj ? truckObj.name : 'Heavy Duty Rig'} ${truckObj?.regNo ? `[${truckObj.regNo}]` : ''}
-        </div>
-        <div style="font-size:9px; color:var(--mu); margin-top:4px;">
-          Assigned Driver: <b style="color:var(--tx);">${driverName}</b>
-        </div>
-        <div style="font-size:9px; color:var(--mu); margin-top:2px;">
-          Consignment: <b style="color:#0d9488;">${j.cargo || 'Freight'}</b> (${j.from} → ${j.to})
-        </div>
-        <div style="margin-top:6px; height:4px; background:var(--s2); border-radius:2px; overflow:hidden;">
-          <div style="width:${pctDisplay}%; height:100%; background:#10b981;"></div>
-        </div>
-        <button style="margin-top:8px; width:100%; padding:6px; background:#0d9488; color:#ffffff; border:none; border-radius:4px; font-size:9px; font-weight:800; cursor:pointer; font-family:var(--font-mono);" onclick="window.__openTelem?.(${truckId})">
-          🛰️ OPEN TELEMATICS
-        </button>
-      </div>
+function createPinsOverlay(container: HTMLElement) {
+  const pinsLayer = document.createElement('div');
+  pinsLayer.id = 'map3d-pins-layer';
+  pinsLayer.style.cssText = 'position:absolute; inset:0; pointer-events:none; overflow:hidden; z-index:5;';
+
+  const buildings = getCityBuildings(latestCompanyName);
+  buildings.forEach((b) => {
+    const btn = document.createElement('button');
+    btn.id = `pin3d-${b.id}`;
+    btn.setAttribute('data-act', 'selectBuilding3D');
+    btn.setAttribute('data-id', b.id);
+    const isSelected = selectedBuildingId === b.id;
+    btn.style.cssText = `
+      position:absolute; left:0; top:0; pointer-events:auto; cursor:pointer;
+      display:flex; align-items:center; gap:5px; padding:4px 8px;
+      background:${isSelected ? '#ffd700' : 'rgba(11,17,32,0.9)'};
+      color:${isSelected ? '#0b1120' : '#f1f5f9'};
+      border:1.5px solid ${b.pinColor};
+      border-radius:999px; font-size:9.5px; font-weight:800;
+      font-family:var(--font-mono); white-space:nowrap;
+      box-shadow:0 4px 12px rgba(0,0,0,0.45);
     `;
-
-    const marker = L.marker([curLat, curLng], { icon: truckIcon }).addTo(leafletMarkersGroup);
-    marker.bindPopup(popupHtml, { className: 'dark-telematics-popup' });
-    marker.on('click', () => {
-      openTelematicsModal(truckId);
-    });
+    btn.innerHTML = `<span style="width:7px;height:7px;height:7px;border-radius:50%;background:${isSelected ? '#0b1120' : b.pinColor};display:inline-block;"></span>${b.name}`;
+    pinsLayer.appendChild(btn);
   });
+  container.appendChild(pinsLayer);
+}
 
-  // 4. Render City & Hub Markers (Zoom-aware smart labels to prevent screen clutter)
-  visibleEntries.forEach(([c, loc]) => {
-    const isSelectedEnd = ends.includes(c);
-    const isInspected = homeState.inspectCity === c;
-    const isActiveEnd = activeRouteCities.has(c);
-    const matchingHub = REGIONAL_HUBS.find(h => h.city === c);
-    const isOwnedHub = !!(matchingHub && ownedHubIds.includes(matchingHub.id));
-    const weatherIcon = loc.typicalWeather === 'snow' ? '❄️' : loc.typicalWeather === 'rain' ? '🌧️' : loc.typicalWeather === 'heatwave' ? '🔥' : loc.typicalWeather === 'fog' ? '🌫️' : '☀️';
+export function syncLeafletMap(S: any) {
+  latestCompanyName = S?.company ? `${S.company} HQ` : 'NexHaul HQ';
+  const container = document.getElementById('leaflet-map-container');
+  if (!container) return;
 
-    // Show permanent pill label only for priority nodes when zoomed out, or all cities when zoomed in (>= 6)
-    const showLabel = isOwnedHub || isSelectedEnd || isInspected || (isActiveEnd && currentZoom >= 4) || currentZoom >= 6 || activeLayer === 'weather';
+  const preferredBase = S?.settings?.mapMode === 'city' || S?.settings?.mapMode === 'globe' ? S.settings.mapMode : '2d';
+  const mode = homeState.mapViewMode || preferredBase;
 
-    const dotHtml = isOwnedHub
-      ? `<div style="width:16px; height:16px; margin:auto; border-radius:50%; background:#f59e0b; border:2px solid #fff; box-shadow:0 0 10px rgba(245,158,11,0.85); display:grid; place-items:center; font-size:9px;">${matchingHub.icon}</div>`
-      : isSelectedEnd || isInspected
-        ? `<div style="width:11px; height:11px; margin:auto; border-radius:50%; background:#f59e0b; border:2px solid #fff; box-shadow:0 0 8px rgba(245,158,11,0.75);"></div>`
-        : `<div style="width:7px; height:7px; margin:auto; border-radius:50%; background:${isActiveEnd ? '#10b981' : '#60a5fa'}; border:1.5px solid rgba(255,255,255,0.85); box-shadow:0 1px 4px rgba(0,0,0,0.7);"></div>`;
+  const teardown3DCity = () => {
+    if (animFrameId !== null) {
+      cancelAnimationFrame(animFrameId);
+      animFrameId = null;
+    }
+    if (renderer) {
+      renderer.dispose();
+      renderer = null;
+    }
+    scene = null;
+    camera = null;
+    sceneHandle = null;
+  };
 
-    const labelHtml = showLabel
-      ? `<div style="display:inline-block; font-size:8.5px; font-weight:800; letter-spacing:0.2px; color:${isOwnedHub ? 'var(--gold)' : isSelectedEnd ? 'var(--gold-dim)' : 'var(--tx)'}; background:var(--glass-bg); border:1px solid ${isOwnedHub ? 'var(--gold)' : 'var(--line)'}; padding:1px 5px; border-radius:4px; font-family:var(--font-mono); margin-top:2px; white-space:nowrap; pointer-events:none; box-shadow:var(--shadow-sm);">${loc.name}${activeLayer === 'weather' ? ` ${weatherIcon}` : ''}</div>`
-      : '';
+  // Tear down previous renderer if container or mode changed
+  if (lastContainerEl !== container || lastRenderedMapMode !== mode) {
+    lastContainerEl = container;
+    lastRenderedMapMode = mode;
 
-    const markerIcon = L.divIcon({
-      html: `<div style="display:flex; flex-direction:column; align-items:center; cursor:pointer;">${dotHtml}${labelHtml}</div>`,
-      className: 'custom-city-marker',
-      iconSize: [16, 16],
-      iconAnchor: [8, 8]
-    });
+    if (mode !== 'city') teardown3DCity();
+    if (mode !== 'globe' && globeCtrl) globeCtrl.dispose();
+    if (mode !== '2d' && city2dCtrl) city2dCtrl.dispose();
 
-    const cityMarker = L.marker(loc.latLng, { icon: markerIcon }).addTo(leafletMarkersGroup);
-    if (!showLabel) {
-      cityMarker.bindTooltip(`${loc.name}${matchingHub ? ' (Hub)' : ''}`, {
-        direction: 'top',
-        offset: [0, -6],
-        className: 'map-city-tooltip'
+    if (mode === '2d') {
+      if (!city2dCtrl) city2dCtrl = createCity2DController();
+      city2dCtrl.mount(container, latestCompanyName, (b) => {
+        selectedBuildingId = b.id;
+        refresh();
       });
+      createPinsOverlay(container);
+      city2dCtrl.updateState((S?.active || []).length, selectedBuildingId);
+      return;
     }
-    cityMarker.on('click', (e: any) => {
-      L.DomEvent.stopPropagation(e);
-      homeState.inspectCity = homeState.inspectCity === c ? null : c;
-      refresh();
+
+    if (mode === 'globe') {
+      if (!globeCtrl) globeCtrl = createGlobeController();
+      globeCtrl.mount(container);
+      globeCtrl.updateData(S);
+      return;
+    }
+  }
+
+  if (mode === '2d') {
+    if (city2dCtrl) {
+      city2dCtrl.updateState((S?.active || []).length, selectedBuildingId);
+    }
+    return;
+  }
+
+  if (mode === 'globe') {
+    if (globeCtrl) {
+      globeCtrl.resize(container.clientWidth, container.clientHeight);
+      globeCtrl.updateData(S);
+    }
+    return;
+  }
+
+  if (!renderer) {
+    container.innerHTML = '';
+
+    const w = container.clientWidth || 360;
+    const h = container.clientHeight || 300;
+
+    renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
+    renderer.setSize(w, h);
+    renderer.shadowMap.enabled = false;
+    renderer.domElement.style.width = '100%';
+    renderer.domElement.style.height = '100%';
+    renderer.domElement.style.display = 'block';
+    renderer.domElement.style.touchAction = 'none';
+    container.appendChild(renderer.domElement);
+
+    createPinsOverlay(container);
+
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b1120);
+    scene.fog = new THREE.FogExp2(0x0b1120, 0.0042);
+
+    camera = new THREE.PerspectiveCamera(42, w / h, 0.5, 300);
+    updateCameraPosition();
+
+    // Lighting (Sun + Sky Hemisphere)
+    const hemi = new THREE.HemisphereLight(0xe2e8f0, 0x1e293b, 0.95);
+    scene.add(hemi);
+
+    const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.35);
+    dirLight.position.set(42, 65, 34);
+    scene.add(dirLight);
+
+    sceneHandle = buildCity3DScene(scene);
+    attachPointerControls(renderer.domElement);
+    startLoop();
+  } else if (renderer && camera) {
+    const w = container.clientWidth;
+    const h = container.clientHeight;
+    if (w && h) {
+      renderer.setSize(w, h);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    }
+    if (animFrameId === null) startLoop();
+  }
+}
+
+action('selectBuilding3D', (d) => {
+  if (d.id) {
+    selectedBuildingId = d.id;
+    const buildings = getCityBuildings(latestCompanyName);
+    const b = buildings.find((x) => x.id === d.id);
+    if (b && sceneHandle) {
+      const wp = sceneHandle.toWorld(b.nx, b.nz);
+      camState.targetX = wp.x;
+      camState.targetZ = wp.z;
+      updateCameraPosition();
+    }
+    // Update pin highlight styles immediately
+    buildings.forEach((item) => {
+      const el = document.getElementById(`pin3d-${item.id}`);
+      if (el) {
+        const isSel = item.id === selectedBuildingId;
+        el.style.background = isSel ? '#ffd700' : 'rgba(11,17,32,0.9)';
+        el.style.color = isSel ? '#0b1120' : '#f1f5f9';
+      }
     });
+    refresh();
+  }
+});
+
+action('enterBuilding3D', (d) => {
+  const buildings = getCityBuildings(latestCompanyName);
+  const b = buildings.find((x) => x.id === d.id);
+  if (b) {
+    set((s) => {
+      s.tab = b.targetTab;
+    });
+  }
+});
+
+action('setMapViewMode', (d) => {
+  const S = (window as any).__getStore?.();
+  const preferredBase = S?.settings?.mapMode === 'city' ? 'city' : '2d';
+  const nextMode = d.mode === 'globe' ? 'globe' : d.mode === 'city' ? 'city' : d.mode === '2d' ? '2d' : preferredBase;
+  homeState.mapViewMode = nextMode;
+  lastRenderedMapMode = null;
+  refresh();
+});
+
+action('globeFocusRegion', (d) => {
+  if (d.region && globeCtrl) {
+    homeState.selectedRegion = d.region as any;
+    globeCtrl.focusRegion(d.region);
+    refresh();
+  }
+});
+
+action('map3dResetCam', () => {
+  if (homeState.mapViewMode === 'globe' && globeCtrl) {
+    globeCtrl.reset();
+    return;
+  }
+  if (homeState.mapViewMode === '2d' && city2dCtrl) {
+    city2dCtrl.resetCamera();
+    return;
+  }
+  camState.targetX = -2;
+  camState.targetZ = 2;
+  camState.distance = 86;
+  camState.yaw = -0.45;
+  camState.pitch = 0.72;
+  updateCameraPosition();
+});
+
+action('map3dZoomIn', () => {
+  if (homeState.mapViewMode === 'globe' && globeCtrl) {
+    globeCtrl.zoom(1);
+    return;
+  }
+  camState.distance = Math.max(20, camState.distance - 8);
+  updateCameraPosition();
+});
+
+action('map3dZoomOut', () => {
+  if (homeState.mapViewMode === 'globe' && globeCtrl) {
+    globeCtrl.zoom(-1);
+    return;
+  }
+  camState.distance = Math.min(105, camState.distance + 8);
+  updateCameraPosition();
+});
+
+action('map3dOrbitLeft', () => {
+  camState.yaw -= 0.35;
+  updateCameraPosition();
+});
+
+action('map3dOrbitRight', () => {
+  camState.yaw += 0.35;
+  updateCameraPosition();
+});
+
+action('toggleMapExpand', () => {
+  homeState.mapExpanded = !homeState.mapExpanded;
+  refresh();
+});
+
+action('openDispatchFromHud', () => {
+  set((s) => {
+    s.tab = 'dispatch';
   });
-}
+});
 
-export function renderMap(S: any) {
-  const oj = S.jobs.find((j: any) => j.id === homeState.openJobId);
-  const mapStyle = homeState.mapStyle || 'dark';
-  const mapHeight = homeState.mapExpanded ? 'max(580px, calc(100vh - 165px))' : 'clamp(400px, 56vh, 560px)';
-  const activeCount = (S.active || []).length;
-  const auctionCount = (S.auctions || []).length;
+action('openTownHallFromHud', () => {
+  set((s) => {
+    s.tab = 'townhall';
+  });
+});
 
-  // Trigger map sync and invalidateSize after height transition
-  setTimeout(() => {
-    syncLeafletMap(S);
-    if (leafletMapInstance) {
-      setTimeout(() => leafletMapInstance?.invalidateSize(), 220);
-    }
-  }, 50);
+export function renderMap(S: any): string {
+  latestCompanyName = S?.company ? `${S.company} HQ` : 'NexHaul HQ';
+  const preferredBase = S?.settings?.mapMode === 'city' ? 'city' : '2d';
+  const mode = homeState.mapViewMode || preferredBase;
+  const toggleTarget = mode === 'globe' ? preferredBase : 'globe';
+  const toggleLabel = mode === 'globe' ? (preferredBase === 'city' ? '3D City' : '2D City') : '3D Globe';
+  const buildings = getCityBuildings(latestCompanyName);
+  const selected: CityBuilding3D | undefined =
+    buildings.find((b) => b.id === selectedBuildingId) || buildings[0];
 
-  return `
-    <div class="mapc" style="position:relative; background:var(--bg); border:1px solid var(--line); border-radius:18px; margin-bottom:16px; overflow:hidden; box-shadow:var(--shadow-md);">
-      <div style="position:relative;">
-        <div id="leaflet-map-container" style="width: 100%; height: ${mapHeight}; background:var(--bg); transition: height 0.2s ease;"></div>
-
-        <!-- Top-Left Floating App Controls -->
-        <div style="position:absolute; top:12px; left:12px; z-index:460; display:flex; align-items:center; gap:6px;">
-          <button class="btn ${mapStyle === 'dark' ? 'gold' : 'alt'}" style="padding:7px 11px; font-size:11px; font-weight:800; border-radius:999px; box-shadow:var(--shadow-sm); backdrop-filter:blur(8px);" data-act="set-map-style" data-style="${mapStyle === 'dark' ? 'satellite' : 'dark'}">${mapStyle === 'dark' ? '🗺️ MAP' : '⛰️ TOPO'}</button>
-          <button class="btn alt" style="padding:7px 11px; font-size:11px; font-weight:800; border-radius:999px; box-shadow:var(--shadow-sm); backdrop-filter:blur(8px);" data-act="toggle-map-expand" title="Expand / Collapse Map">${homeState.mapExpanded ? '⤡ COMPACT' : '⤢ EXPAND'}</button>
-        </div>
-
-        <!-- Top-Right Floating Live Fleet Status Pill -->
-        <div style="position:absolute; top:12px; right:12px; z-index:460; display:flex; align-items:center; gap:7px; background:var(--glass-bg); backdrop-filter:blur(10px); border:1px solid var(--line); border-radius:999px; padding:7px 12px; box-shadow:var(--shadow-sm);">
-          <span style="width:8px; height:8px; border-radius:50%; background:var(--grn); display:inline-block;" class="map-pulse"></span>
-          <span style="font-size:11px; font-weight:800; color:var(--tx); letter-spacing:0.3px;">
-            ${oj ? `${oj.from} → ${oj.to}` : `${activeCount} EN ROUTE`}
-          </span>
-        </div>
-
-        <!-- Bottom-Left Floating Auctions Jump Pill -->
-        <button onclick="document.getElementById('auctions-section')?.scrollIntoView({behavior:'smooth'})" style="position:absolute; bottom:12px; left:12px; z-index:460; display:flex; align-items:center; gap:6px; background:var(--glass-bg); backdrop-filter:blur(10px); border:1px solid var(--gold); border-radius:999px; padding:7px 13px; font-size:11px; font-weight:800; color:var(--gold); box-shadow:var(--shadow-sm); cursor:pointer;">
-          📋 Auctions (${auctionCount}) ↓
-        </button>
-      </div>
-
-      ${renderCityInspectPanel(S)}
-    </div>
-  `;
-}
-
-function renderCityInspectPanel(S: any): string {
-  const cityKey = homeState.inspectCity;
-  if (!cityKey) return '';
-  const loc = LOCATIONS[cityKey];
-  if (!loc) return '';
-
-  const ownedHubIds: string[] = S.depots || ['hub_lagos'];
-  const matchingHub = REGIONAL_HUBS.find(h => h.city === cityKey);
-  const isOwnedHub = !!(matchingHub && ownedHubIds.includes(matchingHub.id));
-
-  const weatherIcon = loc.typicalWeather === 'snow' ? '❄️' : loc.typicalWeather === 'rain' ? '🌧️' : loc.typicalWeather === 'heatwave' ? '🔥' : loc.typicalWeather === 'fog' ? '🌫️' : '☀️';
-  const trucksHere = (S.fleet || []).filter((t: any) => t.loc === cityKey && t.status === 'idle').length;
-  const activeToOrFrom = (S.active || []).filter((j: any) => j.from === cityKey || j.to === cityKey).length;
-  const jobsHere = (S.jobs || []).filter((j: any) => j.from === cityKey || j.to === cityKey).length;
+  setTimeout(() => syncLeafletMap(S), 30);
 
   return `
-    <div style="padding:10px 12px; background:var(--s1); border-top:1px solid var(--line);">
-      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
-        <div>
-          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-            <span style="font-size:13px; font-weight:800; color:var(--tx);">${loc.name}</span>
-            <span style="font-size:10px; color:var(--mu);">${loc.country} · ${loc.region}</span>
-            ${isOwnedHub
-              ? `<span style="font-size:8.5px; font-weight:800; color:#ffffff; background:#0d9488; padding:1px 6px; border-radius:4px;">${matchingHub?.icon || '🏛️'} OWNED HUB</span>`
-              : matchingHub
-                ? `<span style="font-size:8.5px; font-weight:800; color:#0f766e; background:rgba(13,148,136,0.12); border:1px solid rgba(13,148,136,0.35); padding:1px 6px; border-radius:4px;">${matchingHub.icon} REGIONAL HUB</span>`
-                : ''}
+    <div style="position:relative; width:100%; height:calc(100dvh - 150px); min-height:460px; background:#0b1120; border-radius:16px; overflow:hidden; border:1px solid var(--line); box-shadow:var(--shadow-md);">
+      <!-- Full-bleed Interactive Map Viewport (2D City / 3D City / 3D Globe) -->
+      <div id="leaflet-map-container" style="width:100%; height:100%; position:relative; overflow:hidden;"></div>
+
+      <!-- Floating Top Command Strip -->
+      <div style="position:absolute; top:10px; left:10px; right:10px; z-index:12; display:flex; flex-direction:column; gap:7px; pointer-events:none;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:7px; pointer-events:auto;">
+          <!-- Switch City Map <-> 3D Globe -->
+          <button
+            data-act="setMapViewMode"
+            data-mode="${toggleTarget}"
+            style="display:inline-flex; align-items:center; gap:5px; padding:7px 12px; border-radius:999px; background:rgba(17,22,33,0.92); border:1px solid rgba(56,189,248,0.55); color:#f8fafc; font-size:11px; font-weight:800; cursor:pointer; backdrop-filter:blur(8px); box-shadow:0 4px 12px rgba(0,0,0,0.4);"
+          >
+            <span style="color:#38bdf8; display:inline-flex;">${ic('online')}</span>
+            <span>${toggleLabel}</span>
+          </button>
+
+          <div style="display:flex; align-items:center; gap:6px;">
+            <button class="btn alt" style="width:32px; height:32px; padding:0; font-size:11px; font-weight:900; border-radius:999px; background:rgba(17,22,33,0.92); box-shadow:0 4px 12px rgba(0,0,0,0.4);" data-act="tab" data-id="settings" title="Map & App Settings">${ic('settings')}</button>
+            <button class="btn gold" style="width:32px; height:32px; padding:0; font-size:11px; font-weight:900; border-radius:999px; box-shadow:0 4px 12px rgba(0,0,0,0.4);" data-act="map3dResetCam" title="Reset Camera">${ic('map')}</button>
           </div>
-          ${loc.description ? `<div style="font-size:10px; color:var(--mu); margin-top:4px; line-height:1.4;">${loc.description}</div>` : ''}
         </div>
-        <button class="btn alt" style="padding:2px 7px; font-size:10px; border-radius:4px; flex-shrink:0;" data-act="close-city-inspect">✕</button>
+
+        ${mode === 'globe' ? `
+          <div style="display:flex; gap:5px; overflow-x:auto; pointer-events:auto;">
+            ${['All', 'Africa', 'Europe', 'America', 'Asia'].map((r) => `
+              <button class="btn ${homeState.selectedRegion === r ? 'gold' : 'alt'}" style="padding:4px 10px; font-size:9px; flex-shrink:0; border-radius:999px; background:${homeState.selectedRegion === r ? 'var(--gold)' : 'rgba(17,22,33,0.88)'};" data-act="globeFocusRegion" data-region="${r}">
+                ${r}
+              </button>
+            `).join('')}
+          </div>
+        ` : ''}
       </div>
 
-      <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin-top:8px;">
-        <div style="background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:5px 7px;">
-          <div style="font-size:8px; color:var(--mu); text-transform:uppercase;">Weather</div>
-          <div style="font-size:10px; font-weight:800; color:var(--tx); margin-top:1px;">${weatherIcon} ${loc.avgTemp ?? 22}°C</div>
+      <!-- Floating Bottom Building Inspector Card -->
+      ${mode !== 'globe' && selected ? `
+        <div style="position:absolute; left:10px; right:10px; bottom:10px; z-index:12; padding:11px 13px; background:rgba(19,24,33,0.94); border:1px solid var(--line); border-radius:14px; backdrop-filter:blur(10px); display:flex; justify-content:space-between; align-items:center; gap:10px; box-shadow:0 8px 24px rgba(0,0,0,0.5);">
+          <div style="min-width:0; flex:1;">
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span style="width:8px; height:8px; border-radius:50%; background:${selected.pinColor}; flex-shrink:0;"></span>
+              <span style="font-size:13px; font-weight:800; color:var(--tx); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${selected.name}</span>
+              <span style="font-size:9px; font-family:var(--font-mono); color:var(--gold); text-transform:uppercase; flex-shrink:0;">${selected.district}</span>
+            </div>
+            <div style="font-size:11px; color:var(--mu); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+              ${selected.description}
+            </div>
+          </div>
+          <button class="btn gold" style="padding:8px 13px; font-size:10px; font-weight:900; flex-shrink:0; border-radius:10px;" data-act="enterBuilding3D" data-id="${selected.id}">
+            Open &rarr;
+          </button>
         </div>
-        <div style="background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:5px 7px;">
-          <div style="font-size:8px; color:var(--mu); text-transform:uppercase;">Terrain</div>
-          <div style="font-size:10px; font-weight:800; color:var(--tx); margin-top:1px;">${loc.elevation ?? 0}m · ${loc.roadGrade ?? 1}%</div>
+      ` : `
+        <div style="position:absolute; left:10px; bottom:14px; z-index:10; background:rgba(11,17,32,0.82); border:1px solid var(--line); border-radius:8px; padding:4px 8px; font-size:9px; color:var(--mu); font-family:var(--font-mono); pointer-events:none;">
+          Drag: Spin Earth · Pinch: Zoom · Tap Truck: Telemetry
         </div>
-        <div style="background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:5px 7px;">
-          <div style="font-size:8px; color:var(--mu); text-transform:uppercase;">Idle Rigs</div>
-          <div style="font-size:10px; font-weight:800; color:var(--blu); margin-top:1px;">${trucksHere} unit(s)</div>
-        </div>
-        <div style="background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:5px 7px;">
-          <div style="font-size:8px; color:var(--mu); text-transform:uppercase;">Traffic</div>
-          <div style="font-size:10px; font-weight:800; color:var(--grn); margin-top:1px;">${activeToOrFrom} active · ${jobsHere} jobs</div>
-        </div>
-      </div>
+      `}
     </div>
   `;
 }

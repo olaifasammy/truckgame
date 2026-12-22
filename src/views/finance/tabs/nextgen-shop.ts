@@ -75,7 +75,7 @@ export function renderNextGenHardwareShop(S: any): string {
     <div style="background:var(--bg); border:1px solid var(--line); border-radius:10px; overflow:hidden;">
       
       <!-- Sleek Header Banner -->
-      <div style="padding:12px 14px; background:linear-gradient(135deg, #ffffff 0%, #f0fdfa 100%); border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+      <div style="padding:12px 14px; background:linear-gradient(135deg, var(--s1) 0%, var(--s2) 100%); border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
         <div>
           <div style="display:flex; align-items:center; gap:6px;">
             <span style="font-size:9px; font-weight:900; color:var(--blu); background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.3); padding:1px 6px; border-radius:4px; font-family:var(--font-mono); letter-spacing:0.5px;">

@@ -12,7 +12,7 @@ export function renderExchangeExtras(S: any, assetData: any): string {
 
   return `
     <!-- 📰 LIVE MARKET NEWS WIRE -->
-    <div style="background:linear-gradient(135deg, var(--s1) 0%, #f0fdfa 100%); border:1px solid rgba(13,148,136,0.32); border-left:4px solid var(--gold); border-radius:12px; padding:14px; box-shadow:var(--shadow-sm);">
+    <div style="background:linear-gradient(135deg, var(--s1) 0%, var(--s2) 100%); border:1px solid rgba(255,215,0,0.32); border-left:4px solid var(--gold); border-radius:12px; padding:14px; box-shadow:var(--shadow-sm);">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
         <span style="font-size:11px; font-weight:900; color:var(--gold); text-transform:uppercase; letter-spacing:0.6px;">📰 LIVE MARKET NEWS WIRE</span>
         <span style="display:inline-flex; align-items:center; gap:5px; font-size:8.5px; font-weight:800; font-family:var(--font-mono); color:var(--grn); background:rgba(5,150,105,0.1); border:1px solid rgba(5,150,105,0.28); padding:2px 8px; border-radius:999px;">

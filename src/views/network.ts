@@ -137,7 +137,7 @@ export default {
 
     return `
       <!-- Header Banner -->
-      <div style="padding:24px 16px; background:linear-gradient(180deg, #ffffff 0%, var(--bg) 100%); border-bottom:1px solid var(--line); text-align:center;">
+      <div style="padding:24px 16px; background:linear-gradient(180deg, var(--s1) 0%, var(--bg) 100%); border-bottom:1px solid var(--line); text-align:center;">
         <div style="font-size:10px; font-weight:900; color:var(--gold); letter-spacing:1.5px; text-transform:uppercase; margin-bottom:4px;">
           GLOBAL INFRASTRUCTURE & AUTHORITY
         </div>
