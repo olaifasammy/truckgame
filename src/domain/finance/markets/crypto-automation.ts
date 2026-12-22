@@ -60,14 +60,13 @@ export function evaluateCryptoProtections(S: any): number {
 
     if (hitSL || hitTP) {
       const proceeds = Math.round(qty * mkt.sellPrice);
-      S.money += proceeds;
       S.cryptoHoldings[assetId] = 0;
       delete S.cryptoProtections[assetId];
 
       const label = hitTP ? '🎯 Take-Profit Triggered' : '🛡️ Stop-Loss Triggered';
-      recordTransaction(S, 'crypto_trade', proceeds, `${label}: Sold ${qty.toFixed(4)} ${mkt.symbol} @ $${mkt.sellPrice.toFixed(2)}`);
+      recordTransaction(S, 'revenue_crypto', proceeds, `${label}: Sold ${qty.toFixed(4)} ${mkt.symbol} @ $${mkt.sellPrice.toFixed(2)}`);
       pushNote(S, `${label}: Liquidated ${mkt.symbol} for $${proceeds.toLocaleString()}`, { title: 'CRYPTO GUARD', type: 'finance' });
-      toast(`${label}: Sold ${mkt.symbol} (+$${proceeds.toLocaleString()})`, hitTP ? 'ok' : 'info');
+      toast(`${label}: Sold ${mkt.symbol} (+$${proceeds.toLocaleString()})`, hitTP ? 'success' : 'info');
       triggered++;
     }
   }
@@ -86,7 +85,7 @@ export function stakeCryptoAsset(S: any, assetId: string, qty: number): boolean 
   }
   S.cryptoHoldings[assetId] = Math.max(0, avail - qty);
   S.cryptoStaked[assetId] = (S.cryptoStaked[assetId] || 0) + qty;
-  toast(`Staked ${qty.toFixed(4)} ${assetId.toUpperCase()} at ${(STAKABLE_CRYPTO_APYS[assetId] * 100).toFixed(1)}% APY!`, 'ok');
+  toast(`Staked ${qty.toFixed(4)} ${assetId.toUpperCase()} at ${(STAKABLE_CRYPTO_APYS[assetId] * 100).toFixed(1)}% APY!`, 'success');
   return true;
 }
 
@@ -151,7 +150,7 @@ export function addCryptoPriceAlert(
     direction
   });
   const asset = resolveCryptoAsset(assetId);
-  toast(`Alert set: ${asset?.symbol || assetId.toUpperCase()} ${direction} $${targetPrice}`, 'ok');
+  toast(`Alert set: ${asset?.symbol || assetId.toUpperCase()} ${direction} $${targetPrice}`, 'success');
   return true;
 }
 
@@ -181,7 +180,7 @@ export function evaluateCryptoAlertsAndLaunches(S: any, nowMs: number = Date.now
           `🔔 Price Alert: ${mkt.symbol} crossed ${alert.direction} $${alert.targetPrice} (Now $${mkt.price.toFixed(2)})`,
           { title: 'CRYPTO ALERT', type: 'finance' }
         );
-        toast(`🔔 ${mkt.symbol} hit $${mkt.price.toFixed(2)}!`, 'ok');
+        toast(`🔔 ${mkt.symbol} hit $${mkt.price.toFixed(2)}!`, 'success');
       } else {
         remaining.push(alert);
       }
@@ -204,7 +203,7 @@ export function evaluateCryptoAlertsAndLaunches(S: any, nowMs: number = Date.now
         `🚀 New Token Live: ${newest.name} (${newest.symbol}) just launched on Spot Market at ~$${newest.launchPrice.toFixed(2)}!`,
         { title: 'NEW LISTING', type: 'finance' }
       );
-      toast(`🚀 ${newest.symbol} just launched on Spot Market!`, 'ok');
+      toast(`🚀 ${newest.symbol} just launched on Spot Market!`, 'success');
     }
   }
 }

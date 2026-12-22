@@ -652,11 +652,12 @@ export const DispatchExecution = {
             inc.type === 'speeding_ticket' ? 'speeding' :
             inc.type === 'hos_audit' ? 'hos' :
             inc.type === 'weighbridge_inspection' ? 'inspection_expired' : 'speeding';
+          const incidentDriver = t.driverId ? (S.drivers || []).find((d: any) => d.id === t.driverId) : null;
           recordViolation(S, {
             type: vType,
             truckId: t.id,
             truckCode: unitCode,
-            driverName: drv?.name,
+            driverName: incidentDriver?.name,
             fine: inc.fine,
             reason: `${inc.title || inc.type} at ${inc.km} km (${a.from} → ${a.to})`,
             paid: true
@@ -685,7 +686,7 @@ export const DispatchExecution = {
         }
       }
       if (incidentFees > 0) {
-        recordTransaction(S, 'expense_incident', -incidentFees, `En-route citations, roadside repairs & recovery (${a.from} to ${a.to})`);
+        recordTransaction(S, 'expense_other', -incidentFees, `En-route citations, roadside repairs & recovery (${a.from} to ${a.to})`);
         if (!S.stats) S.stats = { earned: 0, spent: 0, km: 0, jobs: 0 };
         S.stats.spent = (S.stats.spent || 0) + incidentFees;
       }

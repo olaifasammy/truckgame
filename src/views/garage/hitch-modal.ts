@@ -179,8 +179,8 @@ export function renderHitchModal(S: GameState): string {
                 : `Your chassis (${m.axle}) is not compatible with your currently owned yard trailers.`
               }
             </div>
-            <button class="btn gold" style="margin-top:10px; padding:6px 12px; font-size:9px; font-weight:900;" data-act="store-open" data-id="dealership">
-              + PROCURE TRAILER (EQUIPMENT DEPOT)
+            <button class="btn gold" style="margin-top:10px; padding:6px 12px; font-size:9px; font-weight:900;" data-act="store-open" data-id="trailers">
+              + PROCURE TRAILER (TRAILER MARKET)
             </button>
           </div>
         ` : `

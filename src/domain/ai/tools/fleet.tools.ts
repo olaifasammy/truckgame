@@ -123,7 +123,22 @@ export const FLEET_TOOLS: CopilotTool[] = [
       for (const h of rankedHubs.slice(0, 3)) {
         const chars = getHubCharacteristics(h.id);
         const hubFleet = fleet.filter((t: any) => t.loc === h.city);
-        const preferredTrailer = chars.specialties?.[0]?.trailer || 'curtain';
+        const SPECIALTY_TRAILER: Record<string, string> = {
+          containers: 'container',
+          petroleum: 'tanker',
+          manufacturing: 'curtain',
+          agriculture: 'reefer',
+          construction: 'flatbed',
+          ecommerce: 'box',
+          automotive: 'carrier',
+          mining: 'tipper',
+          hazmat: 'hazmat',
+          heavy_equipment: 'lowboy',
+          perishables: 'reefer',
+          minerals: 'tipper',
+          general: 'curtain'
+        };
+        const preferredTrailer = SPECIALTY_TRAILER[chars.specialties?.[0]?.id || ''] || 'curtain';
         const trailerPrice = TRAILER_PRICES[preferredTrailer as keyof typeof TRAILER_PRICES] || 15000;
 
         // Filter regional or compatible models that fit budget (keep 15% cash buffer when possible)
@@ -538,7 +553,7 @@ export const FLEET_TOOLS: CopilotTool[] = [
         if (S.ezPass) return { success: true, message: 'EZ-Pass Transponder Network is already active.' };
         return buyEzPass(S)
           ? { success: true, message: 'Activated Automated EZ-Pass Transponder Network!' }
-          : { success: false, message: `Insufficient funds for EZ-Pass ($${GOV_FEES.EZ_PASS_NETWORK.toLocaleString()}).` };
+          : { success: false, message: `Insufficient funds for EZ-Pass ($${GOV_FEES.EZ_PASS_ANNUAL.toLocaleString()}).` };
       }
       if (t === 'customs_bond' || t === 'customs') {
         if (S.customsBond) return { success: true, message: 'International Customs Surety Bond is already active.' };
@@ -629,7 +644,7 @@ export const FLEET_TOOLS: CopilotTool[] = [
       S.money -= downPayment;
       const newId = S.nextId || (S.fleet.reduce((m: number, t: any) => Math.max(m, t.id || 0), 0) + 1);
       S.nextId = newId + 1;
-      const newTruck = createTruck(newId, modelId, loc);
+      const newTruck = createTruck(newId, modelId, `${model.brand} ${model.name}`, loc);
       S.fleet.push(newTruck);
       if (!S.leases) S.leases = [];
       const dailyRate = Math.round((model.price * 1.15) / 90);

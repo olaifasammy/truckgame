@@ -29,7 +29,7 @@ export const AFRICA_PART_1_LOCATIONS: Record<string, LocationInfo> = {
   BANGUI: loc('Bangui', 'Central African Republic', 4.3947, 18.5582, 'Africa', {"elevation":369,"typicalWeather":"rain","avgTemp":27,"roadGrade":2.2,"description":"Ubangi river port and central continental logistics node."}),
   BIMBO: loc('Bimbo', 'Central African Republic', 4.2533, 18.4233, 'Africa', {"elevation":380,"typicalWeather":"rain","avgTemp":27,"roadGrade":2,"description":"Southwestern commercial distribution hub near the capital."}),
   // 10. Chad
-  NDJAMENA: loc('undefined', 'Chad', 12.1348, 15.0557, 'Africa', {"elevation":298,"typicalWeather":"heatwave","terrain":"desert_corridor","avgTemp":35,"roadGrade":0.8,"description":"Chari river port city on the southern edge of the Sahara."}),
+  NDJAMENA: loc("N'Djamena", 'Chad', 12.1348, 15.0557, 'Africa', {"elevation":298,"typicalWeather":"heatwave","terrain":"desert_corridor","avgTemp":35,"roadGrade":0.8,"description":"Chari river port city on the southern edge of the Sahara."}),
   MOUNDOU: loc('Moundou', 'Chad', 8.567, 16.0833, 'Africa', {"elevation":410,"avgTemp":32,"description":"Southern industrial and cotton processing center."}),
   // 11. Comoros
   MORONI: loc('Moroni', 'Comoros', -11.7172, 43.2551, 'Africa', {"elevation":20,"typicalWeather":"rain","terrain":"mountain_pass","avgTemp":27,"roadGrade":5.5,"description":"Volcanic island capital on Grande Comore."}),

@@ -11,15 +11,26 @@ function ensureSettings(S: any) {
       telemetryLive: true,
       autoSave: true,
       distanceUnit: 'km',
+      floatingAiWidget: true,
     };
+  } else if (S.settings.floatingAiWidget === undefined) {
+    S.settings.floatingAiWidget = true;
   }
   return S.settings;
 }
 
 action('settings-back', () => {
+  if ((window as any).__isWelcomeSettingsMode?.()) {
+    (window as any).__closeWelcomeSettings?.();
+    return;
+  }
   set((S) => {
     S.tab = 'home';
   });
+});
+
+action('settings-open-homepage', () => {
+  (window as any).__openWelcomeHome?.();
 });
 
 action('settings-map-mode', (d) => {
@@ -45,7 +56,8 @@ action('settings-toggle', (d) => {
   const key = (d as any).key as string;
   set((S) => {
     const st = ensureSettings(S);
-    st[key] = !st[key];
+    const currentlyOn = st[key] !== false;
+    st[key] = !currentlyOn;
   });
   refresh();
 });
@@ -101,7 +113,7 @@ export default {
         <div style="background:linear-gradient(135deg, var(--s1), var(--s2)); border:1px solid var(--line); border-radius:14px; padding:14px;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
             <button class="btn alt" style="padding:6px 10px; font-size:10px; display:inline-flex; align-items:center; gap:5px;" data-act="settings-back">
-              ${ic('back')} Dashboard
+              ${ic('back')} ${(window as any).__isWelcomeSettingsMode?.() ? 'Homepage' : 'Dashboard'}
             </button>
             <span style="font-size:10px; font-family:var(--font-mono); color:var(--gold); font-weight:800;">SYSTEM CONFIG</span>
           </div>
@@ -148,6 +160,7 @@ export default {
           </div>
 
           ${[
+            { key: 'floatingAiWidget', label: 'Floating AI Icon', desc: 'Show or hide the draggable AI Copilot shortcut on screen' },
             { key: 'telemetryLive', label: 'Live Telemetry Sync', desc: 'Update truck ETAs and odometers every second' },
             { key: 'autoSave', label: 'Background Auto-Save', desc: 'Persist company state automatically every 10 seconds' },
             { key: 'soundEnabled', label: 'UI Feedback Alerts', desc: 'Show toast confirmations for dispatch and purchases' },
@@ -179,6 +192,18 @@ export default {
             </div>
           </div>
         </div>
+
+        ${!(window as any).__isWelcomeSettingsMode?.() ? `
+          <div style="background:var(--s1); border:1px solid var(--line); border-radius:14px; padding:14px; display:flex; justify-content:space-between; align-items:center; gap:10px;">
+            <div>
+              <div style="font-size:12px; font-weight:800; color:var(--tx);">Main Menu / Homepage</div>
+              <div style="font-size:10.5px; color:var(--mu);">Return to the launcher screen without losing your saved game.</div>
+            </div>
+            <button class="btn alt" style="padding:7px 12px; font-size:10px;" data-act="settings-open-homepage">
+              Homepage
+            </button>
+          </div>
+        ` : ''}
 
         <!-- Company Data -->
         <div style="background:var(--s1); border:1px solid rgba(239,68,68,0.35); border-radius:14px; padding:14px; display:flex; justify-content:space-between; align-items:center; gap:10px;">

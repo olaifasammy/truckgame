@@ -199,7 +199,7 @@ export function calculatePerformance(
   // Driver Eco-Driving Skill
   let driverEcoMod = 1.0;
   if (driver) {
-    const ecoSkill = driver.skills?.efficiency || 1;
+    const ecoSkill = driver.skill || 1;
     driverEcoMod -= (ecoSkill - 1) * 0.025; // Up to -10% for Skill 5 driver
     if (driver.trait) {
       const traitDef = TRAIT_REGISTRY[driver.trait];

@@ -23,7 +23,7 @@ export function getCryptoMarketNewsWire(S?: any, nowMs: number = Date.now()): Cr
   const items: CryptoNewsItem[] = [
     {
       tag: 'MACRO',
-      headline: `${regime.label}: Global crypto liquidity shifting with ${(regime.volatilityScale * 100).toFixed(0)}% regime volatility.`,
+      headline: `${regime.headline} (${(regime.volatilityScale * 100).toFixed(0)}% regime volatility).`,
       tone: regime.biasMultiplier >= 1 ? 'bull' : 'bear'
     }
   ];

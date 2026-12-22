@@ -4,8 +4,8 @@ import { calculatePerformance } from './trucks.physics';
 import { Truck } from './trucks.types';
 
 test('Physics - Payload and Gross Combination Mass increases fuel burn rate', () => {
-  const truck: Truck = {
-    id: 'trk_test_1',
+  const truck: any = {
+    id: 1,
     modelId: 'scania_s730',
     assignedDriverId: null,
     status: 'idle',
@@ -17,12 +17,12 @@ test('Physics - Payload and Gross Combination Mass increases fuel burn rate', ()
     purchaseDate: Date.now(),
     resaleValue: 120000,
     components: {
-      engine: { health: 100 },
-      transmission: { health: 100 },
-      brakes: { health: 100 },
-      tires: { health: 100 },
-      airFilter: { health: 100 },
-      fuelFilter: { health: 100 }
+      engine: { health: 100, wearRate: 1 },
+      transmission: { health: 100, wearRate: 1 },
+      brakes: { health: 100, wearRate: 1 },
+      tires: { health: 100, wearRate: 1 },
+      airFilter: { health: 100, wearRate: 1 },
+      fuelFilter: { health: 100, wearRate: 1 }
     }
   };
 
@@ -34,8 +34,8 @@ test('Physics - Payload and Gross Combination Mass increases fuel burn rate', ()
 });
 
 test('Physics - Aerodynamic Drag Area (CdA) affects fuel burn rate', () => {
-  const bobtailTruck: Truck = {
-    id: 'trk_test_bobtail',
+  const bobtailTruck: any = {
+    id: 2,
     modelId: 'volvo_fh16',
     assignedDriverId: null,
     status: 'idle',
@@ -48,9 +48,9 @@ test('Physics - Aerodynamic Drag Area (CdA) affects fuel burn rate', () => {
     resaleValue: 130000
   };
 
-  const doubleTrailerTruck: Truck = {
+  const doubleTrailerTruck: any = {
     ...bobtailTruck,
-    id: 'trk_test_double',
+    id: 3,
     trailer: 'double_trailer' // B-Double LCV (high CdA ~8.5m2)
   };
 
@@ -61,8 +61,8 @@ test('Physics - Aerodynamic Drag Area (CdA) affects fuel burn rate', () => {
 });
 
 test('Physics - Component Degradation (filters & engine wear) increases BSFC fuel burn', () => {
-  const cleanTruck: Truck = {
-    id: 'trk_clean',
+  const cleanTruck: any = {
+    id: 4,
     modelId: 'mercedes_actros',
     assignedDriverId: null,
     status: 'idle',
@@ -74,25 +74,25 @@ test('Physics - Component Degradation (filters & engine wear) increases BSFC fue
     purchaseDate: Date.now(),
     resaleValue: 110000,
     components: {
-      engine: { health: 100 },
-      transmission: { health: 100 },
-      brakes: { health: 100 },
-      tires: { health: 100 },
-      airFilter: { health: 100 },
-      fuelFilter: { health: 100 }
+      engine: { health: 100, wearRate: 1 },
+      transmission: { health: 100, wearRate: 1 },
+      brakes: { health: 100, wearRate: 1 },
+      tires: { health: 100, wearRate: 1 },
+      airFilter: { health: 100, wearRate: 1 },
+      fuelFilter: { health: 100, wearRate: 1 }
     }
   };
 
-  const wornTruck: Truck = {
+  const wornTruck: any = {
     ...cleanTruck,
-    id: 'trk_worn',
+    id: 5,
     components: {
-      engine: { health: 40 },      // Worn piston rings
-      transmission: { health: 70 },
-      brakes: { health: 80 },
-      tires: { health: 60 },
-      airFilter: { health: 20 },   // Dirty clogged air filter
-      fuelFilter: { health: 20 }   // Dirty clogged fuel filter
+      engine: { health: 40, wearRate: 1 },      // Worn piston rings
+      transmission: { health: 70, wearRate: 1 },
+      brakes: { health: 80, wearRate: 1 },
+      tires: { health: 60, wearRate: 1 },
+      airFilter: { health: 20, wearRate: 1 },   // Dirty clogged air filter
+      fuelFilter: { health: 20, wearRate: 1 }   // Dirty clogged fuel filter
     }
   };
 
@@ -103,8 +103,8 @@ test('Physics - Component Degradation (filters & engine wear) increases BSFC fue
 });
 
 test('Physics - Road Incline Grade increases fuel burn', () => {
-  const truck: Truck = {
-    id: 'trk_incline',
+  const truck: any = {
+    id: 6,
     modelId: 'man_tgx',
     assignedDriverId: null,
     status: 'idle',
@@ -117,8 +117,8 @@ test('Physics - Road Incline Grade increases fuel burn', () => {
     resaleValue: 95000
   };
 
-  const flatEnv = { roadGrade: 0, weather: 'clear', temp: 20, elevation: 100 };
-  const steepEnv = { roadGrade: 4.5, weather: 'clear', temp: 20, elevation: 800 };
+  const flatEnv = { roadGrade: 0, weather: 'clear' as const, temp: 20, elevation: 100 };
+  const steepEnv = { roadGrade: 4.5, weather: 'clear' as const, temp: 20, elevation: 800 };
 
   const flatPerf = calculatePerformance(truck, 25, undefined, flatEnv);
   const steepPerf = calculatePerformance(truck, 25, undefined, steepEnv);

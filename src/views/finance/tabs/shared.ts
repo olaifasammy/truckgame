@@ -435,7 +435,7 @@ action('set-crypto-protection', d => {
   set(S => {
     setCryptoProtection(S, assetId, sl, tp);
   });
-  toast('Position Guard targets updated.', 'ok');
+  toast('Position Guard targets updated.', 'success');
   refresh();
 });
 

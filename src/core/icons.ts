@@ -17,6 +17,7 @@ const P: Record<string, string> = {
   send: '<path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/>',
   up: '<path d="M12 19V5M5 12l7-7 7 7"/>',
   route: '<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h8a3 3 0 000-6H8a3 3 0 010-6h8"/>',
+  map: '<polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   bell: '<path d="M6 16V11a6 6 0 1112 0v5l2 2H4z"/><path d="M10 21h4"/>',
   wrench: '<path d="M14.5 6.5a4 4 0 005 5L10 21l-3-3z"/>',

@@ -19,9 +19,8 @@ export const CargoSecurityEngine = {
     if (truck.hasGpsTracker) return `${truck.name} already has a GPS Security Telematics Tracker installed.`;
     if (S.money < GPS_TRACKER_INSTALL_COST) return `Insufficient funds ($${GPS_TRACKER_INSTALL_COST} required).`;
 
-    S.money -= GPS_TRACKER_INSTALL_COST;
     truck.hasGpsTracker = true;
-    recordTransaction(S, 'security', -GPS_TRACKER_INSTALL_COST, `Installed GPS Telematics Security Tracker on ${truck.name}`);
+    recordTransaction(S, 'expense_other', -GPS_TRACKER_INSTALL_COST, `Installed GPS Telematics Security Tracker on ${truck.name}`);
     return null;
   },
 
@@ -30,9 +29,8 @@ export const CargoSecurityEngine = {
     if (!S.armedEscortJobs) S.armedEscortJobs = {};
     if (S.armedEscortJobs[jobId]) return 'Armed Security Escort already hired for this contract.';
 
-    S.money -= ARMED_SECURITY_ESCORT_COST;
     S.armedEscortJobs[jobId] = true;
-    recordTransaction(S, 'security', -ARMED_SECURITY_ESCORT_COST, `Hired Armed Security Escort for Contract #${jobId}`);
+    recordTransaction(S, 'expense_other', -ARMED_SECURITY_ESCORT_COST, `Hired Armed Security Escort for Contract #${jobId}`);
     return null;
   },
 

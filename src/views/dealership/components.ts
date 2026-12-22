@@ -75,7 +75,7 @@ export function renderShowroomTruckCard(S: any, k: string, m: TruckModel) {
   const brandInfo = MANUFACTURERS[m.brand];
   const brandColor = brandInfo?.brandColor || '#0D9488';
   const engineDesc = m.engine.cylinders === 8 ? `${m.engine.displacement}L V8` : m.engine.cylinders === 0 ? m.engine.name : `${m.engine.displacement}L I6`;
-  const ownedCount = (S.trucks || []).filter((t: any) => t.model === k || t.modelId === k).length;
+  const ownedCount = (S.fleet || []).filter((t: any) => t.model === k || t.modelId === k).length;
 
   return `
     <div class="card" style="padding:12px; margin:0 0 10px; background:var(--s1); border:1px solid var(--line); border-radius:16px; cursor:pointer; transition:all 0.2s; box-shadow:var(--shadow-sm); display:flex; gap:12px; align-items:stretch;" data-act="inspect-truck" data-model="${k}">

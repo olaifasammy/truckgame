@@ -180,13 +180,13 @@ export const HR_TOOLS: CopilotTool[] = [
       if ((S.licenses || []).includes(lic.id)) {
         return { success: false, message: `You already hold ${lic.name}.` };
       }
-      if ((S.money || 0) < lic.cost) {
-        return { success: false, message: `Insufficient funds for ${lic.name}. Need $${lic.cost.toLocaleString()}.` };
+      if ((S.money || 0) < lic.price) {
+        return { success: false, message: `Insufficient funds for ${lic.name}. Need $${lic.price.toLocaleString()}.` };
       }
-      S.money -= lic.cost;
+      S.money -= lic.price;
       if (!S.licenses) S.licenses = [];
       S.licenses.push(lic.id);
-      return { success: true, message: `Purchased ${lic.name} for $${lic.cost.toLocaleString()}!` };
+      return { success: true, message: `Purchased ${lic.name} for $${lic.price.toLocaleString()}!` };
     }
   },
   {

@@ -64,8 +64,7 @@ export const EldLogbookEngine = {
       log.oosRemainingHours = REQUIRED_REST_HOURS;
       
       if (S.money >= HOS_VIOLATION_FINE) {
-        S.money -= HOS_VIOLATION_FINE;
-        recordTransaction(S, 'fines', -HOS_VIOLATION_FINE, `FMCSA/ELD Tachograph Citation: Driver ${driver.name}`);
+        recordTransaction(S, 'expense_other', -HOS_VIOLATION_FINE, `FMCSA/ELD Tachograph Citation: Driver ${driver.name}`);
       }
 
       return {

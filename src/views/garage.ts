@@ -86,7 +86,7 @@ const getLocInfo = (locKey: string) => {
 action('toggle-job-events', d => {
   set((S: GameState) => {
     const jobId = +(d as any).jobId;
-    const job = (S.active || []).find((j: any) => j.id === jobId);
+    const job = (S.active || []).find((j: any) => j.id === jobId) as any;
     if (job) {
       job.showEvents = !job.showEvents;
     }
@@ -598,7 +598,7 @@ export default {
                       <div style="min-width:0; flex:1;">
                         <div style="display:flex; align-items:center; gap:6px;">
                           <span style="font-size:12px; font-weight:900; color:var(--tx); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${cargoName}</span>
-                          ${getDrivingStateBadge(telem.state, true, isElectricTruckModel(TRUCK_MODELS[truckObj?.modelId]))}
+                          ${getDrivingStateBadge(telem.state, true, isElectricTruckModel(truckObj?.modelId ? TRUCK_MODELS[truckObj.modelId] : undefined))}
                         </div>
                         <div style="font-size:10px; font-family:var(--font-mono); color:var(--gold); font-weight:800; margin-top:1px;">
                           ${a.from} → ${a.to} <span style="color:var(--mu); font-weight:400;">(${a.km}km)</span>
@@ -614,7 +614,7 @@ export default {
                       ${telem.state === 'resting' 
                         ? `<b style="color:#c084fc;">☕ Rest Break (<span data-rest-eta="${a.stageEndsAt || (now + telem.stopTimeRemainingMs)}">${dur(telem.stopTimeRemainingMs)}</span>)</b>`
                         : telem.state === 'refueling'
-                        ? (isElectricTruckModel(TRUCK_MODELS[truckObj?.modelId])
+                        ? (isElectricTruckModel(truckObj?.modelId ? TRUCK_MODELS[truckObj.modelId] : undefined)
                           ? `<b style="color:var(--blu);">⚡ Charging (<span data-rest-eta="${a.stageEndsAt || (now + telem.stopTimeRemainingMs)}">${dur(telem.stopTimeRemainingMs)}</span>)</b>`
                           : `<b style="color:#eab308;">⛽ Refueling (<span data-rest-eta="${a.stageEndsAt || (now + telem.stopTimeRemainingMs)}">${dur(telem.stopTimeRemainingMs)}</span>)</b>`)
                         : `<b style="color:var(--blu);">${telem.phase}</b>`}

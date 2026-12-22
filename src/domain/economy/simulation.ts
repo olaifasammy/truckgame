@@ -5,7 +5,6 @@ import { processMiningTick } from '../finance/markets/mining';
 import { processLoanTick } from '../finance/commercialLoans';
 import { calculateFleetDailyParkingFees } from '../hubs/hub-facility';
 import { processDriverLifecycleTick } from '../drivers/drivers.engine';
-import { pushNote } from '../../systems/notify';
 
 const INSURANCE_POLICIES: any = {
   liability: { dailyCost: 85 },

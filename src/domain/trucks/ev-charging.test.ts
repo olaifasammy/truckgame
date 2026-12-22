@@ -192,7 +192,7 @@ describe('Electric Trucks & Hub EV Charging Stations', () => {
       cargo: 'general'
     };
     // Put truck at KUMASI with low battery and no MCS in KUMASI or TAMALE
-    const dispatchErr = getDispatchEligibilityError(S, evTruck, longNonMcsJob, S.drivers[0]);
+    const dispatchErr = getDispatchEligibilityError(S, evTruck as any, longNonMcsJob, S.drivers[0]);
     assert.ok(dispatchErr && dispatchErr.includes('EV Range Exceeded'), `Expected EV range error, got: ${dispatchErr}`);
   });
 });

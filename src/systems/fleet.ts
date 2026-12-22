@@ -218,7 +218,6 @@ export function transportInfo(S: any, t: any, city: string) {
   
   const why = t.status !== 'idle' ? 'busy' 
     : isCrossContinent ? 'region'
-    : !t.driverId ? 'driver' 
     : insufficientFuel ? 'fuel' 
     : avgHealth < 20 ? 'cond' : null;
   return { km, fuel: fuelNeeded, ms: tripMs(km, st.topSpeed), why };
@@ -364,37 +363,49 @@ export function hitchTrailer(truckId: number, trailerType: TrailerType) {
   });
 }
 
-export function buyTrailerToYard(trailerType: TrailerType, hubId: string = 'hub_lagos') {
+export function buyTrailerToYard(trailerType: TrailerType, hubId: string = 'hub_lagos', quantity: number = 1) {
   set(S => {
-    const capCheck = canStoreTrailerInHub(S, hubId, 1, true);
-    if (!capCheck.ok) {
-      toast(`Hub Trailer Yard full (${capCheck.current}+${capCheck.pending} pending / ${capCheck.capacity}). Upgrade Hub Facility to expand yard!`, 'err');
-      return;
-    }
+    const qty = Math.max(1, Math.floor(Number(quantity) || 1));
 
-    const price = TRAILER_PRICES[trailerType] || 15000;
-    if (!pay(S, price, `Trailer Purchase: ${TRAILERS[trailerType as keyof typeof TRAILERS] || trailerType}`, 'expense_purchase')) return;
-    
     if (trailerType === 'hazmat') {
       toast('ADR Hazmat tankers are provided by consignor terminals on dispatch (no purchase necessary)', 'info');
       return;
     }
 
+    const capCheck = canStoreTrailerInHub(S, hubId, qty, true);
+    if (!capCheck.ok) {
+      const remainingSlots = Math.max(0, capCheck.capacity - capCheck.current - capCheck.pending);
+      toast(
+        `Hub Trailer Yard capacity exceeded (${capCheck.current}+${capCheck.pending} pending / ${capCheck.capacity}). ${remainingSlots} slot(s) available.`,
+        'err'
+      );
+      return;
+    }
+
+    const unitPrice = TRAILER_PRICES[trailerType] || 15000;
+    const totalPrice = unitPrice * qty;
+    const trailerName = TRAILERS[trailerType as keyof typeof TRAILERS] || trailerType;
+    const destHubLabel = hubId.replace('hub_', '').toUpperCase();
+
+    if (!pay(S, totalPrice, `Trailer Purchase: ${qty}x ${trailerName} → ${destHubLabel} Yard`, 'expense_purchase')) return;
+
     const deliveryTimeMs = 8 * 60 * 1000; // 8 Minutes Delivery
     const arrivalTime = Date.now() + deliveryTimeMs;
 
     if (!S.pendingTrailers) S.pendingTrailers = [];
-    S.pendingTrailers.push({ type: trailerType, availableAt: arrivalTime, hubId });
+    for (let i = 0; i < qty; i++) {
+      S.pendingTrailers.push({ type: trailerType, availableAt: arrivalTime, hubId });
+    }
 
-    const trailerName = TRAILERS[trailerType as keyof typeof TRAILERS] || trailerType;
-    const tpl = vehiclePurchaseTemplate('Yard Asset', trailerName, price, 'HQ Storage Yard');
-    pushNote(S, tpl.msg, { 
-      title: 'TRAILER ORDER CONFIRMED', 
+    const unitLabel = qty > 1 ? `${qty}x Yard Assets` : 'Yard Asset';
+    const tpl = vehiclePurchaseTemplate(unitLabel, trailerName, totalPrice, `${destHubLabel} Storage Yard`, 8);
+    pushNote(S, tpl.msg, {
+      title: 'TRAILER ORDER CONFIRMED',
       type: tpl.type,
       priority: tpl.priority,
       body: tpl.body
     });
-    toast(`${trailerName} purchased and en-route to Hub Yard!`, 'success');
+    toast(`${qty}x ${trailerName} ordered for ${destHubLabel} Hub Yard (-${`$${totalPrice.toLocaleString()}`})`, 'success');
   });
 }
 
@@ -437,7 +448,7 @@ export function expediteTruckDelivery(truckId: number) {
     pushNote(S, `Express air-freight charter expedited delivery for Unit #${t.id} (${t.name}). Unit is now ready at terminal ${t.loc || 'HQ'}. Cost: $${cost.toLocaleString()}`, {
       title: 'DELIVERY EXPEDITED',
       type: 'ops',
-      priority: 'high'
+      priority: 2
     });
     toast(`Vehicle delivery expedited successfully for $${cost.toLocaleString()}!`, 'success');
   });

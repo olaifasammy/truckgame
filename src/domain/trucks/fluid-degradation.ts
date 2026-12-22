@@ -60,7 +60,9 @@ export const FluidDegradationEngine = {
     if (S.money < cost) return `Insufficient funds ($${cost} required).`;
 
     S.money -= cost;
-    if (!truck.fluids) truck.fluids = {};
+    if (!truck.fluids) {
+      truck.fluids = { fuel: 800, adBlue: 100, coolant: 100, oil: 40, oilViscosity: 100, dpfSootPct: 15 };
+    }
     truck.fluids.dpfSootPct = 5; // Clean DPF
     return null;
   }

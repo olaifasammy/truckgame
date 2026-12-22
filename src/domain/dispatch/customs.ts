@@ -49,9 +49,8 @@ export const CustomsEngine = {
     if (S.operatingAuthorities[authorityId]) return `Already hold ${auth.name}.`;
     if (S.money < auth.cost) return `Insufficient funds ($${auth.cost.toLocaleString()} required).`;
 
-    S.money -= auth.cost;
     S.operatingAuthorities[authorityId] = true;
-    recordTransaction(S, 'permits', -auth.cost, `Purchased ${auth.name}`);
+    recordTransaction(S, 'expense_permit', -auth.cost, `Purchased ${auth.name}`);
     return null;
   },
 
@@ -87,8 +86,7 @@ export const CustomsEngine = {
     const fine = 650;
     const delay = 4; // 4 sim hours dwell time at border
     if (S.money >= fine) {
-      S.money -= fine;
-      recordTransaction(S, 'fines', -fine, `Border Customs Inspection Fine: ${originCity} to ${destCity}`);
+      recordTransaction(S, 'expense_other', -fine, `Border Customs Inspection Fine: ${originCity} to ${destCity}`);
     }
 
     return {

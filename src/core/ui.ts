@@ -1,5 +1,30 @@
 export const $ = (id: string): HTMLElement | null => document.getElementById(id);
 
+export const fmtCompactNum = (n: number): string => {
+  const safe = typeof n === 'number' && Number.isFinite(n) ? n : 0;
+  const sign = safe < 0 ? '-' : '';
+  const abs = Math.abs(safe);
+  if (abs >= 1_000_000_000) {
+    return `${sign}${Number((abs / 1_000_000_000).toFixed(2))}B`;
+  }
+  if (abs >= 1_000_000) {
+    return `${sign}${Number((abs / 1_000_000).toFixed(2))}M`;
+  }
+  if (abs >= 1_000) {
+    return `${sign}${Number((abs / 1_000).toFixed(1))}k`;
+  }
+  if (abs > 0 && abs < 100 && !Number.isInteger(abs)) {
+    return `${sign}${Number(abs.toFixed(1))}`;
+  }
+  return `${sign}${Math.round(abs)}`;
+};
+
+export const fmtCompact = (n: number): string => {
+  const safe = typeof n === 'number' && Number.isFinite(n) ? n : 0;
+  const sign = safe < 0 ? '-' : '';
+  return `${sign}$${fmtCompactNum(Math.abs(safe))}`;
+};
+
 export const fmt = Object.assign(
   (n: number): string => {
     const safe = typeof n === 'number' && Number.isFinite(n) ? n : 0;
@@ -52,6 +77,10 @@ if (typeof document !== 'undefined') {
       const selectId = dataset.selectId || (dataset.id ? 'transfer-city-' + dataset.id : null);
       if (selectId) {
         const sel = document.getElementById(selectId) as HTMLSelectElement;
+        if (sel) dataset.city = sel.value;
+      }
+      if (!dataset.city && dataset.id) {
+        const sel = document.getElementById('transfer-city-' + dataset.id) as HTMLSelectElement;
         if (sel) dataset.city = sel.value;
       }
       fn(dataset);

@@ -150,7 +150,15 @@ export function fuelPer100km(truck: any, context: PhysicsContext, speedKmh: numb
 }
 
 // Phase 2: Driver Trait Configurations
-export const DRIVER_TRAITS = {
+export interface DriverTraitConfig {
+  speedMod: number;
+  fuelBurnMod: number;
+  wearMod: number;
+  riskMod: number;
+  fatigueMod?: number;
+}
+
+export const DRIVER_TRAITS: Record<string, DriverTraitConfig> = {
   speed_demon: {
     speedMod: 1.12,
     fuelBurnMod: 1.25,
@@ -234,7 +242,7 @@ export function calculateMechanicalLimits(
 ): PerformanceResult {
   const model = TRUCK_MODELS[truck.modelId];
   if (!model) {
-    return { maxAttainableSpeed: 80, accelerationCoeff: 0.5, isLimpMode: false, powerReservePct: 100 };
+    return { maxAttainableSpeed: 80, accelerationCoeff: 0.5, isLimpMode: false, powerReservePct: 100, wearRateMod: 1.0 };
   }
 
   // 1. Mass Calculation (Tractor + Trailer Tare + Cargo)

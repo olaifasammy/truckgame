@@ -20,12 +20,15 @@ export interface GlobeController {
 }
 
 function latLonToVec3(lat: number, lon: number, radius: number): THREE.Vector3 {
-  const phi = ((90 - lat) * Math.PI) / 180;
-  const theta = ((lon + 180) * Math.PI) / 180;
+  const safeLat = typeof lat === 'number' && Number.isFinite(lat) ? lat : 0;
+  const safeLon = typeof lon === 'number' && Number.isFinite(lon) ? lon : 0;
+  const safeR = typeof radius === 'number' && Number.isFinite(radius) ? radius : 1;
+  const phi = ((90 - safeLat) * Math.PI) / 180;
+  const theta = ((safeLon + 180) * Math.PI) / 180;
   return new THREE.Vector3(
-    -radius * Math.sin(phi) * Math.cos(theta),
-    radius * Math.cos(phi),
-    radius * Math.sin(phi) * Math.sin(theta)
+    -safeR * Math.sin(phi) * Math.cos(theta),
+    safeR * Math.cos(phi),
+    safeR * Math.sin(phi) * Math.sin(theta)
   );
 }
 
@@ -290,7 +293,7 @@ export function createGlobeController(): GlobeController {
         new THREE.SphereGeometry(isOwned ? 0.018 : 0.011, 10, 10),
         new THREE.MeshBasicMaterial({ color: isOwned ? 0xffd700 : 0x38bdf8 })
       );
-      dot.position.copy(latLonToVec3(l.lat, l.lon, 1.008));
+      dot.position.copy(latLonToVec3(l.latLng[0], l.latLng[1], 1.008));
       overlayGroup!.add(dot);
     });
 
@@ -300,41 +303,57 @@ export function createGlobeController(): GlobeController {
       const fromLoc = findLoc(job.from);
       const toLoc = findLoc(job.to);
       if (!fromLoc || !toLoc) return;
+      if (!Array.isArray(fromLoc.latLng) || !Array.isArray(toLoc.latLng)) return;
+      const fromLat = fromLoc.latLng[0];
+      const fromLon = fromLoc.latLng[1];
+      const toLat = toLoc.latLng[0];
+      const toLon = toLoc.latLng[1];
+      if (![fromLat, fromLon, toLat, toLon].every((n) => typeof n === 'number' && Number.isFinite(n))) return;
 
       const pts: THREE.Vector3[] = [];
       const steps = 28;
-      const v1 = latLonToVec3(fromLoc.lat, fromLoc.lon, 1.004).normalize();
-      const v2 = latLonToVec3(toLoc.lat, toLoc.lon, 1.004).normalize();
-      const omega = Math.acos(Math.min(1, Math.max(-1, v1.dot(v2))));
+      const v1 = latLonToVec3(fromLat, fromLon, 1.004).normalize();
+      const v2 = latLonToVec3(toLat, toLon, 1.004).normalize();
+      const dot = Math.min(1, Math.max(-1, v1.dot(v2)));
+      const omega = Number.isFinite(dot) ? Math.acos(dot) : 0;
       const sinOmega = Math.sin(omega);
 
       for (let i = 0; i <= steps; i++) {
         const t = i / steps;
         let dir: THREE.Vector3;
-        if (sinOmega < 0.001) {
-          dir = v1.clone().lerp(v2, t).normalize();
+        if (!Number.isFinite(sinOmega) || Math.abs(sinOmega) < 0.001) {
+          dir = v1.clone().lerp(v2, t);
+          if (dir.lengthSq() < 1e-8) dir.copy(v1);
+          dir.normalize();
         } else {
           const a = Math.sin((1 - t) * omega) / sinOmega;
           const b = Math.sin(t * omega) / sinOmega;
-          dir = v1.clone().multiplyScalar(a).add(v2.clone().multiplyScalar(b)).normalize();
+          dir = v1.clone().multiplyScalar(a).add(v2.clone().multiplyScalar(b));
+          if (dir.lengthSq() < 1e-8) dir.copy(v1);
+          dir.normalize();
         }
         const arcLift = 1.005 + Math.sin(t * Math.PI) * Math.min(0.06, omega * 0.05);
-        pts.push(dir.multiplyScalar(arcLift));
+        const pt = dir.multiplyScalar(arcLift);
+        if (Number.isFinite(pt.x) && Number.isFinite(pt.y) && Number.isFinite(pt.z)) {
+          pts.push(pt);
+        }
       }
 
-      const geo = new THREE.BufferGeometry().setFromPoints(pts);
-      const mat = new THREE.LineBasicMaterial({
-        color: job.isDeadhead ? 0x94a3b8 : 0x10b981,
-        transparent: true,
-        opacity: 0.9,
-      });
-      overlayGroup!.add(new THREE.Line(geo, mat));
+      if (pts.length >= 2) {
+        const geo = new THREE.BufferGeometry().setFromPoints(pts);
+        const mat = new THREE.LineBasicMaterial({
+          color: job.isDeadhead ? 0x94a3b8 : 0x10b981,
+          transparent: true,
+          opacity: 0.9,
+        });
+        overlayGroup!.add(new THREE.Line(geo, mat));
+      }
 
       // Moving truck marker along arc
       const duration = Math.max(1, (job.end || now) - (job.start || now));
       const pct = Math.max(0, Math.min(1, (now - (job.start || now)) / duration));
-      const curLat = fromLoc.lat + (toLoc.lat - fromLoc.lat) * pct;
-      const curLon = fromLoc.lon + (toLoc.lon - fromLoc.lon) * pct;
+      const curLat = fromLat + (toLat - fromLat) * pct;
+      const curLon = fromLon + (toLon - fromLon) * pct;
       const cone = new THREE.Mesh(
         new THREE.ConeGeometry(0.022, 0.048, 8),
         new THREE.MeshBasicMaterial({ color: job.isDeadhead ? 0x94a3b8 : 0xffd700 })

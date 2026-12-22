@@ -98,7 +98,7 @@ export const DISPATCH_TOOLS: CopilotTool[] = [
       }
 
       // Global auto-dispatch pass across all hubs
-      const res = runAiAutoDispatch(S, true);
+      const res = runAiAutoDispatch(S);
       return {
         success: res.dispatchedCount > 0,
         message: res.dispatchedCount > 0
@@ -172,10 +172,10 @@ export const DISPATCH_TOOLS: CopilotTool[] = [
       required: ['auctionId', 'amount']
     },
     execute: (S: any, { auctionId, amount }: { auctionId: number; amount: number }) => {
-      const res = BiddingEngine.placeBid(S, auctionId, amount, 'player');
+      const ok = BiddingEngine.placePlayerBid(S, auctionId, amount);
       return {
-        success: !!res.success,
-        message: res.message || (res.success ? `Bid of $${amount.toLocaleString()} placed on Auction #${auctionId}.` : 'Bid failed.')
+        success: ok,
+        message: ok ? `Bid of $${amount.toLocaleString()} placed on Auction #${auctionId}.` : 'Bid failed (auction expired or bid not lower than current lowest).'
       };
     }
   },

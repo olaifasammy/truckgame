@@ -1,35 +1,22 @@
-import { ic } from '../core/icons';
 import { $, action } from '../core/ui';
 import { set } from '../core/store';
-import { list } from '../core/router';
+import { openInboxModal } from '../views/notifications';
 
-action('tab', d => set(S => { S.tab = (d as any).id; }));
+action('tab', d => {
+  const id = (d as any).id;
+  if (id === 'notifications') {
+    openInboxModal();
+    return;
+  }
+  set(S => {
+    S.storeSec = null;
+    S.tab = id;
+  });
+});
 
-let lastNavHtml = '';
-
-export function render(S: any) {
+export function render(_S: any) {
   const navEl = $('nav');
   if (!navEl) return;
-  const nextHtml = list().filter(v => !v.hidden && v.id !== 'notifications' && v.id !== 'government').map(v => {
-    const isHQ = v.id === 'company';
-
-    return `
-      <div class="tab ${isHQ ? 'hq' : ''} ${v.id === S.tab ? 'on' : ''}" data-act="tab" data-id="${v.id}" role="button" tabindex="0" aria-label="${isHQ ? 'HQ Depot' : v.label}" style="position:relative;">
-        ${isHQ ? `
-          <div class="i-wrap">
-            ${ic(v.icon)}
-            <span class="hq-label">HQ DEPOT</span>
-          </div>
-        ` : `
-          ${ic(v.icon)}
-          ${v.label}
-        `}
-      </div>
-    `;
-  }).join('');
-
-  if (nextHtml !== lastNavHtml) {
-    navEl.innerHTML = nextHtml;
-    lastNavHtml = nextHtml;
-  }
+  navEl.innerHTML = '';
+  navEl.style.display = 'none';
 }

@@ -1,5 +1,3 @@
-import { recordTransaction } from '../../core/ledger';
-
 export interface DailyAccountingTemplateData {
   dayNumber: number;
   grossRevenue: number;

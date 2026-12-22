@@ -32,8 +32,10 @@ action('toggle-receivable', () => {
 
 action('take-loan', d => {
   const loanId = (d as any).id || (d as any).offerId;
+  const offer = AVAILABLE_LOANS.find(l => l.id === loanId);
+  if (!offer) return toast('Loan offer not found.', 'err');
   set(S => {
-    executeTakeLoan(S, loanId);
+    executeTakeLoan(S, offer.principal, offer.termDays);
   });
   refresh();
 });

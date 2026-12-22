@@ -61,9 +61,8 @@ export const HubOperationsEngine = {
     }
     const ops = S.hubOperations[hubId];
 
-    S.money -= RACK_EXPANSION_COST;
     ops.warehouseRackCapacityM3 = (ops.warehouseRackCapacityM3 || 1000) + RACK_EXPANSION_M3;
-    recordTransaction(S, 'expansion', -RACK_EXPANSION_COST, `Expanded warehouse rack storage (+500 m³) at Hub ${hubId}`);
+    recordTransaction(S, 'expense_unlock', -RACK_EXPANSION_COST, `Expanded warehouse rack storage (+500 m³) at Hub ${hubId}`);
     return null;
   }
 };

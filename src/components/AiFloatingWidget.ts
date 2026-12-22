@@ -15,6 +15,7 @@ let startY = 0;
 let hasDragged = false;
 
 export function renderAiFloatingWidget(S: any): string {
+  if (S?.settings?.floatingAiWidget === false) return '';
   const aiState = S.aiState || {};
   const isSubActive = !!(aiState.subscriptionActive && Date.now() < (aiState.expiresTimestamp || 0));
   const isMaintActive = !!aiState.maintenanceAddonActive;

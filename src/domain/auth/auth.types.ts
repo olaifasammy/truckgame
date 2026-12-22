@@ -3,5 +3,8 @@ export interface UserAccount {
   email: string;
   passwordHash: string;
   companyName: string;
+  companyInitials?: string;
+  startingRegion?: string;
+  startingHubId?: string;
   createdAt: number;
 }

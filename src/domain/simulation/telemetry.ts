@@ -4,7 +4,7 @@
  * directly in-place without triggering full view re-renders, input loss, or layout shifts.
  */
 
-import { dur, fmt } from '../../core/ui';
+import { dur, fmt, fmtCompact, fmtCompactNum } from '../../core/ui';
 import { getTruckTelematics } from '../trucks/trucks.telematics';
 import { getCryptoMarketData } from '../finance/markets/crypto';
 import { activeAuctionModalId, renderModalOverlay } from '../../views/home/auction-modal';
@@ -167,13 +167,12 @@ export function syncLiveDomTelemetry(st: any, now: number): void {
   // 8. Header Cash & Coins
   const cashEl = document.getElementById('hdr-cash-val');
   if (cashEl) {
-    const formatted = fmt(st.money);
+    const formatted = fmtCompact(st.money || 0);
     if (cashEl.textContent !== formatted) cashEl.textContent = formatted;
   }
   const coinEl = document.getElementById('hdr-coin-val');
   if (coinEl) {
-    const c = st.coins || 0;
-    const formattedCoins = c >= 1000 ? Math.round(c).toLocaleString() : c % 1 === 0 ? String(c) : c.toFixed(2);
+    const formattedCoins = fmtCompactNum(st.coins || 0);
     if (coinEl.textContent !== formattedCoins) coinEl.textContent = formattedCoins;
   }
 

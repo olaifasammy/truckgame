@@ -58,8 +58,7 @@ export const SuperloadEscortEngine = {
       return { valid: false, errorMsg: `Insufficient funds to hire escort vehicles ($${req.totalEscortCostUsd.toLocaleString()} required).` };
     }
 
-    S.money -= req.totalEscortCostUsd;
-    recordTransaction(S, 'permits', -req.totalEscortCostUsd, `Hired Superload Escorts for Job #${job.id || 'Dispatch'}`);
+    recordTransaction(S, 'expense_permit', -req.totalEscortCostUsd, `Hired Superload Escorts for Job #${job.id || 'Dispatch'}`);
     return { valid: true };
   }
 };

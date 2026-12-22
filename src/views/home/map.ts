@@ -200,6 +200,35 @@ function attachPointerControls(canvas: HTMLCanvasElement) {
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 
+function pinIconSvg(id: string): string {
+  switch (id) {
+    case 'COMPANY_HQ':
+      return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="11" height="18" rx="1"/><path d="M15 9h5v12h-5"/><path d="M8 7h3M8 11h3M8 15h3M17 13h1M17 17h1"/></svg>`;
+    case 'CITY_HALL':
+      return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1M10 21v-3h4v3"/></svg>`;
+    case 'GOVERNMENT':
+      return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-6 9 6"/><path d="M5 10v8M10 10v8M14 10v8M19 10v8M3 18h18M2 21h20"/></svg>`;
+    case 'BANK':
+      return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 14h2"/></svg>`;
+    case 'SPARE_PARTS':
+      return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>`;
+    case 'DEALERSHIP':
+      return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 4h14v11H1z"/><path d="M15 8h4l3 3v4h-7V8z"/><circle cx="5.5" cy="17.5" r="2.2"/><circle cx="17.5" cy="17.5" r="2.2"/></svg>`;
+    case 'FUEL_DEPOT':
+      return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v15"/><path d="M4 20h10M14 9h2a2 2 0 0 1 2 2v4a1.5 1.5 0 0 0 3 0V9l-3-3"/><rect x="7" y="6" width="4" height="4"/></svg>`;
+    case 'TRAILER_MARKET':
+      return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="15" height="10" rx="1"/><path d="M17 10h3l2 3v3h-5M2 12h15"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="13.5" cy="17.5" r="1.8"/></svg>`;
+    case 'FREIGHT_PORT':
+      return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20c2 0 2-1.5 4-1.5s2 1.5 4 1.5 2-1.5 4-1.5 2 1.5 4 1.5 2-1.5 4-1.5"/><path d="M4 15l1.5-5h13L20 15M8 10V6h8v4M12 6V3"/></svg>`;
+    case 'BID_HOUSE':
+      return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4l6 6-2 2-6-6 2-2zM8 10l6 6-2 2-6-6 2-2zM4 20l6-6M13 7l-6 6"/></svg>`;
+    case 'DISPATCH_HUB':
+      return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H12a3 3 0 0 0 3-3V9a3 3 0 0 1 3-3"/></svg>`;
+    default:
+      return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>`;
+  }
+}
+
 function createPinsOverlay(container: HTMLElement) {
   const pinsLayer = document.createElement('div');
   pinsLayer.id = 'map3d-pins-layer';
@@ -209,20 +238,35 @@ function createPinsOverlay(container: HTMLElement) {
   buildings.forEach((b) => {
     const btn = document.createElement('button');
     btn.id = `pin3d-${b.id}`;
+    btn.title = b.name;
+    btn.setAttribute('aria-label', b.name);
     btn.setAttribute('data-act', 'selectBuilding3D');
     btn.setAttribute('data-id', b.id);
     const isSelected = selectedBuildingId === b.id;
     btn.style.cssText = `
       position:absolute; left:0; top:0; pointer-events:auto; cursor:pointer;
-      display:flex; align-items:center; gap:5px; padding:4px 8px;
-      background:${isSelected ? '#ffd700' : 'rgba(11,17,32,0.9)'};
-      color:${isSelected ? '#0b1120' : '#f1f5f9'};
-      border:1.5px solid ${b.pinColor};
-      border-radius:999px; font-size:9.5px; font-weight:800;
-      font-family:var(--font-mono); white-space:nowrap;
-      box-shadow:0 4px 12px rgba(0,0,0,0.45);
+      display:flex; align-items:center; gap:0; padding:0;
+      background:transparent; border:none;
     `;
-    btn.innerHTML = `<span style="width:7px;height:7px;height:7px;border-radius:50%;background:${isSelected ? '#0b1120' : b.pinColor};display:inline-block;"></span>${b.name}`;
+    const circleStyle = `
+      width:${isSelected ? 36 : 32}px; height:${isSelected ? 36 : 32}px; border-radius:999px;
+      display:grid; place-items:center; position:relative;
+      background:${isSelected ? '#facc15' : 'rgba(13, 21, 34, 0.92)'};
+      color:${isSelected ? '#0b1120' : b.pinColor};
+      border:2px solid ${isSelected ? '#fde047' : b.pinColor};
+      box-shadow:0 4px 12px rgba(0,0,0,0.48), 0 0 0 2px rgba(11,17,32,0.55);
+      transition:transform 0.14s ease, background 0.14s ease;
+    `;
+    const badgeDot = b.hasNotification
+      ? `<span class="pin-notif" style="position:absolute; top:50%; right:6px; transform:translateY(-50%); width:6px; height:6px; border-radius:50%; background:#f97316; box-shadow:0 0 0 1.5px rgba(13,21,34,0.85);"></span>`
+      : '';
+    const ptr = isSelected
+      ? `<span class="pin-ptr" style="position:absolute; bottom:-6px; left:50%; transform:translateX(-50%); width:0; height:0; border-left:5px solid transparent; border-right:5px solid transparent; border-top:6px solid #facc15;"></span>`
+      : '';
+    const pillWrap = b.hasNotification
+      ? `padding:3px 16px 3px 3px; border-radius:999px; background:rgba(13,21,34,0.78); box-shadow:0 3px 10px rgba(0,0,0,0.35);`
+      : '';
+    btn.innerHTML = `<span class="pin-shell" style="position:relative; display:inline-flex; align-items:center; ${pillWrap}"><span class="pin-circle" style="${circleStyle}">${pinIconSvg(b.id)}${ptr}</span>${badgeDot}</span>`;
     pinsLayer.appendChild(btn);
   });
   container.appendChild(pinsLayer);
@@ -357,8 +401,22 @@ action('selectBuilding3D', (d) => {
       const el = document.getElementById(`pin3d-${item.id}`);
       if (el) {
         const isSel = item.id === selectedBuildingId;
-        el.style.background = isSel ? '#ffd700' : 'rgba(11,17,32,0.9)';
-        el.style.color = isSel ? '#0b1120' : '#f1f5f9';
+        const circle = el.querySelector('.pin-circle') as HTMLElement | null;
+        if (circle) {
+          circle.style.width = isSel ? '36px' : '32px';
+          circle.style.height = isSel ? '36px' : '32px';
+          circle.style.background = isSel ? '#facc15' : 'rgba(13, 21, 34, 0.92)';
+          circle.style.color = isSel ? '#0b1120' : item.pinColor;
+          circle.style.borderColor = isSel ? '#fde047' : item.pinColor;
+          const oldPtr = circle.querySelector('.pin-ptr');
+          if (oldPtr) oldPtr.remove();
+          if (isSel) {
+            const ptr = document.createElement('span');
+            ptr.className = 'pin-ptr';
+            ptr.style.cssText = 'position:absolute; bottom:-6px; left:50%; transform:translateX(-50%); width:0; height:0; border-left:5px solid transparent; border-right:5px solid transparent; border-top:6px solid #facc15;';
+            circle.appendChild(ptr);
+          }
+        }
       }
     });
     refresh();
@@ -467,7 +525,7 @@ export function renderMap(S: any): string {
   setTimeout(() => syncLeafletMap(S), 30);
 
   return `
-    <div style="position:relative; width:100%; height:calc(100dvh - 150px); min-height:460px; background:#0b1120; border-radius:16px; overflow:hidden; border:1px solid var(--line); box-shadow:var(--shadow-md);">
+    <div style="position:relative; width:100%; height:calc(100dvh - 104px); min-height:460px; background:#0e3346; border-radius:14px; overflow:hidden; border:1px solid var(--line); box-shadow:var(--shadow-md);">
       <!-- Full-bleed Interactive Map Viewport (2D City / 3D City / 3D Globe) -->
       <div id="leaflet-map-container" style="width:100%; height:100%; position:relative; overflow:hidden;"></div>
 

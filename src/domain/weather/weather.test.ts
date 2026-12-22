@@ -22,7 +22,7 @@ describe('Dynamic Weather & Seasonal Corridors', () => {
         const now = (day * 24 + slot * 3) * SIM_HOUR_MS;
         const env = generateCorridorWeather('LAGOS', 'IBADAN', 65, 130, now, day);
         assert.notEqual(env.weather, 'snow', `Unexpected snow on LAGOS->IBADAN on day ${day}`);
-        assert.ok(env.temp >= 18, `Unrealistic cold temp ${env.temp}°C on LAGOS->IBADAN`);
+        assert.ok((env.temp ?? 0) >= 18, `Unrealistic cold temp ${env.temp}°C on LAGOS->IBADAN`);
       }
     }
   });
@@ -38,8 +38,8 @@ describe('Dynamic Weather & Seasonal Corridors', () => {
       const summerNow = (210 * 24 + slot * 3) * SIM_HOUR_MS;
       const wEnv = generateCorridorWeather('INNSBRUCK', 'MUNICH', 40, 160, winterNow, 15);
       const sEnv = generateCorridorWeather('INNSBRUCK', 'MUNICH', 40, 160, summerNow, 210);
-      winterTempSum += wEnv.temp;
-      summerTempSum += sEnv.temp;
+      winterTempSum += wEnv.temp ?? 0;
+      summerTempSum += sEnv.temp ?? 0;
       if (wEnv.weather === 'snow') sawWinterSnow = true;
     }
 

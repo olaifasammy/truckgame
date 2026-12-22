@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateTradeSlippage, getCurrentMarketRegime } from './crypto';
+import { calculateTradeSlippage, getCryptoMarketData, getCurrentMarketRegime } from './crypto';
 import { processCryptoLoansTick } from './loans';
 
 describe('Crypto Slippage & Market Regimes', () => {
@@ -21,6 +21,10 @@ describe('Crypto Slippage & Market Regimes', () => {
   });
 
   it('triggers margin warning and auto-liquidation when LTV exceeds 95%', () => {
+    const btcPrice = getCryptoMarketData('btc').price;
+    const collateralQty = 0.05;
+    const collateralValue = collateralQty * btcPrice;
+    const repayAmount = Math.round(collateralValue * 1.15); // 115% LTV (> 95% liquidation threshold)
     const mockState: any = {
       money: 10000,
       notes: [],
@@ -28,11 +32,11 @@ describe('Crypto Slippage & Market Regimes', () => {
         {
           id: 'LN-TEST-1',
           assetId: 'btc',
-          collateralQty: 0.05, // 0.05 BTC = ~$4,925 USD
-          collateralValueAtIssue: 4925,
-          borrowedCash: 10500, // Repay amount set high to trigger > 95% LTV
-          repayAmount: 10500,
-          ltvPct: 213.2,
+          collateralQty,
+          collateralValueAtIssue: collateralValue,
+          borrowedCash: repayAmount,
+          repayAmount,
+          ltvPct: 115,
           dailyInterestRate: 1,
           createdAt: Date.now()
         }

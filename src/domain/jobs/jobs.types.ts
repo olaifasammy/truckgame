@@ -23,4 +23,5 @@ export interface ActiveJob extends Job {
   start: number;
   end: number;
   kind?: string;
+  showEvents?: boolean;
 }

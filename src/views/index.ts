@@ -15,7 +15,10 @@ import government from './government';
 import townhall from './townhall';
 import settings from './settings';
 import devtools from './devtools';
+import dealership from './dealership';
+import trailers from './trailers';
+import parts from './parts';
 
-[home, garage, dispatch, company, network, finance, government, townhall, settings, store, rankings, repair, drivers, notifications, copilot, devtools].forEach(register);
+[home, garage, dispatch, company, network, finance, government, townhall, settings, store, dealership, trailers, parts, rankings, repair, drivers, notifications, copilot, devtools].forEach(register);
 
 

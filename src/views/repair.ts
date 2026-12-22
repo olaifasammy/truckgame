@@ -327,7 +327,7 @@ export default {
             <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 6px; text-align:center;">
               <div style="font-size:7px; font-weight:800; color:var(--mu); text-transform:uppercase;">UNITS INSPECTED</div>
               <div style="font-size:13px; font-weight:900; color:var(--tx); font-family:var(--font-mono); margin-top:2px;">
-                ${fleetInRegion.length} <span style="font-size:8px; color:var(--mu);">${repairRegionFilter !== 'All' ? `in ${repairRegionFilter}` : 'Rigs'}</span>
+                ${fleetInRegion.length} <span style="font-size:8px; color:var(--mu);">in ${repairRegionFilter}</span>
               </div>
             </div>
             <div style="background:var(--bg); border:1px solid ${criticalCount > 0 ? 'rgba(239,68,68,0.5)' : 'var(--line)'}; border-radius:8px; padding:8px 6px; text-align:center;">
@@ -534,7 +534,8 @@ export default {
                     const isSelected = selectedPartsSet.has(fluid.key);
                     const isFull = fluid.val >= 99;
                     const eff = getPartEffectiveCost(S, truck, fluid.key);
-                    const stock = (S.partsInventory && S.partsInventory[fluid.key]) || 0;
+                    const activePartsInv = selectedHub ? (getHubFacility(S, selectedHub.id).partsInventory || {}) : (S.partsInventory || {});
+                    const stock = activePartsInv[fluid.key] || 0;
 
                     return `
                       <div class="card" style="padding:10px; border:1px solid ${isSelected ? 'var(--gold)' : 'var(--line)'}; background:${isSelected ? 'rgba(13, 148, 136,0.08)' : 'var(--bg)'}; display:flex; justify-content:space-between; align-items:center; cursor:pointer;" data-act="toggle-repair-part" data-part="${fluid.key}">

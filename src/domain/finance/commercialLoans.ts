@@ -241,10 +241,10 @@ export function executeTakeLoan(S: any, principal: number, termDays: number): bo
   if (!S.stats) S.stats = { earned: 0, spent: 0, km: 0, jobs: 0 };
   S.stats.borrowed = (S.stats.borrowed || 0) + principal;
 
-  pushNote(S, `🏦 Loan Disbursement: $${principal.toLocaleString()} facility secured at ${check.apr}% APR (${termDays}-day term). Daily repayment: $${check.dailyRate.toLocaleString()}.`, {
+  pushNote(S, `🏦 Loan Disbursement: $${principal.toLocaleString()} facility secured at ${check.apr}% APR (${termDays}-day term). Daily repayment: $${(check.dailyRate ?? 0).toLocaleString()}.`, {
     title: 'COMMERCIAL LOAN DISBURSED',
     type: 'finance',
-    priority: 'high'
+    priority: 2
   });
 
   toast(`Successfully secured $${principal.toLocaleString()} commercial loan (${check.apr}% APR)!`, 'success');
@@ -297,7 +297,7 @@ export function processLoanTick(S: any, elapsedDays: number, now: number): void 
       pushNote(S, `⚠️ DELINQUENT LOAN: Insufficient funds to service $${paymentDue.toLocaleString()} payment for ${loan.lender}. APR hiked to ${loan.apr.toFixed(1)}%.`, {
         title: 'LOAN PAYMENT MISSED',
         type: 'finance',
-        priority: 'high'
+        priority: 2
       });
       toast(`⚠️ Loan Payment Missed! Interest rate hiked for ${loan.lender}.`, 'err');
     }
@@ -346,7 +346,7 @@ function seizePropertyForDebt(S: any, loanIdx: number): void {
     pushNote(S, `🏛️ ASSET SEIZURE: Collections agents have seized Tractor [${truck.id}] to settle ${debt.toLocaleString()} debt. ${excess > 0 ? `Excess value of ${excess.toLocaleString()} returned to accounts.` : ''}`, {
       title: 'COLLECTIONS SEIZURE',
       type: 'finance',
-      priority: 'high'
+      priority: 2
     });
     toast(`🏛️ ASSET SEIZURE: Truck ${truck.id} seized by ${loan.lender}!`, 'err');
     return;
@@ -366,7 +366,7 @@ function seizePropertyForDebt(S: any, loanIdx: number): void {
     pushNote(S, `🏛️ HUB SEIZURE: ${loan.lender} has seized Terminal [${hubId}] to settle $${debt.toLocaleString()} debt.`, {
       title: 'TERMINAL SEIZURE',
       type: 'finance',
-      priority: 'high'
+      priority: 2
     });
     toast(`🏛️ HUB SEIZURE: Terminal ${hubId} seized by ${loan.lender}!`, 'err');
     return;
@@ -407,7 +407,7 @@ export function executePayoffLoan(S: any, loanId: string, customAmount?: number)
     pushNote(S, `🏦 Commercial Loan Fully Settled: ${payoffAmount.toLocaleString()} paid to ${loan.lender}. Credit rating updated.`, {
       title: 'LOAN FULLY SETTLED',
       type: 'finance',
-      priority: 'medium'
+      priority: 1
     });
     toast(`Successfully paid off loan account (${loan.name})!`, 'success');
   } else {
@@ -419,7 +419,7 @@ export function executePayoffLoan(S: any, loanId: string, customAmount?: number)
     pushNote(S, `🏦 Loan Principal Paydown: ${payoffAmount.toLocaleString()} paid towards ${loan.name}. Remaining balance: ${loan.balance.toLocaleString()}.`, {
       title: 'LOAN PRINCIPAL REDUCED',
       type: 'finance',
-      priority: 'medium'
+      priority: 1
     });
     toast(`Successfully paid ${payoffAmount.toLocaleString()} towards loan!`, 'success');
   }

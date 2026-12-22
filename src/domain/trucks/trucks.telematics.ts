@@ -41,7 +41,7 @@ export interface TelematicsSnapshot {
   engineRpm: number;
   currentGear: string;
   fuelBurnRate: number;        // L/100km while moving, L/h while idling (see fuelBurnUnit)
-  fuelBurnUnit: 'L/100km' | 'L/h';
+  fuelBurnUnit: 'L/100km' | 'L/h' | 'kWh/100km' | 'kW';
   instantL100km: number;
   avgL100km: number;
   turboBoostBar: number;

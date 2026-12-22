@@ -27,10 +27,9 @@ export const AxleComplianceEngine = {
     if (!truck) return 'Truck not found.';
     if (S.money < OVERWEIGHT_PERMIT_COST) return `Insufficient funds ($${OVERWEIGHT_PERMIT_COST} required).`;
 
-    S.money -= OVERWEIGHT_PERMIT_COST;
     if (!truck.permits) truck.permits = {};
     truck.permits.overweight = true;
-    recordTransaction(S, 'permits', -OVERWEIGHT_PERMIT_COST, `Purchased Overweight DOT Permit for ${truck.name}`);
+    recordTransaction(S, 'expense_permit', -OVERWEIGHT_PERMIT_COST, `Purchased Overweight DOT Permit for ${truck.name}`);
     return null;
   },
 
@@ -61,8 +60,7 @@ export const AxleComplianceEngine = {
       violationMessage = `🚨 DOT Scale Failure! GCWR ${totalGrossKg.toLocaleString()}kg exceeds legal limit (${LEGAL_MAX_GROSS_KG.toLocaleString()}kg) without Overweight Permit. Fine: -$${fineUsd.toLocaleString()}, Delay: +${delayHours}h.`;
 
       if (S.money >= fineUsd) {
-        S.money -= fineUsd;
-        recordTransaction(S, 'fines', -fineUsd, `DOT Overweight Citation: ${truck.name}`);
+        recordTransaction(S, 'expense_other', -fineUsd, `DOT Overweight Citation: ${truck.name}`);
       }
     }
 

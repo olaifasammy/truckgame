@@ -567,8 +567,11 @@ function stepDrive(a: any, truck: any, driver: any, now: number, dt: number, hoo
         hooks?.onIncident?.(inc, truck, driver);
 
         const incType = inc.severity === 'critical' || inc.severity === 'major' ? 'danger' : 'warn';
-        const incIcon = inc.type === 'speeding_ticket' ? '👮' : inc.type === 'accident' ? '💥' : inc.type === 'breakdown' ? '🔧' : '⚠️';
-        a.events.unshift({ time: now, text: inc.description || inc.message || 'En-route road incident recorded.', type: incType, icon: incIcon });
+        const incIcon =
+          inc.type === 'speeding_ticket' ? '👮' :
+          inc.type === 'major_accident' || inc.type === 'minor_collision' ? '💥' :
+          inc.type === 'brake_failure' || inc.type === 'engine_overheat' || inc.type === 'tire_blowout' ? '🔧' : '⚠️';
+        a.events.unshift({ time: now, text: inc.description || 'En-route road incident recorded.', type: incType, icon: incIcon });
         if (a.events.length > 25) a.events.pop();
       }
     }

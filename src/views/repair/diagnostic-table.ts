@@ -6,7 +6,7 @@ import { isElectricTruckModel } from '../../domain/trucks/ev-charging';
 import { PART_LABELS } from '../../systems/calc';
 import { LOCATIONS, RegionName, resolveTruckRegion } from '../../data/world';
 
-export type DiagFilter = 'critical' | 'warning';
+export type DiagFilter = 'critical' | 'warning' | 'optimal';
 export type DiagSort = 'wear' | 'health_asc' | 'health_desc' | 'id' | 'odo';
 
 let diagFilter: DiagFilter = 'warning';

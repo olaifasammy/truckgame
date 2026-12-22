@@ -1,13 +1,13 @@
 import { refresh } from '../core/store';
 import { TRUCK_MODELS, TRAILER_PRICES } from '../domain/trucks/trucks.data';
-import { TrailerType, RegionName } from '../domain/trucks/trucks.types';
-import { buyTruckBatch, buyTrailerToYard } from '../systems/fleet';
+import { TrailerType } from '../domain/trucks/trucks.types';
+import { RegionName } from '../data/world';
+import { buyTruckBatch } from '../systems/fleet';
 import { isRegionUnlocked, getOwnedHubsInRegion } from '../domain/logistics/network';
 import { action, fmt, toast } from '../core/ui';
 import { renderDealership } from '../views/dealership/DealershipView';
 
-// State for manufacturer showroom, trailer depot and truck configurator
-export let dealershipSection: 'tractors' | 'trailers' = 'tractors';
+// State for manufacturer showroom and truck configurator
 export let activeShowroomBrand: string | null = null;
 export let activeChassisFilter: string = 'all';
 export let selectedModelKey: string | null = null;
@@ -16,35 +16,29 @@ export let configTrailer: TrailerType | 'none' = 'none';
 export let configColor: string | null = null;
 export let configRegion: RegionName | null = null;
 export let configDestination = 'LAGOS';
-export let selectedTrailerHubId: string | null = null;
 export let buyConfirm = false;
 export let searchText = '';
 let buyConfirmTimeout: any = null;
 
 action('dealership-search', d => {
   searchText = (d as any).value || '';
+  (window as any).__forceRender = true;
   refresh();
+  if (typeof document !== 'undefined') {
+    requestAnimationFrame(() => {
+      const el = document.getElementById('dealership-search-input') as HTMLInputElement | null;
+      if (el) {
+        el.focus();
+        const len = el.value.length;
+        el.setSelectionRange(len, len);
+      }
+    });
+  }
 });
 
-action('dealership-section', d => {
-  dealershipSection = (d as any).section;
-  refresh();
-});
-
-action('open-trailer-depot', () => {
-  dealershipSection = 'trailers';
-  refresh();
-});
-
-action('select-trailer-hub', d => {
-  selectedTrailerHubId = (d as any).value || (d as any).hubId || null;
-  refresh();
-});
-
-action('buy-depot-trailer', d => {
-  const S = (window as any).__getStore?.();
-  const hubId = selectedTrailerHubId || S?.depots?.[0] || 'hub_lagos';
-  buyTrailerToYard((d as any).trailer as TrailerType, hubId);
+action('dealership-clear-search', () => {
+  searchText = '';
+  (window as any).__forceRender = true;
   refresh();
 });
 
@@ -72,7 +66,7 @@ action('inspect-truck', d => {
   configColor = null;
   buyConfirm = false;
   if (buyConfirmTimeout) clearTimeout(buyConfirmTimeout);
-  
+
   const S = (window as any).__getStore?.();
   if (S && selectedModelKey) {
     const inspectedModel = TRUCK_MODELS[selectedModelKey];
@@ -80,14 +74,13 @@ action('inspect-truck', d => {
     const allRegions: RegionName[] = ['Africa', 'Europe', 'America', 'Asia'];
     const unlockedRegions = allRegions.filter(r => isRegionUnlocked(S, r));
     const activeUnlockedRegions = unlockedRegions.length > 0 ? unlockedRegions : ['Africa' as RegionName];
-    
-    // Automatically match the inspected truck's region if unlocked
+
     if (isRegionUnlocked(S, modelRegion)) {
       configRegion = modelRegion;
     } else {
       configRegion = activeUnlockedRegions[0];
     }
-    
+
     const hubsInRegion = getOwnedHubsInRegion(S, configRegion);
     if (hubsInRegion.length > 0) {
       configDestination = hubsInRegion[0].city;
@@ -106,14 +99,14 @@ action('config-region', d => {
   configRegion = newRegion;
   buyConfirm = false;
   if (buyConfirmTimeout) clearTimeout(buyConfirmTimeout);
-  
+
   const S = (window as any).__getStore?.();
   if (S) {
     const hubsInRegion = getOwnedHubsInRegion(S, newRegion);
     if (hubsInRegion.length > 0) {
       configDestination = hubsInRegion[0].city;
     } else {
-      configDestination = ''; // No hubs owned in this region
+      configDestination = '';
     }
   }
   (window as any).__forceRender = true;
@@ -176,7 +169,7 @@ action('config-dest', d => {
 action('execute-batch-buy', () => {
   if (!selectedModelKey) return;
   const tType = configTrailer === 'none' ? null : (configTrailer as TrailerType);
-  
+
   const S = (window as any).__getStore?.();
   if (S && !configDestination) {
     configDestination = 'Rotterdam';
@@ -210,10 +203,9 @@ action('execute-batch-buy', () => {
 export default {
   id: 'dealership',
   icon: 'truck',
-  label: 'Dealership',
-  desc: 'Commercial OEM Heavy Vehicle Dealerships',
+  label: 'Truck Dealership',
+  desc: 'Factory-new Class 8 heavy commercial tractors across global OEM showrooms.',
   render: (S: any) => renderDealership(S, {
-    dealershipSection,
     activeShowroomBrand,
     activeChassisFilter,
     selectedModelKey,
@@ -222,7 +214,7 @@ export default {
     configColor,
     configRegion,
     configDestination,
-    selectedTrailerHubId,
-    buyConfirm
+    buyConfirm,
+    searchText
   })
 };

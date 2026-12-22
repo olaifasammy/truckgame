@@ -27,7 +27,7 @@ function renderCompactHubDriverCard(d: any, truck: any, S: GameState, isExpanded
   const salary = Number(d.salary ?? 200);
   const certs: string[] = d.certifications || [];
   const certLabels = certs
-    .map(id => DRIVER_CERTIFICATIONS[id as keyof typeof DRIVER_CERTIFICATIONS]?.name || id)
+    .map(id => DRIVER_CERTIFICATIONS.find(c => c.id === id)?.name || id)
     .join(', ');
   const trailerInfo = truck.trailer ? TRAILERS[truck.trailer as keyof typeof TRAILERS] : null;
   const upgradeFee = skillUpgradeCost(skill);
@@ -56,7 +56,7 @@ function renderCompactHubDriverCard(d: any, truck: any, S: GameState, isExpanded
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-top:6px; font-size:9.5px; font-family:var(--font-mono); color:var(--mu);">
         <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
           <span style="color:var(--tx); font-weight:700;">🚚 ${truckName}</span>
-          ${trailerInfo ? `<span>${getTrailerIcon(truck.trailer)} ${trailerInfo.name}</span>` : ''}
+          ${trailerInfo ? `<span>${getTrailerIcon(truck.trailer)} ${trailerInfo}</span>` : ''}
           <span>· 📍 ${truck.loc}</span>
           ${certLabels ? `<span style="color:var(--blu);">· ${certLabels}</span>` : ''}
         </div>

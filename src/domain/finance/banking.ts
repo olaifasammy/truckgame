@@ -60,7 +60,7 @@ export const INSURANCE_POLICIES: Record<string, InsurancePolicy> = {
   }
 };
 
-import { calculateEnterpriseCreditProfile, getAvailableLoanOffers } from './commercialLoans';
+import { calculateEnterpriseCreditProfile } from './commercialLoans';
 
 export const AVAILABLE_LOANS = [
   {

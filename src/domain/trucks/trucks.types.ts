@@ -8,7 +8,7 @@ export interface EngineSpec {
   displacement: number; // Liters
   hp: number;
   torque: number; // Nm
-  fuelType: 'Diesel' | 'LNG' | 'Electric';
+  fuelType: 'Diesel' | 'LNG' | 'Electric' | 'Hydrogen';
 }
 
 export interface TruckModel {
@@ -41,6 +41,8 @@ export interface TruckFluids {
   coolant: number; // Current %
   adBlue: number; // Current %
   transmissionOil?: number; // Current %
+  oilViscosity?: number; // Current %
+  dpfSootPct?: number; // 0-100 %
 }
 
 export interface TruckComponents {
@@ -87,7 +89,7 @@ export interface Truck {
     gearbox?: '12spd_highway' | '16spd_crawler';
     axleRatio?: 'highway_eco' | 'heavy_diff_lock';
     axleConfig?: AxleConfig;
-    tireCompound?: 'highway_eco' | 'all_terrain_winter';
+    tireCompound?: 'highway_eco' | 'all_terrain_winter' | 'heavy_traction';
   };
   [key: string]: any;
 }

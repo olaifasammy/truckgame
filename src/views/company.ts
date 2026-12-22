@@ -13,6 +13,7 @@ import { getTruckTelematics, getDrivingStateBadge } from '../domain/trucks/truck
 import { REGIONAL_HUBS, REGION_AUTHORITIES, RegionName, isRegionUnlocked, getOwnedHubs } from '../domain/logistics/network';
 import { ensureHubFacilities } from '../domain/hubs/hub-facility';
 import { LOCATIONS } from '../data/world';
+import { GameState } from '../types/state';
 
 let transitPage = 1;
 const TRANSIT_PER_PAGE = 6;
@@ -434,6 +435,24 @@ export default {
                 </div>
                 <div style="font-size:9px; color:var(--mu); margin-top:1px; font-family:var(--font-mono); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                   ${(S.unlockedRegions || ['Africa']).length} Regions · ${(S.depots || []).length} Hubs Acquired
+                </div>
+              </div>
+            </div>
+            <div style="color:var(--gold); font-size:11px; flex-shrink:0;">${ic('chev')}</div>
+          </div>
+
+          <!-- 3. Fleet Garage, Trailers & Fuel Bunkers -->
+          <div class="card" style="padding:10px 12px; margin:0; background:var(--s1); border:1px solid var(--line); border-radius:10px; display:flex; justify-content:space-between; align-items:center; gap:8px; cursor:pointer;" data-act="tab" data-id="garage">
+            <div style="display:flex; align-items:center; gap:9px; min-width:0;">
+              <div style="width:28px; height:28px; background:rgba(249,115,22,0.14); border:1px solid #f97316; border-radius:6px; display:grid; place-items:center; color:#f97316; font-size:13px; flex-shrink:0;">
+                ${ic('garage')}
+              </div>
+              <div style="min-width:0;">
+                <div style="font-size:11px; font-weight:800; color:var(--tx); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                  Fleet Garage &amp; Fuel Bunkers
+                </div>
+                <div style="font-size:9px; color:var(--mu); margin-top:1px; font-family:var(--font-mono); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                  <b style="color:var(--tx);">${(S.fleet || []).length}</b> Trucks · <b style="color:#f97316;">${Math.round(S.fuelBunker?.currentLiters || 0).toLocaleString()}L</b> Fuel
                 </div>
               </div>
             </div>

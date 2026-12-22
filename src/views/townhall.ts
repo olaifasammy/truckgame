@@ -28,12 +28,6 @@ action('townhall-open-drivers', () => {
   });
 });
 
-action('townhall-open-gov', () => {
-  set((S) => {
-    S.tab = 'government';
-  });
-});
-
 export default {
   id: 'townhall',
   icon: 'company',
@@ -85,9 +79,6 @@ export default {
             <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
               <button class="btn gold" style="padding:9px 12px; font-size:10px; font-weight:900; flex:1; min-width:140px;" data-act="townhall-open-drivers">
                 Driver Recruitment &amp; Licenses &rarr;
-              </button>
-              <button class="btn alt" style="padding:9px 12px; font-size:10px; font-weight:800; flex:1; min-width:140px;" data-act="townhall-open-gov">
-                Gov. Freight Tenders &amp; DOT &rarr;
               </button>
             </div>
           </div>

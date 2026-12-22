@@ -238,7 +238,7 @@ export class BiddingEngine {
         companyId: auc.companyId,
         cargoId: auc.cargoId,
         cargo: cargo?.name || 'Commercial Contract',
-        trailer: cargo?.requiredTrailer || 'curtain',
+        trailer: cargo?.trailer || 'curtain',
         kind: 'Contract' as const,
         weight: auc.weight,
         from: auc.from,

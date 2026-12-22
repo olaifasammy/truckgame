@@ -2,12 +2,12 @@ import { createTruck } from '../domain/trucks/trucks.physics';
 import { LOCATIONS } from '../data/world';
 import { DEFAULT_AI_STATE } from '../domain/ai/ai.config';
 import { ensureHubFacilities } from '../domain/hubs/hub-facility';
-import { REGIONAL_HUBS, PRIMARY_HUB_BY_REGION, RegionName } from '../domain/logistics/network';
+import { REGIONAL_HUBS, RegionName } from '../domain/logistics/network';
 import { db } from '../db/db';
 
 const KEY = 'sam.v3';
 
-const DEF = () => ({
+export const DEF = () => ({
   company: 'NexHaul Logistics',
   isAuthenticated: false,
   money: 165000, 
@@ -68,6 +68,14 @@ const DEF = () => ({
   ezPass: false,
   ezPassExpiresAt: 0,
   customsBond: false,
+  settings: {
+    mapMode: '2d',
+    soundEnabled: true,
+    telemetryLive: true,
+    autoSave: true,
+    distanceUnit: 'km',
+    floatingAiWidget: true
+  },
   lastTick: Date.now(),
   lastSimTick: Date.now(),
   lastEconomyTick: Date.now()
@@ -93,11 +101,13 @@ function fix(state: any) {
   if ((!state.depots || state.depots.length === 0) && state.isAuthenticated) {
     // If authenticated but no depots, this is likely an old save or newly registered
     // We try to use hqCity if available to repair
-    const matchingHub = state.hqCity ? REGIONAL_HUBS.find(h => h.city === state.hqCity) : REGIONAL_HUBS[0];
-    state.depots = [matchingHub.id];
-    state.hqCity = matchingHub.city;
-    if (!state.unlockedRegions || state.unlockedRegions.length === 0) {
-      state.unlockedRegions = [matchingHub.region];
+    const matchingHub = (state.hqCity ? REGIONAL_HUBS.find(h => h.city === state.hqCity) : undefined) || REGIONAL_HUBS[0];
+    if (matchingHub) {
+      state.depots = [matchingHub.id];
+      state.hqCity = matchingHub.city;
+      if (!state.unlockedRegions || state.unlockedRegions.length === 0) {
+        state.unlockedRegions = [matchingHub.region];
+      }
     }
   }
 
@@ -153,6 +163,18 @@ function fix(state: any) {
     };
   }
   if (!state.pendingTrailers) state.pendingTrailers = [];
+  if (!state.settings) {
+    state.settings = {
+      mapMode: '2d',
+      soundEnabled: true,
+      telemetryLive: true,
+      autoSave: true,
+      distanceUnit: 'km',
+      floatingAiWidget: true
+    };
+  } else if (state.settings.floatingAiWidget === undefined) {
+    state.settings.floatingAiWidget = true;
+  }
   if (!state.notes) state.notes = [];
   // Migrate legacy notes
   if (state.notes.length > 0 && state.notes[0].t !== undefined) {

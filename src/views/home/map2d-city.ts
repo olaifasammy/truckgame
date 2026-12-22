@@ -1,4 +1,21 @@
 import { CityBuilding3D, getCityBuildings } from './map3d-scene';
+import {
+  AVE_H_WIDTH,
+  AVE_V_WIDTH,
+  CityWorldData,
+  H_AVENUES,
+  HW_CENTER_X,
+  HW_WIDTH,
+  RING_BOTTOM,
+  RING_LEFT,
+  RING_RIGHT,
+  RING_TOP,
+  V_AVENUES,
+  WORLD_H,
+  WORLD_W,
+  generateCityWorldData,
+} from './map2d-city-data';
+import { renderStaticCityCanvas } from './map2d-city-draw';
 
 export interface City2DController {
   mount: (container: HTMLElement, companyName: string, onSelectBuilding: (b: CityBuilding3D) => void) => void;
@@ -9,16 +26,19 @@ export interface City2DController {
 
 interface TrafficAgent {
   dir: 'N' | 'S' | 'E' | 'W';
-  road: number;
+  road: number; // world px centerline
   isHighway: boolean;
-  lane: number;
-  progress: number;
+  lane: number; // 0 outer, 1 inner
+  pos: number;  // world px coordinate along travel axis
   speed: number;
+  baseSpeed: number;
   kind: 'semi' | 'bus' | 'sedan' | 'suv';
   color: string;
   trailerColor: string;
   braking: boolean;
 }
+
+type SignalPhase = 'NS_GREEN' | 'NS_AMBER' | 'EW_GREEN' | 'EW_AMBER';
 
 export function createCity2DController(): City2DController {
   let canvas: HTMLCanvasElement | null = null;
@@ -30,322 +50,440 @@ export function createCity2DController(): City2DController {
   let activeCount = 0;
   let onSelectCb: ((b: CityBuilding3D) => void) | null = null;
 
-  // Camera state: zoomed-out default (1.08) showing the whole peninsula cleanly
-  let scale = 1.08;
+  let worldData: CityWorldData | null = null;
+  let baseCanvas: HTMLCanvasElement | null = null;
+
+  let zoom = 1.0;
   let panX = 0;
   let panY = 0;
   let initializedCam = false;
 
-  const ringNorthY = 0.21;
-  const ringSouthY = 0.81;
-  const westRingX = 0.235;
-  const eastRingX = 0.938;
-  const hAvenues = [0.21, 0.365, 0.545, 0.72, 0.81];
-  const vAvenues = [0.235, 0.755, 0.938];
-  const highwayCenterX = 0.49;
-
   const agents: TrafficAgent[] = [
-    { dir: 'N', road: highwayCenterX, isHighway: true, lane: 0, progress: 0.14, speed: 0.024, kind: 'semi', color: '#ffd700', trailerColor: '#e2e8f0', braking: false },
-    { dir: 'N', road: highwayCenterX, isHighway: true, lane: 0, progress: 0.62, speed: 0.024, kind: 'bus', color: '#0284c7', trailerColor: '', braking: false },
-    { dir: 'N', road: highwayCenterX, isHighway: true, lane: 1, progress: 0.35, speed: 0.031, kind: 'sedan', color: '#e2e8f0', trailerColor: '', braking: false },
-    { dir: 'S', road: highwayCenterX, isHighway: true, lane: 0, progress: 0.24, speed: 0.023, kind: 'semi', color: '#dc2626', trailerColor: '#cbd5e1', braking: false },
-    { dir: 'S', road: highwayCenterX, isHighway: true, lane: 0, progress: 0.76, speed: 0.023, kind: 'semi', color: '#6b7280', trailerColor: '#f1f5f9', braking: false },
-    { dir: 'S', road: highwayCenterX, isHighway: true, lane: 1, progress: 0.52, speed: 0.031, kind: 'suv', color: '#34d399', trailerColor: '', braking: false },
-    { dir: 'N', road: 0.235, isHighway: false, lane: 0, progress: 0.3, speed: 0.017, kind: 'suv', color: '#93c5fd', trailerColor: '', braking: false },
-    { dir: 'S', road: 0.235, isHighway: false, lane: 0, progress: 0.62, speed: 0.016, kind: 'semi', color: '#ffd700', trailerColor: '#e2e8f0', braking: false },
-    { dir: 'N', road: 0.755, isHighway: false, lane: 0, progress: 0.45, speed: 0.018, kind: 'sedan', color: '#fca5a5', trailerColor: '', braking: false },
-    { dir: 'S', road: 0.755, isHighway: false, lane: 0, progress: 0.27, speed: 0.017, kind: 'bus', color: '#10b981', trailerColor: '', braking: false },
-    { dir: 'E', road: 0.365, isHighway: false, lane: 0, progress: 0.34, speed: 0.015, kind: 'semi', color: '#4b5563', trailerColor: '#e2e8f0', braking: false },
-    { dir: 'W', road: 0.365, isHighway: false, lane: 0, progress: 0.82, speed: 0.018, kind: 'sedan', color: '#fbbf24', trailerColor: '', braking: false },
-    { dir: 'E', road: 0.545, isHighway: false, lane: 0, progress: 0.28, speed: 0.018, kind: 'suv', color: '#f87171', trailerColor: '', braking: false },
-    { dir: 'W', road: 0.545, isHighway: false, lane: 0, progress: 0.64, speed: 0.016, kind: 'bus', color: '#38bdf8', trailerColor: '', braking: false },
-    { dir: 'E', road: 0.72, isHighway: false, lane: 0, progress: 0.44, speed: 0.016, kind: 'semi', color: '#f97316', trailerColor: '#e2e8f0', braking: false },
-    { dir: 'W', road: 0.81, isHighway: false, lane: 0, progress: 0.79, speed: 0.017, kind: 'semi', color: '#ffd700', trailerColor: '#e2e8f0', braking: false },
+    // Elevated 4-lane highway traffic (never stops)
+    { dir: 'N', road: HW_CENTER_X, isHighway: true, lane: 0, pos: 310, speed: 46, baseSpeed: 46, kind: 'sedan', color: '#f8fafc', trailerColor: '', braking: false },
+    { dir: 'N', road: HW_CENTER_X, isHighway: true, lane: 1, pos: 540, speed: 58, baseSpeed: 58, kind: 'suv', color: '#0284c7', trailerColor: '', braking: false },
+    { dir: 'N', road: HW_CENTER_X, isHighway: true, lane: 0, pos: 840, speed: 42, baseSpeed: 42, kind: 'semi', color: '#ffd700', trailerColor: '#f1f5f9', braking: false },
+    { dir: 'N', road: HW_CENTER_X, isHighway: true, lane: 1, pos: 1060, speed: 54, baseSpeed: 54, kind: 'sedan', color: '#e2e8f0', trailerColor: '', braking: false },
+    { dir: 'S', road: HW_CENTER_X, isHighway: true, lane: 0, pos: 190, speed: 44, baseSpeed: 44, kind: 'sedan', color: '#e2e8f0', trailerColor: '', braking: false },
+    { dir: 'S', road: HW_CENTER_X, isHighway: true, lane: 1, pos: 410, speed: 56, baseSpeed: 56, kind: 'suv', color: '#eab308', trailerColor: '', braking: false },
+    { dir: 'S', road: HW_CENTER_X, isHighway: true, lane: 0, pos: 530, speed: 40, baseSpeed: 40, kind: 'semi', color: '#dc2626', trailerColor: '#e2e8f0', braking: false },
+    { dir: 'S', road: HW_CENTER_X, isHighway: true, lane: 1, pos: 905, speed: 55, baseSpeed: 55, kind: 'sedan', color: '#34d399', trailerColor: '', braking: false },
+    { dir: 'S', road: HW_CENTER_X, isHighway: true, lane: 0, pos: 1020, speed: 43, baseSpeed: 43, kind: 'semi', color: '#475569', trailerColor: '#f1f5f9', braking: false },
+
+    // Inner city avenues (obey traffic signals!)
+    { dir: 'N', road: V_AVENUES[0], isHighway: false, lane: 0, pos: 440, speed: 28, baseSpeed: 28, kind: 'suv', color: '#93c5fd', trailerColor: '', braking: false },
+    { dir: 'S', road: V_AVENUES[0], isHighway: false, lane: 0, pos: 880, speed: 25, baseSpeed: 25, kind: 'semi', color: '#facc15', trailerColor: '#f1f5f9', braking: false },
+    { dir: 'N', road: V_AVENUES[1], isHighway: false, lane: 0, pos: 530, speed: 30, baseSpeed: 30, kind: 'sedan', color: '#10b981', trailerColor: '', braking: false },
+    { dir: 'S', road: V_AVENUES[1], isHighway: false, lane: 0, pos: 380, speed: 26, baseSpeed: 26, kind: 'suv', color: '#fca5a5', trailerColor: '', braking: false },
+    { dir: 'S', road: V_AVENUES[2], isHighway: false, lane: 0, pos: 785, speed: 24, baseSpeed: 24, kind: 'semi', color: '#dc2626', trailerColor: '#f8fafc', braking: false },
+    { dir: 'N', road: V_AVENUES[2], isHighway: false, lane: 0, pos: 615, speed: 29, baseSpeed: 29, kind: 'sedan', color: '#e2e8f0', trailerColor: '', braking: false },
+
+    { dir: 'W', road: H_AVENUES[1], isHighway: false, lane: 0, pos: 255, speed: 25, baseSpeed: 25, kind: 'semi', color: '#475569', trailerColor: '#f1f5f9', braking: false },
+    { dir: 'E', road: H_AVENUES[1], isHighway: false, lane: 0, pos: 345, speed: 28, baseSpeed: 28, kind: 'sedan', color: '#93c5fd', trailerColor: '', braking: false },
+    { dir: 'E', road: H_AVENUES[2], isHighway: false, lane: 0, pos: 295, speed: 26, baseSpeed: 26, kind: 'bus', color: '#38bdf8', trailerColor: '', braking: false },
+    { dir: 'W', road: H_AVENUES[2], isHighway: false, lane: 0, pos: 220, speed: 27, baseSpeed: 27, kind: 'sedan', color: '#f87171', trailerColor: '', braking: false },
+    { dir: 'E', road: H_AVENUES[3], isHighway: false, lane: 0, pos: 315, speed: 24, baseSpeed: 24, kind: 'semi', color: '#f97316', trailerColor: '#f1f5f9', braking: false },
   ];
 
+  function ensureWorld() {
+    if (!worldData) worldData = generateCityWorldData();
+    if (!baseCanvas) baseCanvas = renderStaticCityCanvas(worldData);
+  }
+
+  function getTransform(w: number, h: number) {
+    // Portrait phones fill width cleanly edge-to-edge; wide screens show full vertical island cleanly
+    const isPortrait = h >= w;
+    const baseFit = isPortrait
+      ? Math.max(w / WORLD_W, h / (WORLD_H * 1.06))
+      : Math.min(w / WORLD_W, h / (WORLD_H * 0.78));
+    const drawScale = baseFit * zoom;
+    const originX = w * 0.5 - WORLD_W * 0.5 * drawScale + panX;
+    const originY = h * 0.5 - WORLD_H * 0.54 * drawScale + panY;
+    return { drawScale, originX, originY };
+  }
+
+  function clampPan(w: number, h: number) {
+    const { drawScale } = getTransform(w, h);
+    const maxPanX = Math.max(40, WORLD_W * drawScale * 0.42);
+    const maxPanY = Math.max(60, WORLD_H * drawScale * 0.42);
+    panX = Math.max(-maxPanX, Math.min(maxPanX, panX));
+    panY = Math.max(-maxPanY, Math.min(maxPanY, panY));
+  }
+
+  function worldToScreen(wx: number, wy: number, w: number, h: number) {
+    const { drawScale, originX, originY } = getTransform(w, h);
+    return {
+      x: originX + wx * drawScale,
+      y: originY + wy * drawScale,
+    };
+  }
+
   function resetCamera() {
-    if (!hostEl) return;
-    scale = 1.08;
+    zoom = 1.0;
     panX = 0;
     panY = 0;
   }
 
-  function toScreen(nx: number, ny: number, w: number, h: number) {
-    const worldW = w * 1.04;
-    const worldH = h * 0.96;
-    const cx = w * 0.5;
-    const cy = h * 0.5;
-    const wx = (nx - 0.5) * worldW;
-    const wy = (ny - 0.5) * worldH;
-    return {
-      x: cx + wx * scale + panX,
-      y: cy + wy * scale + panY,
-    };
+  function drawContainerShip(c: CanvasRenderingContext2D, now: number) {
+    const cx = 42;
+    const bob = Math.sin(now * 0.0014) * 1.2;
+    c.save();
+    c.translate(cx, 540 + bob);
+
+    // Subtle water shadow
+    c.fillStyle = 'rgba(6, 18, 28, 0.35)';
+    c.beginPath();
+    c.moveTo(4, -112);
+    c.quadraticCurveTo(25, -62, 24, 96);
+    c.lineTo(18, 118);
+    c.lineTo(-14, 118);
+    c.lineTo(-20, 96);
+    c.quadraticCurveTo(-21, -62, 4, -112);
+    c.fill();
+
+    // Red hull waterline outer rim
+    c.fillStyle = '#b91c1c';
+    c.beginPath();
+    c.moveTo(0, -116);
+    c.quadraticCurveTo(21, -64, 20, 96);
+    c.lineTo(14, 116);
+    c.lineTo(-14, 116);
+    c.lineTo(-20, 96);
+    c.quadraticCurveTo(-21, -64, 0, -116);
+    c.fill();
+
+    // Dark navy inner deck
+    c.fillStyle = '#223347';
+    c.beginPath();
+    c.moveTo(0, -108);
+    c.quadraticCurveTo(17, -60, 16, 94);
+    c.lineTo(12, 111);
+    c.lineTo(-12, 111);
+    c.lineTo(-16, 94);
+    c.quadraticCurveTo(-17, -60, 0, -108);
+    c.fill();
+
+    // Packed colorful ISO container deck bays (exact match to screenshot!)
+    const rowCols: ReadonlyArray<ReadonlyArray<string>> = [
+      ['#0284c7', '#ea580c'],
+      ['#1d4ed8', '#f59e0b'],
+      ['#059669', '#dc2626'],
+      ['#0ea5e9', '#1d4ed8'],
+      ['#059669', '#0284c7'],
+      ['#ea580c', '#059669'],
+      ['#dc2626', '#eab308'],
+      ['#0284c7', '#ea580c'],
+      ['#059669', '#1d4ed8'],
+    ];
+    for (let r = 0; r < rowCols.length; r++) {
+      c.fillStyle = rowCols[r][0];
+      c.fillRect(-13, -72 + r * 14, 12, 11.5);
+      c.fillStyle = rowCols[r][1];
+      c.fillRect(1, -72 + r * 14, 12, 11.5);
+    }
+
+    // White stern bridge superstructure
+    c.fillStyle = '#f8fafc';
+    c.fillRect(-13, 62, 26, 36);
+    c.fillStyle = '#1e293b';
+    c.fillRect(-11, 66, 22, 6);
+    c.fillStyle = '#ea580c';
+    c.fillRect(-5, 80, 10, 11);
+    c.restore();
+
+    // 4 Bright Orange Ship-to-Shore Gantry Cranes crossing from quay over ship
+    for (const cy of [474, 514, 558, 608]) {
+      c.save();
+      c.fillStyle = 'rgba(6, 20, 32, 0.25)';
+      c.fillRect(24, cy + 4, 62, 5);
+      c.fillStyle = '#f97316';
+      c.fillRect(22, cy, 62, 4.5);
+      c.fillStyle = '#f8fafc';
+      c.fillRect(36, cy - 1.5, 8, 7.5);
+      c.fillRect(62, cy - 1.5, 6, 7.5);
+      c.restore();
+    }
   }
 
-  function drawVehicle(c: CanvasRenderingContext2D, x: number, y: number, dir: 'N' | 'S' | 'E' | 'W', a: TrafficAgent, s: number) {
+  function drawTankerShip(c: CanvasRenderingContext2D, now: number) {
+    const cx = 42;
+    const bob = Math.sin(now * 0.0012 + 1.8) * 1.1;
+    c.save();
+    c.translate(cx, 780 + bob);
+
+    // Shadow
+    c.fillStyle = 'rgba(6, 18, 28, 0.34)';
+    c.beginPath();
+    c.moveTo(4, -104);
+    c.quadraticCurveTo(22, -54, 21, 86);
+    c.lineTo(14, 104);
+    c.lineTo(-14, 104);
+    c.lineTo(-20, 86);
+    c.quadraticCurveTo(-20, -54, 4, -104);
+    c.fill();
+
+    // Outer hull
+    c.fillStyle = '#475569';
+    c.beginPath();
+    c.moveTo(0, -106);
+    c.quadraticCurveTo(19, -56, 18, 86);
+    c.lineTo(12, 102);
+    c.lineTo(-12, 102);
+    c.lineTo(-18, 86);
+    c.quadraticCurveTo(-19, -56, 0, -106);
+    c.fill();
+
+    // Inner deck + rib frames
+    c.fillStyle = '#2d3b4e';
+    c.beginPath();
+    c.moveTo(0, -98);
+    c.quadraticCurveTo(14, -52, 13, 82);
+    c.lineTo(10, 96);
+    c.lineTo(-10, 96);
+    c.lineTo(-13, 82);
+    c.quadraticCurveTo(-14, -52, 0, -98);
+    c.fill();
+
+    // Longitudinal orange/yellow tanker pipeline manifolds
+    c.strokeStyle = '#f59e0b';
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(-4, -76);
+    c.lineTo(-4, 56);
+    c.moveTo(4, -76);
+    c.lineTo(4, 56);
+    c.stroke();
+    c.strokeStyle = '#cbd5e1';
+    c.lineWidth = 1;
+    for (let y = -58; y < 52; y += 22) {
+      c.beginPath();
+      c.moveTo(-12, y);
+      c.lineTo(12, y);
+      c.stroke();
+    }
+
+    // White stern bridge with red square hatch
+    c.fillStyle = '#f8fafc';
+    c.fillRect(-11, 56, 22, 32);
+    c.fillStyle = '#dc2626';
+    c.fillRect(-5, 68, 10, 10);
+    c.restore();
+  }
+
+  function drawTugBoats(c: CanvasRenderingContext2D, now: number) {
+    const bob1 = Math.sin(now * 0.002) * 1.4;
+    const drawTinyBoat = (x: number, y: number, horizontal: boolean) => {
+      c.save();
+      c.translate(x, y);
+      if (horizontal) c.rotate(Math.PI / 2);
+      c.fillStyle = '#b91c1c';
+      c.beginPath();
+      c.roundRect(-4.5, -10, 9, 20, 4);
+      c.fill();
+      c.fillStyle = '#f8fafc';
+      c.fillRect(-2.8, -5, 5.6, 10);
+      c.restore();
+    };
+    drawTinyBoat(22 + bob1 * 0.4, 424, true);
+    drawTinyBoat(19, 868 + bob1 * 0.5, false);
+  }
+
+  function drawTrafficSignals(c: CanvasRenderingContext2D, phase: SignalPhase) {
+    const nsColor = phase === 'NS_GREEN' ? '#22c55e' : phase === 'NS_AMBER' ? '#f59e0b' : '#ef4444';
+    const ewColor = phase === 'EW_GREEN' ? '#22c55e' : phase === 'EW_AMBER' ? '#f59e0b' : '#ef4444';
+    for (const vx of V_AVENUES) {
+      for (const hy of H_AVENUES) {
+        // 4 crisp corner signal dots around each intersection
+        c.fillStyle = nsColor;
+        c.beginPath();
+        c.arc(vx - 14, hy - 14, 2.7, 0, Math.PI * 2);
+        c.arc(vx + 14, hy + 14, 2.7, 0, Math.PI * 2);
+        c.fill();
+
+        c.fillStyle = ewColor;
+        c.beginPath();
+        c.arc(vx + 14, hy - 14, 2.7, 0, Math.PI * 2);
+        c.arc(vx - 14, hy + 14, 2.7, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+  }
+
+  function drawVehicle(c: CanvasRenderingContext2D, x: number, y: number, a: TrafficAgent) {
     c.save();
     c.translate(x, y);
-    const angle = dir === 'N' ? -Math.PI / 2 : dir === 'S' ? Math.PI / 2 : dir === 'W' ? Math.PI : 0;
+    const angle = a.dir === 'N' ? -Math.PI / 2 : a.dir === 'S' ? Math.PI / 2 : a.dir === 'W' ? Math.PI : 0;
     c.rotate(angle);
-    const len = (a.kind === 'semi' ? 14 : a.kind === 'bus' ? 11 : 7) * s;
-    const wid = (a.kind === 'semi' || a.kind === 'bus' ? 4.4 : 3.6) * s;
+
+    const len = a.kind === 'semi' ? 28 : a.kind === 'bus' ? 20 : 12;
+    const wid = a.kind === 'semi' || a.kind === 'bus' ? 7 : 5.8;
+
+    // Soft ground shadow
+    c.fillStyle = 'rgba(0, 0, 0, 0.32)';
+    c.fillRect(-len * 0.5 + 1.4, -wid * 0.5 + 1.6, len, wid);
+
     if (a.kind === 'semi' && a.trailerColor) {
       c.fillStyle = a.trailerColor;
-      c.fillRect(-len * 0.55, -wid * 0.5, len * 0.68, wid);
+      c.fillRect(-len * 0.52, -wid * 0.5, len * 0.72, wid);
+      c.strokeStyle = 'rgba(15, 23, 42, 0.25)';
+      c.lineWidth = 0.7;
+      c.strokeRect(-len * 0.52, -wid * 0.5, len * 0.72, wid);
       c.fillStyle = a.color;
-      c.fillRect(len * 0.16, -wid * 0.48, len * 0.32, wid * 0.96);
+      c.fillRect(len * 0.22, -wid * 0.46, len * 0.28, wid * 0.92);
+      c.fillStyle = '#0f172a';
+      c.fillRect(len * 0.38, -wid * 0.34, len * 0.08, wid * 0.68);
     } else {
       c.fillStyle = a.color;
-      c.fillRect(-len * 0.5, -wid * 0.5, len, wid);
+      c.beginPath();
+      c.roundRect(-len * 0.5, -wid * 0.5, len, wid, 2);
+      c.fill();
+      if (a.kind === 'bus') {
+        c.fillStyle = '#e0f2fe';
+        c.fillRect(-len * 0.25, -wid * 0.32, len * 0.5, wid * 0.64);
+      } else {
+        c.fillStyle = '#0f172a';
+        c.fillRect(len * 0.06, -wid * 0.36, len * 0.22, wid * 0.72);
+        c.fillRect(-len * 0.28, -wid * 0.34, len * 0.16, wid * 0.68);
+      }
     }
+
     if (a.braking) {
       c.fillStyle = '#ef4444';
-      c.fillRect(-len * 0.55, -wid * 0.4, 1.5 * s, wid * 0.8);
+      c.fillRect(-len * 0.55, -wid * 0.42, 1.8, wid * 0.84);
     }
     c.restore();
   }
 
-  function renderFrame(now: number, signalPhase: string) {
+  function shouldBrake(a: TrafficAgent, phase: SignalPhase): boolean {
+    if (a.isHighway) return false;
+    const isNS = a.dir === 'N' || a.dir === 'S';
+    const isRed = isNS ? phase !== 'NS_GREEN' : phase !== 'EW_GREEN';
+    if (!isRed) return false;
+    const stops = isNS ? H_AVENUES : V_AVENUES;
+    for (const s of stops) {
+      const dist = a.dir === 'S' || a.dir === 'E' ? s - a.pos : a.pos - s;
+      if (dist > 16 && dist < 38) return true;
+    }
+    return false;
+  }
+
+  function renderFrame(now: number, signalPhase: SignalPhase) {
     if (!canvas || !ctx) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    const w = canvas.clientWidth || 360;
-    const h = canvas.clientHeight || 460;
+    ensureWorld();
+    if (!baseCanvas || !worldData) return;
+
+    const c = ctx;
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+    const w = canvas.clientWidth || 390;
+    const h = canvas.clientHeight || 720;
     if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
     }
 
-    ctx.save();
-    ctx.scale(dpr, dpr);
+    c.save();
+    c.scale(dpr, dpr);
 
-    const uiScale = scale * Math.max(0.85, w / 400);
-    const p = (nx: number, ny: number) => toScreen(nx, ny, w, h);
-    const tl = p(0, 0);
-    const br = p(1, 1);
-    const mapW = br.x - tl.x;
-    const mapH = br.y - tl.y;
+    c.fillStyle = '#18506a';
+    c.fillRect(0, 0, w, h);
 
-    // 1. Deep-Water Ocean Background
-    const oceanGrad = ctx.createLinearGradient(0, 0, 0, h);
-    oceanGrad.addColorStop(0, '#14445a');
-    oceanGrad.addColorStop(0.5, '#1a526b');
-    oceanGrad.addColorStop(1, '#123a4d');
-    ctx.fillStyle = oceanGrad;
-    ctx.fillRect(0, 0, w, h);
+    const { drawScale, originX, originY } = getTransform(w, h);
+    c.save();
+    c.translate(originX, originY);
+    c.scale(drawScale, drawScale);
 
-    // Subtle animated water ripples
-    const waveShift = ((now * 0.015) % 40);
-    ctx.strokeStyle = 'rgba(125, 211, 252, 0.10)';
-    ctx.lineWidth = 1.2;
-    for (let wy = -40 + waveShift; wy < h + 40; wy += 36) {
-      ctx.beginPath();
-      ctx.moveTo(0, wy);
-      ctx.lineTo(w, wy + 8);
-      ctx.stroke();
+    c.drawImage(baseCanvas, 0, 0);
+
+    // Subtle animated ocean wave shimmer
+    const wShift = (now * 0.012) % 60;
+    c.strokeStyle = 'rgba(186, 230, 253, 0.08)';
+    c.lineWidth = 1.5;
+    for (let wy = -60 + wShift; wy < WORLD_H + 60; wy += 54) {
+      if (wy > 282 && wy < 978) continue;
+      c.beginPath();
+      c.moveTo(0, wy);
+      c.lineTo(WORLD_W, wy);
+      c.stroke();
     }
 
-    // 2. Breakwater Jetties + Lighthouse Beacons
-    ctx.fillStyle = '#475569';
-    ctx.beginPath();
-    let pt = p(0.01, 0.235); ctx.moveTo(pt.x, pt.y);
-    pt = p(0.098, 0.18); ctx.lineTo(pt.x, pt.y);
-    pt = p(0.108, 0.195); ctx.lineTo(pt.x, pt.y);
-    pt = p(0.02, 0.25); ctx.lineTo(pt.x, pt.y);
-    ctx.closePath();
-    ctx.fill();
+    // Glowing breakwater beacons (green north, red south)
+    const pulse = 0.65 + 0.35 * Math.sin(now * 0.004);
+    const beacon = (x: number, y: number, glow: string, core: string) => {
+      c.fillStyle = glow.replace('{a}', (0.36 * pulse).toFixed(2));
+      c.beginPath();
+      c.arc(x, y, 11 * (0.9 + 0.18 * pulse), 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = core;
+      c.beginPath();
+      c.arc(x, y, 3.8, 0, Math.PI * 2);
+      c.fill();
+    };
+    beacon(12, 355, 'rgba(34,197,94,{a})', '#4ade80');
+    beacon(12, 882, 'rgba(239,68,68,{a})', '#f87171');
 
-    ctx.beginPath();
-    pt = p(0.01, 0.745); ctx.moveTo(pt.x, pt.y);
-    pt = p(0.098, 0.795); ctx.lineTo(pt.x, pt.y);
-    pt = p(0.108, 0.78); ctx.lineTo(pt.x, pt.y);
-    pt = p(0.02, 0.73); ctx.lineTo(pt.x, pt.y);
-    ctx.closePath();
-    ctx.fill();
+    // Ships & harbor cranes
+    drawContainerShip(c, now);
+    drawTankerShip(c, now);
+    drawTugBoats(c, now);
 
-    const pulse = 0.55 + 0.35 * Math.sin(now * 0.004);
-    const nb = p(0.015, 0.242);
-    ctx.fillStyle = `rgba(34, 197, 94, ${0.3 * pulse})`;
-    ctx.beginPath(); ctx.arc(nb.x, nb.y, 7 * uiScale, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#4ade80';
-    ctx.beginPath(); ctx.arc(nb.x, nb.y, 2.3 * uiScale, 0, Math.PI * 2); ctx.fill();
+    // Live intersection traffic signals
+    drawTrafficSignals(c, signalPhase);
 
-    const sb = p(0.015, 0.738);
-    ctx.fillStyle = `rgba(239, 68, 68, ${0.3 * pulse})`;
-    ctx.beginPath(); ctx.arc(sb.x, sb.y, 7 * uiScale, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#f87171';
-    ctx.beginPath(); ctx.arc(sb.x, sb.y, 2.3 * uiScale, 0, Math.PI * 2); ctx.fill();
-
-    // 3. Sculpted Coastal Peninsula + Harbor Turning Basin
-    ctx.fillStyle = '#2d3b32';
-    ctx.strokeStyle = '#94a3b8';
-    ctx.lineWidth = 3 * uiScale;
-    ctx.beginPath();
-    const coastPts: [number, number][] = [
-      [0.115, 0.168], [0.945, 0.172], [0.972, 0.215], [0.972, 0.795], [0.925, 0.838],
-      [0.125, 0.832], [0.092, 0.785], [0.092, 0.735], [0.175, 0.735], [0.175, 0.56],
-      [0.115, 0.56], [0.115, 0.45], [0.175, 0.45], [0.175, 0.27], [0.092, 0.27], [0.092, 0.21],
-    ];
-    coastPts.forEach(([nx, ny], idx) => {
-      const c = p(nx, ny);
-      if (idx === 0) ctx.moveTo(c.x, c.y);
-      else ctx.lineTo(c.x, c.y);
-    });
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Panamax Container Ship in Harbor Basin
-    const shipP = p(0.135, 0.36);
-    ctx.fillStyle = '#b91c1c';
-    ctx.fillRect(shipP.x - 10 * uiScale, shipP.y - 24 * uiScale, 20 * uiScale, 48 * uiScale);
-    const stackCols = ['#3b82f6', '#f59e0b', '#10b981', '#e2e8f0'];
-    for (let r = 0; r < 4; r++) {
-      ctx.fillStyle = stackCols[r % stackCols.length];
-      ctx.fillRect(shipP.x - 7 * uiScale, shipP.y - 18 * uiScale + r * 9 * uiScale, 14 * uiScale, 6 * uiScale);
-    }
-
-    // 4. City Block Pavement
-    const inset = 10 * uiScale;
-    const xBounds = [vAvenues[0], highwayCenterX, vAvenues[1], vAvenues[2]];
-    const tints = ['#b4bcc4', '#aab3bc', '#a2abb5'];
-    for (let xi = 0; xi < xBounds.length - 1; xi++) {
-      for (let yi = 0; yi < hAvenues.length - 1; yi++) {
-        const left = tl.x + mapW * xBounds[xi] + (xi !== 1 ? inset : 0);
-        const right = tl.x + mapW * xBounds[xi + 1] - (xi !== 0 ? inset : 0);
-        const top = tl.y + mapH * hAvenues[yi] + inset;
-        const bottom = tl.y + mapH * hAvenues[yi + 1] - inset;
-        if (right <= left || bottom <= top) continue;
-        ctx.fillStyle = tints[xi % tints.length];
-        ctx.fillRect(left, top, right - left, bottom - top);
-        ctx.strokeStyle = 'rgba(255,255,255,0.25)';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(left, top, right - left, bottom - top);
-      }
-    }
-
-    // 5. Rail Spur behind Port
-    const railX = tl.x + mapW * 0.212;
-    const railTop = tl.y + mapH * 0.285;
-    const railBot = tl.y + mapH * 0.77;
-    ctx.strokeStyle = '#64748b';
-    ctx.lineWidth = 3 * uiScale;
-    ctx.beginPath();
-    ctx.moveTo(railX, railTop);
-    ctx.lineTo(railX, railBot);
-    ctx.stroke();
-
-    // 6. Road Network (Ring + Interior Avenues + Harbor Loop)
-    const roadThick = 15 * uiScale;
-    const sidewalkThick = roadThick + 4.5 * uiScale;
-    const ringLeft = tl.x + mapW * westRingX;
-    const ringRight = tl.x + mapW * eastRingX;
-    const ringTop = tl.y + mapH * ringNorthY;
-    const ringBottom = tl.y + mapH * ringSouthY;
-
-    // Horizontal Avenues
-    hAvenues.forEach((ny) => {
-      const y = tl.y + mapH * ny;
-      ctx.fillStyle = '#c8d0d8';
-      ctx.fillRect(ringLeft, y - sidewalkThick / 2, ringRight - ringLeft, sidewalkThick);
-      ctx.fillStyle = '#464d56';
-      ctx.fillRect(ringLeft, y - roadThick / 2, ringRight - ringLeft, roadThick);
-      ctx.strokeStyle = 'rgba(241,245,249,0.7)';
-      ctx.lineWidth = 1.1 * uiScale;
-      ctx.setLineDash([7 * uiScale, 6 * uiScale]);
-      ctx.beginPath();
-      ctx.moveTo(ringLeft + 6, y);
-      ctx.lineTo(ringRight - 6, y);
-      ctx.stroke();
-      ctx.setLineDash([]);
-    });
-
-    // Vertical Avenues
-    vAvenues.forEach((nx) => {
-      const x = tl.x + mapW * nx;
-      ctx.fillStyle = '#c8d0d8';
-      ctx.fillRect(x - sidewalkThick / 2, ringTop, sidewalkThick, ringBottom - ringTop);
-      ctx.fillStyle = '#464d56';
-      ctx.fillRect(x - roadThick / 2, ringTop, roadThick, ringBottom - ringTop);
-      ctx.strokeStyle = 'rgba(241,245,249,0.7)';
-      ctx.lineWidth = 1.1 * uiScale;
-      ctx.setLineDash([7 * uiScale, 6 * uiScale]);
-      ctx.beginPath();
-      ctx.moveTo(x, ringTop + 6);
-      ctx.lineTo(x, ringBottom - 6);
-      ctx.stroke();
-      ctx.setLineDash([]);
-    });
-
-    // 7. 4-Lane LHT Interstate Highway
-    const hwX = tl.x + mapW * highwayCenterX;
-    const hwW = 36 * uiScale;
-    ctx.fillStyle = '#374151';
-    ctx.fillRect(hwX - hwW / 2, 0, hwW, h);
-    ctx.fillStyle = '#facc15';
-    ctx.fillRect(hwX - 1.5 * uiScale, 0, 3 * uiScale, h);
-
-    // 8. Buildings on Peninsula
-    buildings.forEach((b) => {
-      const bp = p(b.nx, b.nz);
-      const isSel = b.id === selectedId;
-      const bw = (b.id === 'COMPANY_HQ' ? 32 : 24) * uiScale;
-      const bh = (b.id === 'COMPANY_HQ' ? 24 : 18) * uiScale;
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
-      ctx.fillRect(bp.x - bw / 2 + 3 * uiScale, bp.y - bh / 2 + 3 * uiScale, bw, bh);
-      ctx.fillStyle = b.id === 'COMPANY_HQ' ? '#1e293b' : '#334155';
-      ctx.fillRect(bp.x - bw / 2, bp.y - bh / 2, bw, bh);
-      ctx.strokeStyle = isSel ? '#ffd700' : b.pinColor;
-      ctx.lineWidth = (isSel ? 2.4 : 1.4) * uiScale;
-      ctx.strokeRect(bp.x - bw / 2, bp.y - bh / 2, bw, bh);
-    });
-
-    // 9. Traffic Agents
-    agents.forEach((ag) => {
-      const aveOff = roadThick * 0.25;
-      let pos: { x: number; y: number };
+    // Traffic agents (avenues first, elevated highway on top!)
+    const aveOff = 5.5;
+    const drawAgent = (ag: TrafficAgent) => {
+      let x = 0;
+      let y = 0;
       if (ag.isHighway) {
         const laneOff =
           ag.dir === 'N' && ag.lane === 0
-            ? -hwW * 0.34
+            ? -HW_WIDTH * 0.36
             : ag.dir === 'N'
-              ? -hwW * 0.15
+              ? -HW_WIDTH * 0.14
               : ag.dir === 'S' && ag.lane === 0
-                ? hwW * 0.34
-                : hwW * 0.15;
-        const c = p(ag.road, ag.progress);
-        pos = { x: c.x + laneOff, y: c.y };
+                ? HW_WIDTH * 0.36
+                : HW_WIDTH * 0.14;
+        x = ag.road + laneOff;
+        y = ag.pos;
       } else if (ag.dir === 'N' || ag.dir === 'S') {
-        const c = p(ag.road, ag.progress);
-        pos = { x: c.x + (ag.dir === 'N' ? -aveOff : aveOff), y: c.y };
+        x = ag.road + (ag.dir === 'N' ? -aveOff : aveOff);
+        y = ag.pos;
       } else {
-        const c = p(ag.progress, ag.road);
-        pos = { x: c.x, y: c.y + (ag.dir === 'E' ? -aveOff : aveOff) };
+        x = ag.pos;
+        y = ag.road + (ag.dir === 'E' ? aveOff : -aveOff);
       }
-      drawVehicle(ctx!, pos.x, pos.y, ag.dir, ag, uiScale * 0.72);
-    });
+      drawVehicle(c, x, y, ag);
+    };
 
-    // Highlight active company dispatch halo
+    agents.filter((a) => !a.isHighway).forEach(drawAgent);
+    agents.filter((a) => a.isHighway).forEach(drawAgent);
+
+    // Subtle pulsing gold indicator for active dispatched fleet on highway
     if (activeCount > 0) {
-      const fleetPhase = (now * 0.00018) % 1;
-      const fp = p(highwayCenterX, 1 - fleetPhase);
-      ctx.strokeStyle = '#ffd700';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(fp.x - hwW * 0.34, fp.y, 10 * uiScale, 0, Math.PI * 2);
-      ctx.stroke();
+      const fy = WORLD_H - ((now * 0.045) % WORLD_H);
+      c.strokeStyle = 'rgba(255, 215, 0, 0.88)';
+      c.lineWidth = 2.2;
+      c.beginPath();
+      c.arc(HW_CENTER_X - HW_WIDTH * 0.36, fy, 11 + 2.5 * Math.sin(now * 0.006), 0, Math.PI * 2);
+      c.stroke();
     }
 
-    ctx.restore();
+    c.restore(); // end world transform
+    c.restore(); // end dpr
 
-    // Update HTML Building Pin Positions
-    buildings.forEach((b) => {
+    // Position circular HTML icon pins cleanly over their exact landmark spots
+    for (const b of buildings) {
       const pinEl = document.getElementById(`pin3d-${b.id}`);
-      if (!pinEl) return;
-      const bp = p(b.nx, b.nz);
-      pinEl.style.display = 'flex';
-      pinEl.style.transform = `translate3d(${bp.x}px, ${bp.y - 12 * uiScale}px, 0) translate(-50%, -100%)`;
-    });
+      if (!pinEl) continue;
+      const lm = worldData.landmarks[b.id];
+      const sp = worldToScreen(lm ? lm.pinX : b.nx * WORLD_W, lm ? lm.pinY : b.nz * WORLD_H, w, h);
+      if (sp.x < -40 || sp.x > w + 40 || sp.y < -40 || sp.y > h + 40) {
+        pinEl.style.display = 'none';
+      } else {
+        pinEl.style.display = 'flex';
+        pinEl.style.transform = `translate3d(${sp.x}px, ${sp.y}px, 0) translate(-50%, -50%)`;
+      }
+    }
   }
 
   function mount(container: HTMLElement, companyName: string, onSelectBuilding: (b: CityBuilding3D) => void) {
@@ -354,6 +492,7 @@ export function createCity2DController(): City2DController {
     hostEl = container;
     onSelectCb = onSelectBuilding;
     buildings = getCityBuildings(companyName);
+    ensureWorld();
     container.innerHTML = '';
 
     canvas = document.createElement('canvas');
@@ -369,14 +508,13 @@ export function createCity2DController(): City2DController {
       initializedCam = true;
     }
 
-    // Touch / Pointer pan + pinch-zoom + tap building
-    let pointers = new Map<number, { x: number; y: number }>();
+    const pointers = new Map<number, { x: number; y: number }>();
     let prevDist = 0;
     let prevMid: { x: number; y: number } | null = null;
     let dragDist = 0;
 
     canvas.addEventListener('pointerdown', (e) => {
-      canvas!.setPointerCapture(e.pointerId);
+      canvas?.setPointerCapture(e.pointerId);
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       dragDist = 0;
       prevDist = 0;
@@ -384,25 +522,30 @@ export function createCity2DController(): City2DController {
     });
 
     canvas.addEventListener('pointermove', (e) => {
-      if (!pointers.has(e.pointerId)) return;
-      const prev = pointers.get(e.pointerId)!;
+      if (!pointers.has(e.pointerId) || !canvas) return;
+      const prev = pointers.get(e.pointerId);
+      if (!prev) return;
       const dx = e.clientX - prev.x;
       const dy = e.clientY - prev.y;
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       dragDist += Math.abs(dx) + Math.abs(dy);
 
+      const w = canvas.clientWidth || 390;
+      const h = canvas.clientHeight || 720;
       if (pointers.size === 1) {
         panX += dx;
         panY += dy;
+        clampPan(w, h);
       } else if (pointers.size === 2) {
         const pts = Array.from(pointers.values());
         const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
         const mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
         if (prevDist > 0 && prevMid) {
           const factor = dist / Math.max(10, prevDist);
-          scale = Math.max(0.65, Math.min(2.8, scale * factor));
+          zoom = Math.max(0.85, Math.min(3.2, zoom * factor));
           panX += mid.x - prevMid.x;
           panY += mid.y - prevMid.y;
+          clampPan(w, h);
         }
         prevDist = dist;
         prevMid = mid;
@@ -410,24 +553,25 @@ export function createCity2DController(): City2DController {
     });
 
     canvas.addEventListener('pointerup', (e) => {
-      if (pointers.size === 1 && dragDist < 10 && canvas) {
+      if (pointers.size === 1 && dragDist < 10 && canvas && worldData) {
         const rect = canvas.getBoundingClientRect();
         const tx = e.clientX - rect.left;
         const ty = e.clientY - rect.top;
         const w = rect.width;
         const h = rect.height;
         let hit: CityBuilding3D | null = null;
-        let bestD = 36;
-        buildings.forEach((b) => {
-          const bp = toScreen(b.nx, b.nz, w, h);
-          const d = Math.hypot(bp.x - tx, bp.y - ty);
+        let bestD = 38;
+        for (const b of buildings) {
+          const lm = worldData.landmarks[b.id];
+          const sp = worldToScreen(lm ? lm.pinX : b.nx * WORLD_W, lm ? lm.pinY : b.nz * WORLD_H, w, h);
+          const d = Math.hypot(sp.x - tx, sp.y - ty);
           if (d < bestD) {
             bestD = d;
             hit = b;
           }
-        });
+        }
         if (hit && onSelectCb) {
-          selectedId = (hit as CityBuilding3D).id;
+          selectedId = hit.id;
           onSelectCb(hit);
         }
       }
@@ -446,8 +590,10 @@ export function createCity2DController(): City2DController {
       'wheel',
       (e) => {
         e.preventDefault();
-        const factor = e.deltaY < 0 ? 1.08 : 0.92;
-        scale = Math.max(0.65, Math.min(2.8, scale * factor));
+        if (!canvas) return;
+        const factor = e.deltaY < 0 ? 1.1 : 0.91;
+        zoom = Math.max(0.85, Math.min(3.2, zoom * factor));
+        clampPan(canvas.clientWidth || 390, canvas.clientHeight || 720);
       },
       { passive: false }
     );
@@ -462,23 +608,28 @@ export function createCity2DController(): City2DController {
         return;
       }
       animId = requestAnimationFrame(tick);
-      if (now - lastDraw < 32) return;
+      if (now - lastDraw < 28) return;
       lastDraw = now;
 
       const dt = Math.min(0.08, (now - lastT) / 1000);
       lastT = now;
       sigT = (sigT + dt) % 14;
-      const sigPhase = sigT < 5.5 ? 'NS_GREEN' : sigT < 7 ? 'NS_AMBER' : sigT < 12.5 ? 'EW_GREEN' : 'EW_AMBER';
+      const sigPhase: SignalPhase =
+        sigT < 5.5 ? 'NS_GREEN' : sigT < 7 ? 'NS_AMBER' : sigT < 12.5 ? 'EW_GREEN' : 'EW_AMBER';
 
-      agents.forEach((ag) => {
+      for (const ag of agents) {
+        const braking = shouldBrake(ag, sigPhase);
+        ag.braking = braking;
+        const targetSpeed = braking ? 0 : ag.baseSpeed;
+        ag.speed += (targetSpeed - ag.speed) * Math.min(1, dt * 6);
         const delta = ag.speed * dt;
-        let next = ag.dir === 'S' || ag.dir === 'E' ? ag.progress + delta : ag.progress - delta;
-        const minB = ag.isHighway ? 0 : ag.dir === 'E' || ag.dir === 'W' ? westRingX : ringNorthY;
-        const maxB = ag.isHighway ? 1 : ag.dir === 'E' || ag.dir === 'W' ? eastRingX : ringSouthY;
+        let next = ag.dir === 'S' || ag.dir === 'E' ? ag.pos + delta : ag.pos - delta;
+        const minB = ag.isHighway ? -30 : ag.dir === 'E' || ag.dir === 'W' ? RING_LEFT : RING_TOP;
+        const maxB = ag.isHighway ? WORLD_H + 30 : ag.dir === 'E' || ag.dir === 'W' ? RING_RIGHT : RING_BOTTOM;
         if (next > maxB) next = minB;
         if (next < minB) next = maxB;
-        ag.progress = next;
-      });
+        ag.pos = next;
+      }
 
       renderFrame(now, sigPhase);
     };

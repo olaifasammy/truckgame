@@ -433,7 +433,7 @@ export default {
             </div>
           </div>
           `;
-        })() : (() => {
+        })() : activeDept === 'compliance' ? (() => {
           const safety = getCompanySafetyRating(S);
           const violations = (S.violations || []) as any[];
           return `
@@ -490,7 +490,7 @@ export default {
             </div>
           </div>
           `;
-        })()}
+        })() : ''}
 
         <!-- VEHICLE REGISTRATION MODAL OVERLAY -->
         ${activeRegTruck ? `

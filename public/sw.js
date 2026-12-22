@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nexhaul-offline-v6';
+const CACHE_NAME = 'nexhaul-offline-v7';
 const MAP_TILE_CACHE = 'nexhaul-map-tiles';
 
 const STATIC_ASSETS = [
@@ -52,6 +52,11 @@ self.addEventListener('fetch', (event) => {
   // Only handle same-origin requests in app cache
   if (url.origin !== self.location.origin) return;
 
+  // Never cache Vite dev modules or unhashed source files
+  if (url.pathname.startsWith('/src/') || url.pathname.startsWith('/@') || url.pathname.includes('node_modules')) {
+    return;
+  }
+
   // Navigation requests (HTML): Network-First so new builds never get stuck on stale index.html / old hashed JS chunks
   if (event.request.mode === 'navigate') {
     event.respondWith(
@@ -68,17 +73,30 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static assets (JS/CSS/JSON/images): Cache-First for immutable hashed assets, never fall back to index.html
+  // Hashed immutable assets (/assets/*): Cache-First; everything else: Network-First
+  if (url.pathname.startsWith('/assets/')) {
+    event.respondWith(
+      caches.match(event.request).then((cachedResponse) => {
+        if (cachedResponse) return cachedResponse;
+        return fetch(event.request).then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
+            const clone = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          }
+          return networkResponse;
+        });
+      })
+    );
+    return;
+  }
+
   event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      if (cachedResponse) return cachedResponse;
-      return fetch(event.request).then((networkResponse) => {
-        if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
-          const clone = networkResponse.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-        }
-        return networkResponse;
-      });
-    })
+    fetch(event.request).then((networkResponse) => {
+      if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
+        const clone = networkResponse.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+      }
+      return networkResponse;
+    }).catch(() => caches.match(event.request))
   );
 });

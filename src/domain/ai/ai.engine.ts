@@ -79,7 +79,7 @@ export function calculateDispatchFeatureVector(S: any, truck: any, job: any, dri
 
   // 6. Real Physics Estimated Net Profit Margin Ratio (Fuel burn w/ upgrades + Wear w/ suspension + Driver Wage)
   const cargoKg = Math.max(1000, (job.weight || 10) * 1000);
-  const estL100 = fuelPer100km(truck, { cargoWeightKg: cargoKg, gradientPct: 1.5, weatherCoeff: 0.9, roadType: 'asphalt', hasTrailer: true }, 82);
+  const estL100 = fuelPer100km(truck, { cargoWeightKg: cargoKg, gradientPct: 1.5, weatherCoeff: 0.9, roadType: 'asphalt', trailerType: truck.trailer || 'curtain' }, 82);
   const fuelPrice = getRegionalRetailFuelPrice(typeof job.from === 'string' ? job.from : (typeof truck.loc === 'string' ? truck.loc : 'ROTTERDAM'), S) || 1.55;
   const fuelCost = (totalKm / 100) * estL100 * fuelPrice;
   const suspWearFactor = truck.upgrades?.heavyDutySuspension ? 0.75 : 1.0;
@@ -142,7 +142,7 @@ export function scoreJobForTruck(S: any, truck: any, job: any, filters: AiFilter
 
   // Real physics-based operating costs
   const cargoKg = Math.max(1000, (job.weight || 10) * 1000);
-  const estL100 = fuelPer100km(truck, { cargoWeightKg: cargoKg, gradientPct: 1.5, weatherCoeff: 0.9, roadType: 'asphalt', hasTrailer: true }, 82);
+  const estL100 = fuelPer100km(truck, { cargoWeightKg: cargoKg, gradientPct: 1.5, weatherCoeff: 0.9, roadType: 'asphalt', trailerType: truck.trailer || 'curtain' }, 82);
   const fuelPrice = getRegionalRetailFuelPrice(typeof job.from === 'string' ? job.from : 'ROTTERDAM', S) || 1.55;
   const fuelCost = (totalKm / 100) * estL100 * fuelPrice;
   const wearAndWageCost = totalKm * 0.48;
@@ -789,9 +789,8 @@ export function runAiExecutiveStrategy(S: any): { actions: string[] } {
           }
         }
         const newId = S.nextId++;
-        const truck = createTruck(newId, model.id, `${model.brand} ${model.name} (AI Unit #${newId})`, spawnLoc, chosenTrailer);
+        const truck = createTruck(newId, model.id, `${model.brand} ${model.name} (AI Unit #${newId})`, spawnLoc, (chosenTrailer as any) || null);
         S.fleet.push(truck);
-        S.money -= (model.price + trailerCost);
         recordTransaction(S, 'expense_purchase', -(model.price + trailerCost), `AI Executive: ${model.brand} ${model.name} @ ${spawnLoc}`);
         logAction(`Acquired ${model.brand} ${model.name}${chosenTrailer ? ` + ${TRAILERS[chosenTrailer as keyof typeof TRAILERS] || chosenTrailer}` : ''} at ${spawnLoc}.`);
       }
@@ -833,9 +832,8 @@ export function runAiExecutiveStrategy(S: any): { actions: string[] } {
         if (currentQty < 2) {
           const bulkCost = getWholesalePartPrice(partKey, 4);
           if (S.money >= bulkCost + minCashReserve) {
-            S.money -= bulkCost;
             hqFac.partsInventory[partKey] = currentQty + 4;
-            recordTransaction(S, 'maintenance', -bulkCost, `AI Executive: Bulk OEM ${partKey} x4`);
+            recordTransaction(S, 'expense_maintenance', -bulkCost, `AI Executive: Bulk OEM ${partKey} x4`);
             logAction(`Restocked ${hqHubId.replace('hub_', '').toUpperCase()} Warehouse: +4 ${partKey.toUpperCase()} at wholesale (-$${bulkCost.toLocaleString()}).`);
             break; // Max 1 bulk restock per tick
           }
@@ -869,9 +867,8 @@ export function runAiExecutiveStrategy(S: any): { actions: string[] } {
     lic => lic.price > 0 && !S.licenses.includes(lic.id) && S.money >= lic.price + minCashReserve + 30000
   );
   if (missingLicense) {
-    S.money -= missingLicense.price;
     S.licenses.push(missingLicense.id);
-    recordTransaction(S, 'expense', -missingLicense.price, `AI Executive: Freight License (${missingLicense.code})`);
+    recordTransaction(S, 'expense_permit', -missingLicense.price, `AI Executive: Freight License (${missingLicense.code})`);
     logAction(`Acquired ${missingLicense.name} (${missingLicense.code}) for -$${missingLicense.price.toLocaleString()}.`);
   }
 
@@ -885,9 +882,8 @@ export function runAiExecutiveStrategy(S: any): { actions: string[] } {
       S.money >= auth.cost + minCashReserve + 150000
   );
   if (nextRegionAuth) {
-    S.money -= nextRegionAuth.cost;
     S.unlockedRegions.push(nextRegionAuth.id);
-    recordTransaction(S, 'expense', -nextRegionAuth.cost, `AI Executive: Regional Permit (${nextRegionAuth.id})`);
+    recordTransaction(S, 'expense_unlock', -nextRegionAuth.cost, `AI Executive: Regional Permit (${nextRegionAuth.id})`);
     logAction(`Unlocked ${nextRegionAuth.id} Operating Authority (${nextRegionAuth.code}) for -$${nextRegionAuth.cost.toLocaleString()}.`);
   }
 

@@ -54,12 +54,12 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-#app { max-width: 720px; margin: auto; min-height: 100vh; padding-top: calc(66px + env(safe-area-inset-top)); padding-bottom: calc(88px + env(safe-area-inset-bottom)); position: relative; background: var(--bg); box-sizing: border-box; }
+#app { max-width: 720px; margin: auto; min-height: 100vh; padding-top: calc(86px + env(safe-area-inset-top)); padding-bottom: calc(16px + env(safe-area-inset-bottom)); position: relative; background: var(--bg); box-sizing: border-box; }
 #app.no-chrome { padding-top: 0; padding-bottom: 0; }
 
 #view {
-  min-height: calc(100vh - 154px);
-  padding: 0 10px 36px;
+  min-height: calc(100vh - 96px);
+  padding: 0 10px 24px;
   position: relative;
 }
 #app.no-chrome #view {
@@ -71,7 +71,7 @@ body {
 
 /* Header (MasterHaul App-Like Top Bar) */
 .top { 
-  display: flex; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; min-height: 58px;
+  display: flex; padding: calc(7px + env(safe-area-inset-top)) 12px 6px; min-height: 76px;
   background: rgba(11, 17, 32, 0.96); 
   backdrop-filter: blur(16px);
   border-bottom: 1px solid var(--line); 
@@ -85,17 +85,23 @@ body {
   background: linear-gradient(90deg, transparent, rgba(255, 215, 0, 0.45), transparent);
   pointer-events: none;
 }
+.app-header-shell {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
 .app-header-bar {
   width: 100%;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
 .app-header-brand {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   min-width: 0;
   cursor: pointer;
   flex: 1;
@@ -109,7 +115,6 @@ body {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
 }
 .app-header-company {
   font-size: 13.5px;
@@ -120,72 +125,105 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   text-transform: uppercase;
-  line-height: 1.15;
+  line-height: 1.2;
 }
-.app-header-meta {
+.app-header-subrow {
   display: flex;
   align-items: center;
-  gap: 5px;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 3px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
 }
-.app-rank-pill {
+.app-header-meta-line {
   display: inline-flex;
   align-items: center;
-  border: 1px solid;
-  padding: 1px 6px;
-  border-radius: 999px;
-  font-weight: 800;
-  font-family: var(--font-mono);
-  font-size: 9px;
-  letter-spacing: 0.4px;
-}
-.app-hq-pill {
-  font-size: 9.5px;
+  gap: 6px;
+  font-size: 10.5px;
   font-weight: 600;
   color: var(--mu);
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 84px;
+  cursor: pointer;
 }
 .app-header-right {
   display: flex;
   align-items: center;
-  gap: 8px;
   flex-shrink: 0;
 }
 .app-wallet-pill {
   background: var(--s1);
   border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 4px 10px;
-  text-align: right;
+  border-radius: 10px;
+  padding: 5px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
   font-family: var(--font-mono);
-  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
   cursor: pointer;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 .app-wallet-cash {
-  display: block;
   font-size: 12.5px;
   font-weight: 800;
   color: var(--grn);
+  white-space: nowrap;
+}
+.app-wallet-sep {
+  color: var(--line);
+  font-weight: 700;
 }
 .app-wallet-bonds {
   display: inline-flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 3px;
-  font-size: 9.5px;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--gold);
+  white-space: nowrap;
+}
+.app-inbox-trigger {
+  background: var(--s1);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  height: 26px;
+  padding: 0 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  color: var(--tx);
+  font-size: 10.5px;
   font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: border-color 0.14s ease, transform 0.14s ease;
+}
+.app-inbox-trigger:active {
+  transform: scale(0.95);
+}
+.app-inbox-trigger .i {
+  width: 13px;
+  height: 13px;
   color: var(--gold);
 }
-.app-bond-dot {
-  font-size: 8px;
-}
-.app-header-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.app-inbox-count {
+  background: var(--red);
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 800;
+  min-width: 15px;
+  height: 15px;
+  border-radius: 999px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0 4px;
+  font-family: var(--font-mono);
 }
 .app-icon-btn {
   background: var(--s2);

@@ -51,7 +51,7 @@ export function renderEmployedCard(d: any, S: any, isExpanded: boolean): string 
 
   const trailerKey = assignedTruck?.trailer;
   const trailerName = trailerKey
-    ? (TRAILERS[trailerKey as keyof typeof TRAILERS]?.name || trailerKey).replace(/\s*Trailer$/i, '')
+    ? (TRAILERS[trailerKey as keyof typeof TRAILERS] || trailerKey).replace(/\s*Trailer$/i, '')
     : '';
   const trailerIconHtml = trailerKey ? getTrailerIcon(trailerKey) : '';
 

@@ -1,5 +1,6 @@
 import { register } from './registry';
 import dealership from './dealership';
+import trailers from './trailers';
 import parts from './parts';
 
-[dealership, parts].forEach(register);
+[dealership, trailers, parts].forEach(register);

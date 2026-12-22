@@ -78,7 +78,7 @@ describe('Trailer Logistics & Cross-Sea Hub Transfers', () => {
     assert.ok(quote.totalCost > 0);
 
     const bookRes = bookMaritimeShipping(S, 1, 'ROTTERDAM');
-    assert.equal(bookRes.success, true, bookRes.reason);
+    assert.equal(bookRes.success, true, bookRes.reason ?? 'Shipping booking failed');
     assert.equal(S.fleet[0].status, 'delivering');
     assert.equal(S.fleet[0].shippingMode, 'maritime_roro');
     assert.equal(S.fleet[0].loc, 'ROTTERDAM');
@@ -86,5 +86,28 @@ describe('Trailer Logistics & Cross-Sea Hub Transfers', () => {
     // Same-mainland road-reachable hubs should not use maritime Ro-Ro
     const sameMainland = getMaritimeShippingQuote('LAGOS', 'ABUJA');
     assert.equal(sameMainland, null);
+  });
+
+  it('enforces hub yard capacity for batch trailer orders and delivers all units to destination hub', async () => {
+    const { canStoreTrailerInHub } = await import('../hubs/hub-facility');
+    const S = makeState();
+
+    // hub_rotterdam starts empty with level 1 yard capacity 4
+    const fit3 = canStoreTrailerInHub(S, 'hub_rotterdam', 3, true);
+    assert.equal(fit3.ok, true);
+
+    const arrivalAt = Date.now() - 500;
+    for (let i = 0; i < 3; i++) {
+      S.pendingTrailers.push({ type: 'reefer', availableAt: arrivalAt, hubId: 'hub_rotterdam' });
+    }
+
+    // Only 1 free slot left now; ordering 2 more should fail capacity check
+    const fit2More = canStoreTrailerInHub(S, 'hub_rotterdam', 2, true);
+    assert.equal(fit2More.ok, false);
+    assert.equal(fit2More.pending, 3);
+
+    processPendingTrailerDeliveries(S, Date.now());
+    assert.equal(S.pendingTrailers.length, 0);
+    assert.equal(getHubFacility(S, 'hub_rotterdam').trailers.filter((t: string) => t === 'reefer').length, 3);
   });
 });

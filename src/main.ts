@@ -2,10 +2,10 @@ console.log('Main: Script execution started');
 
 import './app.css'; // Consolidated Navy/Camel/Green theme
 
-import { load, get, set, subscribe, reset } from './core/store';
+import { load, get, set, subscribe, reset, DEF } from './core/store';
 import { $, toast } from './core/ui';
 import { find } from './core/router';
-import welcomeView, { setWelcomeDismissHandler } from './views/welcome';
+import welcomeView, { setWelcomeDismissHandler, setWelcomeOpenHandler, setWelcomeSettingsHandler } from './views/welcome';
 import './views/index';
 import * as header from './ui/header';
 import * as nav from './ui/nav';
@@ -24,6 +24,7 @@ import { processOfflineAiDispatch } from './domain/ai/ai.engine';
 import { executeSimulationStep } from './domain/simulation/engine';
 import { syncLiveDomTelemetry } from './domain/simulation/telemetry';
 import { activeAuctionModalId, renderModalOverlay } from './views/home/auction-modal';
+import { isInboxModalOpen, closeInboxModal, renderInboxModal } from './views/notifications';
 
 console.log('Main: Imports completed');
 
@@ -49,11 +50,31 @@ try {
 
 (window as any).__getStore = get;
 
-// Hardware Back / Swipe-Back Handler: return from any subpage to Dashboard, or close app on Dashboard
+// Hardware Back / Browser Back / Swipe-Back Handler: step back through tabHistory to Dashboard
 const tabHistory: string[] = [];
+let isHandlingPopState = false;
+let historySeeded = false;
+
 (window as any).__handleHardwareBack = (): boolean => {
   const st = get();
-  if (!st || !st.isAuthenticated || splashActive || welcomeActive) return false;
+  if (!st || splashActive) return false;
+  if (welcomeSettingsMode) {
+    welcomeSettingsMode = false;
+    (window as any).__forceRender = true;
+    renderApp(get());
+    return true;
+  }
+  if (!st.isAuthenticated || welcomeActive) return false;
+  if (isInboxModalOpen()) {
+    closeInboxModal();
+    return true;
+  }
+  if (st.storeSec) {
+    set((s) => {
+      s.storeSec = null;
+    });
+    return true;
+  }
   if (st.tab && st.tab !== 'home') {
     const prev = tabHistory.pop();
     const target = prev && prev !== st.tab ? prev : 'home';
@@ -62,21 +83,118 @@ const tabHistory: string[] = [];
     });
     return true;
   }
-  return false; // On Dashboard ('home'), let MainActivity finish() the app
+  return false; // On Dashboard ('home')
 };
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('popstate', () => {
+    const st = get();
+    if (!st || splashActive) return;
+    isHandlingPopState = true;
+    try {
+      const handled = (window as any).__handleHardwareBack?.();
+      if (!handled && st.isAuthenticated && !welcomeActive && st.tab && st.tab !== 'home') {
+        set((s) => {
+          s.tab = 'home';
+        });
+      }
+    } finally {
+      isHandlingPopState = false;
+    }
+  });
+
+  // Left-edge swipe right gesture for mobile webviews & touchscreens
+  let swipeStart: { x: number; y: number; time: number } | null = null;
+  document.addEventListener('touchstart', (e: TouchEvent) => {
+    if (e.touches.length !== 1) {
+      swipeStart = null;
+      return;
+    }
+    const touch = e.touches[0];
+    if (touch.clientX > 36) {
+      swipeStart = null;
+      return;
+    }
+    const target = e.target as HTMLElement | null;
+    if (target && (target.closest('#leaflet-map-container') || target.tagName === 'CANVAS' || target.tagName === 'INPUT')) {
+      swipeStart = null;
+      return;
+    }
+    swipeStart = { x: touch.clientX, y: touch.clientY, time: Date.now() };
+  }, { passive: true });
+
+  document.addEventListener('touchend', (e: TouchEvent) => {
+    if (!swipeStart || e.changedTouches.length !== 1) {
+      swipeStart = null;
+      return;
+    }
+    const touch = e.changedTouches[0];
+    const dx = touch.clientX - swipeStart.x;
+    const dy = Math.abs(touch.clientY - swipeStart.y);
+    const dt = Date.now() - swipeStart.time;
+    swipeStart = null;
+
+    if (dx >= 64 && dy <= 52 && dt <= 650) {
+      const st = get();
+      if (st?.isAuthenticated && !welcomeActive && (isInboxModalOpen() || (st.tab && st.tab !== 'home'))) {
+        if (window.history.state && (window.history.state as any).nexhaulTab) {
+          window.history.back();
+        } else {
+          (window as any).__handleHardwareBack?.();
+        }
+      }
+    }
+  }, { passive: true });
+
+  document.addEventListener('keydown', (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && isInboxModalOpen()) {
+      closeInboxModal();
+    }
+  });
+}
 
 let lastRenderedTab = '';
 let lastViewHtml = '';
 let lastWidgetHtml = '';
+let lastInboxHtml = '';
 let lastRenderTime = 0;
 let splashActive = true;
 let welcomeActive = true;
 
+let welcomeSettingsMode = false;
+
 setWelcomeDismissHandler(() => {
   welcomeActive = false;
+  welcomeSettingsMode = false;
   (window as any).__forceRender = true;
   renderApp(get());
 });
+
+setWelcomeOpenHandler(() => {
+  welcomeActive = true;
+  welcomeSettingsMode = false;
+  (window as any).__forceRender = true;
+  renderApp(get());
+});
+
+setWelcomeSettingsHandler((open: boolean) => {
+  welcomeSettingsMode = open;
+  (window as any).__forceRender = true;
+  renderApp(get());
+});
+
+(window as any).__isWelcomeSettingsMode = () => welcomeSettingsMode;
+(window as any).__closeWelcomeSettings = () => {
+  welcomeSettingsMode = false;
+  (window as any).__forceRender = true;
+  renderApp(get());
+};
+(window as any).__openWelcomeHome = () => {
+  welcomeActive = true;
+  welcomeSettingsMode = false;
+  (window as any).__forceRender = true;
+  renderApp(get());
+};
 
 function renderApp(st: any) {
   try {
@@ -107,6 +225,21 @@ function renderApp(st: any) {
     }
 
     if (welcomeActive || (!st.isAuthenticated && !st.hasOnboarded)) {
+      if (welcomeSettingsMode) {
+        const settingsView = find('settings');
+        if (appEl) appEl.classList.add('no-chrome');
+        if (headerEl) headerEl.style.display = 'none';
+        if (navEl) navEl.style.display = 'none';
+        if (settingsView) {
+          const settingsHtml = `<div style="padding:14px 12px 28px; min-height:100vh; background:var(--bg); box-sizing:border-box;">${settingsView.render(st)}</div>`;
+          if (lastRenderedTab !== 'welcome-settings' || lastViewHtml !== settingsHtml || force) {
+            viewEl.innerHTML = settingsHtml;
+            lastViewHtml = settingsHtml;
+          }
+          lastRenderedTab = 'welcome-settings';
+          return;
+        }
+      }
       if (appEl) appEl.classList.add('no-chrome');
       if (headerEl) headerEl.style.display = 'none';
       if (navEl) navEl.style.display = 'none';
@@ -121,15 +254,28 @@ function renderApp(st: any) {
 
     if (appEl) appEl.classList.remove('no-chrome');
     if (headerEl) { headerEl.style.display = 'flex'; header.render(st); }
-    if (navEl) { navEl.style.display = 'flex'; nav.render(st); }
+    if (navEl) { navEl.style.display = 'none'; nav.render(st); }
 
     const targetTab = st.tab || 'company';
+    if (!historySeeded && typeof window !== 'undefined') {
+      historySeeded = true;
+      try {
+        window.history.replaceState({ nexhaulRoot: true, tab: targetTab }, '');
+      } catch (_e) {}
+    }
     if (lastRenderedTab && lastRenderedTab !== targetTab && lastRenderedTab !== 'splash' && lastRenderedTab !== 'welcome') {
       if (targetTab === 'home') {
         tabHistory.length = 0;
-      } else if (tabHistory[tabHistory.length - 1] !== lastRenderedTab) {
-        tabHistory.push(lastRenderedTab);
-        if (tabHistory.length > 10) tabHistory.shift();
+      } else {
+        if (!isHandlingPopState && tabHistory[tabHistory.length - 1] !== lastRenderedTab) {
+          tabHistory.push(lastRenderedTab);
+          if (tabHistory.length > 10) tabHistory.shift();
+        }
+        if (!isHandlingPopState && typeof window !== 'undefined') {
+          try {
+            window.history.pushState({ nexhaulTab: targetTab }, '');
+          } catch (_e) {}
+        }
       }
     }
     const view = find(targetTab && find(targetTab) ? targetTab : 'company');
@@ -205,6 +351,19 @@ function renderApp(st: any) {
     if (nextWidgetHtml !== lastWidgetHtml) {
       widgetContainer.innerHTML = nextWidgetHtml;
       lastWidgetHtml = nextWidgetHtml;
+    }
+
+    // Render or update Corporate Inbox modal overlay cleanly across any route
+    let inboxContainer = document.getElementById('inbox-modal-root');
+    if (!inboxContainer) {
+      inboxContainer = document.createElement('div');
+      inboxContainer.id = 'inbox-modal-root';
+      document.body.appendChild(inboxContainer);
+    }
+    const nextInboxHtml = renderInboxModal(st);
+    if (nextInboxHtml !== lastInboxHtml) {
+      inboxContainer.innerHTML = nextInboxHtml;
+      lastInboxHtml = nextInboxHtml;
     }
   } catch (e: any) {
     console.error('Main: Render crash', e);

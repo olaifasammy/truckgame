@@ -23,10 +23,11 @@ const API_KEY_STORAGE = 'nexhaul.copilot.apiKey';
 let userInputText = '';
 let apiKeyInput = typeof localStorage !== 'undefined' ? (localStorage.getItem(API_KEY_STORAGE) || '') : '';
 let showApiKeyBar = false;
-let activeQuickCat: 'hubs' | 'dispatch' | 'fleet' | 'drivers' | 'finance' = 'hubs';
+type QuickCat = 'hubs' | 'dispatch' | 'fleet' | 'drivers' | 'finance';
+let activeQuickCat: QuickCat = 'hubs';
 let isThinking = false;
 
-const QUICK_COMMANDS: Record<typeof activeQuickCat, { label: string; prompt: string }[]> = {
+const QUICK_COMMANDS: Record<QuickCat, { label: string; prompt: string }[]> = {
   hubs: [
     { label: 'List Hubs', prompt: 'list hubs' },
     { label: 'Hub Jobs Summary', prompt: 'hub jobs' },

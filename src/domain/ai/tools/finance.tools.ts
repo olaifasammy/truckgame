@@ -67,7 +67,7 @@ export const FINANCE_TOOLS: CopilotTool[] = [
         }));
         return {
           success: true,
-          message: `Credit Rating: ${credit.rating} (Score ${credit.score}) | Max Borrowing Power: $${Math.round(credit.maxBorrowingLimit).toLocaleString()} | Active Loans: ${active.length}.`,
+          message: `Credit Rating: ${credit.rating} (Score ${credit.score}) | Max Borrowing Power: $${Math.round(credit.borrowingLimitUsd).toLocaleString()} | Active Loans: ${active.length}.`,
           data: { credit, active }
         };
       }

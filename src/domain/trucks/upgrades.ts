@@ -197,7 +197,7 @@ export function getEffectiveTruckSpecs(truck: Truck, model?: TruckModel) {
   const m = model || TRUCK_MODELS[truck.modelId];
   const limits = getTruckUpgradeLimits(m);
   const stockHp = m?.engine?.hp || m?.hp || 450;
-  const stockTorque = m?.engine?.torqueNm || 2200;
+  const stockTorque = m?.engine?.torque || 2200;
   const stockGvw = m?.maxGVW || 40;
   const stockAxle: AxleConfig = m?.axle || '4x2';
 

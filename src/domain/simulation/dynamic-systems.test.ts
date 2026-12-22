@@ -12,8 +12,8 @@ describe('Phase 1 & Phase 2 Dynamic Systems', () => {
     const climbEnv = generateCorridorWeather('MUNICH', 'INNSBRUCK', 50, 200);
     const descentEnv = generateCorridorWeather('INNSBRUCK', 'MUNICH', 160, 200);
 
-    assert.ok(climbEnv.roadGrade > 3.0, 'Mountain ascent should generate steep climb grade (> 3.0%)');
-    assert.ok(descentEnv.roadGrade < 0, 'Mountain pass descent should generate negative grade (< 0%)');
+    assert.ok((climbEnv.roadGrade ?? 0) > 3.0, 'Mountain ascent should generate steep climb grade (> 3.0%)');
+    assert.ok((descentEnv.roadGrade ?? 0) < 0, 'Mountain pass descent should generate negative grade (< 0%)');
   });
 
   it('Phase 1.2: enforces thermal brake fade and engine overheat ECU derate', () => {
@@ -102,7 +102,7 @@ describe('Phase 1 & Phase 2 Dynamic Systems', () => {
 
     // 1 sim hour of transit
     const res = TrailerMaintenance.processTrailerTravelStep(reefer, 80, 1.0);
-    assert.ok(reefer.reeferFuelLiters <= 0, 'Reefer fuel should be exhausted after 1 hour');
+    assert.ok((reefer.reeferFuelLiters ?? 0) <= 0, 'Reefer fuel should be exhausted after 1 hour');
     assert.ok(res.cargoTempSpoiled, 'Exhausting reefer fuel must spoil perishable cargo');
     assert.ok(reefer.tiresHealth < 100, 'Trailer tires should wear during travel');
 

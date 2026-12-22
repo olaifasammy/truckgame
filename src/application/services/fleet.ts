@@ -42,6 +42,15 @@ export const FleetService = {
     });
   },
 
+  refillFluid(truckId: number, fluid: 'oil' | 'coolant' | 'adBlue') {
+    set((S: GameState) => {
+      const err = VehicleMaintenance.refillFluid(S, truckId, fluid);
+      if (err) return toast(err, 'err');
+      const label = fluid === 'adBlue' ? 'AdBlue / DEF' : fluid === 'oil' ? 'Engine Oil' : 'Coolant';
+      toast(`${label} topped up to full capacity`, 'success');
+    });
+  },
+
   upgradeEcoTuning(truckId: number) {
     set((S: GameState) => {
       const err = VehicleUpgrades.upgradeEcoTuning(S, truckId);

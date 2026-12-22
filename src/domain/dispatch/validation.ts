@@ -72,7 +72,7 @@ export function getDispatchEligibilityError(
   }
 
   // 2.1 Hub Capacity Check (Constraint 6.4)
-  if (isOwnedOriginHub && isHubDailyLimitReached(state, job.from, job.weightTonnes || 20)) {
+  if (isOwnedOriginHub && isHubDailyLimitReached(state, job.from, job.weight || 20)) {
      return `Hub ${job.from} has reached its daily freight capacity limit.`;
   }
 

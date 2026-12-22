@@ -29,6 +29,7 @@ export interface HubFacility {
   evChargingLevel: number;  // 0 = None, 1 = 150kW DC, 2 = 350kW HPC, 3 = 1MW MCS
   evChargerBays: number;    // Number of active EV charging bays (0, 2, 3, 4)
   evTotalKwhDispensed?: number; // Cumulative kWh dispensed at this hub
+  workshopLevel?: number;   // Workshop bay level (defaults to 1)
 }
 
 export interface PendingFuelOrder {

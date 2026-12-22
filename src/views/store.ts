@@ -1,10 +1,22 @@
 import { ic } from '../core/icons';
-import { action } from '../core/ui';
+import { action, fmt } from '../core/ui';
 import { set } from '../core/store';
 import { list, find } from '../stores/registry';
 import '../stores/index';
 
-action('store-open', d => set(S => { S.tab = 'store'; S.storeSec = (d as any).id; }));
+const STANDALONE_MARKET_TABS = new Set(['dealership', 'trailers', 'parts']);
+
+action('store-open', d => set(S => {
+  const id = (d as any).id;
+  if (id && STANDALONE_MARKET_TABS.has(id)) {
+    S.storeSec = null;
+    S.tab = id;
+    return;
+  }
+  S.tab = 'store';
+  S.storeSec = id || null;
+}));
+
 action('store-back', () => set(S => { S.storeSec = null; }));
 
 const card = (s: any) => `<div class="card row" style="cursor:pointer; ${s.soon ? 'opacity:0.6;filter:grayscale(1);' : ''}" ${s.soon ? '' : `data-act="store-open" data-id="${s.id}"`}>
@@ -19,9 +31,10 @@ export default {
   label: 'Store',
   render(S: any) {
     const s = S.storeSec && find(S.storeSec);
-    if (s) return `<div class="top" style="background:var(--bg);border:none;"><div class="row" data-act="store-back" style="cursor:pointer;">${ic('back')} <span style="font-weight:800;font-size:16px;">${s.label || s.name}</span></div></div>` + s.render(S);
+    if (s) {
+      return `<div class="top" style="background:var(--bg);border:none;"><div class="row" data-act="store-back" style="cursor:pointer;">${ic('back')} <span style="font-weight:800;font-size:16px;">${s.label || s.name}</span></div></div>` + s.render(S);
+    }
 
-    // Filter list to only show registered and active stores (Dealership & Parts)
     const storeItems = list().map(card).join('');
 
     return `
@@ -33,18 +46,18 @@ export default {
           </div>
           <div style="text-align:right;">
             <div style="font-size:8px; color:var(--mu); text-transform:uppercase; font-family:var(--font-mono);">OPERATING CAPITAL</div>
-            <div style="font-size:14px; font-weight:900; color:var(--grn); font-family:var(--font-mono);">$${(S.money || 0).toLocaleString()}</div>
+            <div style="font-size:14px; font-weight:900; color:var(--grn); font-family:var(--font-mono);">${fmt(S.money || 0)}</div>
           </div>
         </div>
-        
+
         <div style="display:flex; flex-direction:column; gap:12px;">
           ${storeItems}
         </div>
-        
-        <div style="margin-top: 24px; padding: 16px; background: rgba(13,148,136,0.06); border: 1px dashed rgba(13,148,136,0.28); border-radius: 12px; text-align: center;">
-          <div style="font-size: 10px; color: var(--mu); font-family:var(--font-mono); line-height: 1.4;">
-            Marketplace expansion pending regulatory approval. <br/> 
-            Only authorized OEM Dealerships and Parts Suppliers currently active.
+
+        <div style="margin-top: 24px; padding: 14px 16px; background: rgba(13,148,136,0.06); border: 1px dashed rgba(13,148,136,0.28); border-radius: 12px; text-align: center;">
+          <div style="font-size: 10px; color: var(--mu); font-family:var(--font-mono); line-height: 1.5;">
+            Select an authorized procurement market above or enter directly from your city map pins:
+            Truck Dealership, Trailer Market, or Spare Parts Supply.
           </div>
         </div>
       </div>

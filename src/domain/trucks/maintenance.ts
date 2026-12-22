@@ -168,6 +168,52 @@ export const VehicleMaintenance = {
   },
 
   /**
+   * Refills a single vehicle fluid (oil, coolant, or adBlue) using hub stock or retail pricing.
+   */
+  refillFluid(state: GameState, truckId: number, fluid: 'oil' | 'coolant' | 'adBlue'): string | null {
+    const t = state.fleet.find(x => x.id === truckId);
+    if (!t) return 'Truck not found';
+
+    const eff = this.getPartEffectiveCost(state, t, fluid);
+    if (state.money < eff.cost) {
+      return `Insufficient funds to refill ${fluid} ($${eff.cost.toLocaleString()})`;
+    }
+
+    const S = state as any;
+    if (eff.fromInventory) {
+      const hubFac = getHubFacilityForCity(S, t.loc);
+      const targetInv = hubFac ? (hubFac.partsInventory || (hubFac.partsInventory = {})) : (S.partsInventory || (S.partsInventory = {}));
+      targetInv[fluid] = Math.max(0, (targetInv[fluid] || 0) - 1);
+    }
+
+    recordTransaction(S, 'expense_maintenance', -eff.cost, `Fluid refill (${fluid}): ${t.name}`);
+    if (S.dailyStats) {
+      S.dailyStats.maintenance = (S.dailyStats.maintenance || 0) + eff.cost;
+    }
+
+    if (!t.fluids) {
+      t.fluids = { fuel: 0, oil: 0, coolant: 100, adBlue: 100 };
+    }
+    const model = TRUCK_MODELS[t.modelId];
+    if (fluid === 'oil') {
+      t.fluids.oil = model?.oilCapacity || 40;
+    } else if (fluid === 'coolant') {
+      t.fluids.coolant = 100;
+    } else if (fluid === 'adBlue') {
+      t.fluids.adBlue = 100;
+    }
+
+    return null;
+  },
+
+  /**
+   * Initiates a workshop repair for a single component.
+   */
+  repairPart(state: GameState, truckId: number, part: string): string | null {
+    return this.startRepair(state, truckId, [part]);
+  },
+
+  /**
    * Calculates repair cost for a part based on its current health.
    */
   getPartRepairCost(partKey: string, health: number): number {
