@@ -396,7 +396,10 @@ export default {
             <div style="font-size:9px; font-weight:800; color:var(--gold); letter-spacing:1px; text-transform:uppercase; font-family:var(--font-mono);">FLEET LOGISTICS COMMAND</div>
             <h2 style="margin:2px 0 0; font-size:16px; font-weight:900; color:var(--tx);">Commercial Fleet Depot</h2>
           </div>
-          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
+            <button class="btn alt" style="padding:5px 10px; font-size:9px; font-weight:800; border-radius:6px; display:flex; align-items:center; gap:4px; border-color:rgba(56,189,248,0.5); color:#38bdf8;" data-act="tab" data-id="dispatch">
+              AI Dispatch
+            </button>
             ${selectedHub ? (() => {
               const hubDriversCount = getHubRegisteredDrivers(S, selectedHub.city).length;
               return `

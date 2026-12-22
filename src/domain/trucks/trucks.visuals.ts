@@ -3,7 +3,7 @@
  */
 import { getRealisticTruckSvg } from "./trucks.realistic.visuals";
 import { wheelSvg, getAnimationStyles, getExhaustSmokeSvg, renderCoupledTrailerSvg } from "./trucks.trailers.visuals";
-import { makePalette, baseDefs } from "./trucks.realistic.shared";
+import { makePalette, baseDefs, nextUid, groundShadow } from "./trucks.realistic.shared";
 import { trailerLayout, renderRealisticTrailer, hasRealisticTrailer } from "./trucks.realistic.trailers";
 import {
   getSprinterVanSvg,
@@ -657,16 +657,19 @@ export function getTruckSilhouetteSvg(model: any, accentColor = 'var(--gold)', a
 
 export function getTrailerSilhouetteSvg(type: string, accentColor = 'var(--gold)'): string {
   const trType = hasRealisticTrailer(type) ? type : 'curtain';
-  const u = 'ts' + Math.random().toString(36).slice(2, 7);
+  const u = nextUid();
   const P = makePalette({ paint: '#2b4a6f', accent: accentColor, trailerPaint: '#2563eb' });
-  const layout = trailerLayout(trType, 10);
+  const x0 = 26;
+  const layout = trailerLayout(trType, x0);
   const vbW = layout.x1 + 36;
   return `
-    <svg viewBox="0 0 ${vbW} 260" class="trailer-blueprint" style="width:100%; height:100%; max-height:100px;" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <svg viewBox="0 0 ${vbW} 270" class="trailer-blueprint" style="width:100%; height:100%; max-height:100px;" fill="none" xmlns="http://www.w3.org/2000/svg">
       <defs>
         ${baseDefs(u, P)}
       </defs>
-      ${renderRealisticTrailer(trType, u, P, 10, false)}
+      ${groundShadow(u, x0 + 4, layout.x1 - 4, layout.axles)}
+      ${renderRealisticTrailer(trType, u, P, x0, false, true)}
+      <line x1="0" y1="250" x2="${vbW}" y2="250" stroke="#ffffff" stroke-opacity=".08" stroke-dasharray="6 8"/>
     </svg>
   `;
 }

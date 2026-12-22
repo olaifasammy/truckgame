@@ -1,75 +1,139 @@
 /**
  * Realistic side-view Rigid trucks (Box, Tipper, Tanker, Flatbed).
  */
-import { makePalette, nextUid, baseDefs, svgHead, spinWheel, badgeColor, axleGroup, darken, lighten, trailerSkirt } from './trucks.realistic.shared';
-import type { RealisticOpts, Palette } from './trucks.realistic.shared';
+import {
+  makePalette,
+  nextUid,
+  baseDefs,
+  svgHead,
+  spinWheel,
+  badgeColor,
+  axleGroup,
+  darken,
+  lighten,
+  groundShadow,
+  cabInteriorSvg,
+} from './trucks.realistic.shared';
+import type { RealisticOpts } from './trucks.realistic.shared';
 import { pickCabSpec } from './trucks.realistic.brands';
-import type { EuroStyle, AmericanStyle, VanStyle } from './trucks.realistic.brands';
 
-export function getRealisticRigidSvg(model: any, axle: string, trailerType: string, opts: RealisticOpts): string {
+function rigidDriveAxles(axle: string): number[] {
+  switch (axle) {
+    case '4x2':
+      return [344];
+    case '8x4':
+      return [266, 316, 366];
+    default:
+      return [304, 358];
+  }
+}
+
+export function getRealisticRigidSvg(
+  model: any,
+  axle: string,
+  trailerType: string,
+  opts: RealisticOpts
+): string {
   const spec = pickCabSpec(model);
   const u = nextUid();
   const moving = !!opts.isMoving;
-  
-  // Base heavy truck layout
-  const vbW = 440;
-  const driveX = axle === '4x2' ? [310] : [270, 330];
-  const bodyX0 = 175;
-  const bodyW = vbW - bodyX0 - 20;
 
-  if (spec?.family === 'american') {
-    // For simplicity, let's focus on Euro style rigids first or generic heavy rigids
-    // but we can try to blend it.
-  }
+  const vbW = 444;
+  const driveX = rigidDriveAxles(axle);
+  const isUs = spec?.family === 'american';
+  const s = spec?.family === 'american' ? spec.us : spec?.family === 'euro' ? spec.euro : null;
+  const P = makePalette({
+    ...opts,
+    paint: opts.paint || s?.paint || '#2b4a6f',
+    accent: opts.accent || s?.accent || '#c9a24f',
+  });
+  const bc = badgeColor(P.paint, P.goldTop);
 
-  const s = (spec as any).euro || (spec as any).us;
-  const P = makePalette({ ...opts, paint: opts.paint || s.paint, accent: opts.accent || s.accent });
+  const bodyX0 = isUs ? 176 : 168;
+  const bodyW = vbW - bodyX0 - 18;
+  const wheelList = [95, ...driveX];
 
-  const cabPath = spec?.family === 'american'
-    ? `M10,212 L10,185 Q10,165 24,165 L35,120 L85,120 L105,115 L145,115 L175,115 L175,210 Z`
-    : `M30,208 L26,152 Q26,130 40,118 L80,118 L175,118 L175,210 Z`;
+  const cabPath = isUs
+    ? `M30,206 L28,162 Q30,142 54,136 L112,126 L124,80 Q128,70 142,70 L170,70 L170,204 Z`
+    : `M30,208 L26,150 Q26,128 40,116 L66,68 Q71,58 84,58 L160,58 Q164,58 164,66 L164,204 Z`;
 
   let bodyContent = '';
   switch (trailerType) {
-    case 'rigid_box':
-    case 'curtain':
-    case 'box':
-    case 'reefer':
-      bodyContent = `
-        <rect x="${bodyX0}" y="40" width="${bodyW}" height="162" rx="4" fill="url(#${u}body)" stroke="${P.cabEdge}" stroke-width="1.5"/>
-        <rect x="${bodyX0}" y="140" width="${bodyW}" height="10" fill="url(#${u}gold)"/>
-        <rect x="${vbW - 25}" y="50" width="8" height="150" rx="2" fill="url(#${u}chromeH)"/>
-      `;
-      break;
     case 'rigid_tipper':
-    case 'tipper':
+    case 'tipper': {
+      const ribs = [0.22, 0.44, 0.66, 0.85]
+        .map(p => `<line x1="${Math.round(bodyX0 + bodyW * p)}" y1="84" x2="${Math.round(bodyX0 + bodyW * p)}" y2="188" stroke="#000" stroke-opacity=".28" stroke-width="2.5"/>`)
+        .join('');
       bodyContent = `
-        <path d="${bodyX0},80 L${vbW - 20},80 L${vbW - 30},202 L${bodyX0},202 Z" fill="url(#${u}body)" stroke="#000" stroke-width="1.5"/>
-        <path d="M140,80 L${bodyX0},80 L${bodyX0},118 Z" fill="${P.cabMid}"/>
-        ${[0.2, 0.4, 0.6, 0.8].map(p => `<line x1="${bodyX0 + bodyW * p}" y1="80" x2="${bodyX0 + bodyW * p}" y2="202" stroke="#000" stroke-opacity=".3" stroke-width="2"/>`).join('')}
-      `;
+        <!-- Front hydraulic hoist ram -->
+        <line x1="${bodyX0 + 8}" y1="186" x2="${bodyX0 + 22}" y2="96" stroke="url(#${u}chromeH)" stroke-width="8" stroke-linecap="round"/>
+        <!-- Cab spill-guard canopy -->
+        <path d="M${bodyX0 - 30},68 L${bodyX0 + 10},68 L${bodyX0 + 10},86 L${bodyX0 - 14},86 Z" fill="url(#${u}body)" stroke="#0b0c0e" stroke-width="1"/>
+        <!-- Ribbed dump body -->
+        <path d="M${bodyX0},80 L${vbW - 22},84 L${vbW - 28},190 L${bodyX0},190 Z" fill="url(#${u}body)" stroke="#0b0c0e" stroke-opacity=".65" stroke-width="1.2"/>
+        ${ribs}
+        <rect x="${bodyX0}" y="146" width="${bodyW - 6}" height="6" fill="url(#${u}gold)"/>
+        <path d="M${bodyX0},80 L${vbW - 22},84" stroke="url(#${u}chrome)" stroke-width="4"/>`;
       break;
+    }
     case 'rigid_tanker':
     case 'tanker':
       bodyContent = `
-        <rect x="${bodyX0}" y="70" width="${bodyW}" height="130" rx="40" fill="url(#${u}chrome)" stroke="#000" stroke-width="1"/>
-        <rect x="${bodyX0 + 20}" y="80" width="${bodyW - 40}" height="4" fill="#fff" opacity=".3"/>
-        <ellipse cx="${bodyX0 + bodyW / 2}" cy="68" rx="20" ry="4" fill="#333"/>
-      `;
+        <rect x="${bodyX0 + 24}" y="176" width="22" height="16" fill="#1e242c"/>
+        <rect x="${vbW - 76}" y="176" width="22" height="16" fill="#1e242c"/>
+        <rect x="${bodyX0 + 2}" y="72" width="${bodyW - 8}" height="108" rx="44" fill="url(#${u}chrome)" stroke="#334155" stroke-width="1.2"/>
+        <rect x="${bodyX0 + 26}" y="82" width="${bodyW - 56}" height="5" rx="2.5" fill="#fff" opacity=".36"/>
+        <rect x="${bodyX0 + 60}" y="66" width="${bodyW - 120}" height="4" fill="#1e242c"/>
+        ${[0.3, 0.52, 0.74]
+          .map(p => `<rect x="${Math.round(bodyX0 + bodyW * p - 10)}" y="62" width="20" height="8" rx="3" fill="#475569" stroke="#cbd5e1" stroke-width="0.7"/>`)
+          .join('')}
+        <rect x="${bodyX0 + 24}" y="124" width="${bodyW - 52}" height="7" fill="url(#${u}gold)"/>`;
       break;
     case 'rigid_flatbed':
     case 'flatbed':
       bodyContent = `
-        <rect x="${bodyX0}" y="180" width="${bodyW}" height="24" rx="2" fill="#222" stroke="${P.cabEdge}"/>
-        <rect x="${bodyX0 + 10}" y="140" width="40" height="40" fill="#666" stroke="#000"/>
-        <rect x="${bodyX0 + 60}" y="130" width="80" height="50" fill="#444" stroke="#000"/>
-        <line x1="${bodyX0 + 30}" y1="140" x2="${bodyX0 + 30}" y2="180" stroke="${P.accent}" stroke-width="2"/>
-        <line x1="${bodyX0 + 100}" y1="130" x2="${bodyX0 + 100}" y2="180" stroke="${P.accent}" stroke-width="2"/>
-      `;
+        <rect x="${bodyX0}" y="100" width="8" height="86" rx="2" fill="url(#${u}chromeH)"/>
+        <rect x="${bodyX0}" y="178" width="${bodyW}" height="14" rx="2" fill="#1e242c" stroke="#64748b" stroke-width="1"/>
+        <rect x="${bodyX0 + 18}" y="138" width="90" height="40" rx="2" fill="${lighten(P.trailerPaint, 0.12)}" stroke="#0b0c0e" stroke-opacity=".6"/>
+        <rect x="${bodyX0 + 120}" y="126" width="110" height="52" rx="2" fill="${P.trailerPaint}" stroke="#0b0c0e" stroke-opacity=".6"/>
+        <rect x="${bodyX0 + 58}" y="136" width="5" height="44" fill="${P.accent}"/>
+        <rect x="${bodyX0 + 172}" y="124" width="5" height="56" fill="${P.accent}"/>`;
       break;
-    default:
-      bodyContent = `<rect x="${bodyX0}" y="40" width="${bodyW}" height="162" rx="4" fill="url(#${u}body)" stroke="${P.cabEdge}" stroke-width="1.5"/>`;
+    case 'rigid_box':
+    case 'curtain':
+    case 'box':
+    case 'reefer':
+    default: {
+      const panels = [0.22, 0.44, 0.66, 0.86]
+        .map(p => `<line x1="${Math.round(bodyX0 + bodyW * p)}" y1="44" x2="${Math.round(bodyX0 + bodyW * p)}" y2="182" stroke="#fff" stroke-opacity=".07" stroke-width="2"/>`)
+        .join('');
+      bodyContent = `
+        <rect x="${bodyX0}" y="176" width="${bodyW}" height="13" fill="#12161c"/>
+        <rect x="${bodyX0}" y="40" width="${bodyW}" height="146" rx="3" fill="url(#${u}body)" stroke="#0b0c0e" stroke-opacity=".5"/>
+        <rect x="${bodyX0}" y="40" width="${bodyW}" height="146" rx="3" fill="url(#${u}sheen)"/>
+        ${panels}
+        <rect x="${bodyX0}" y="138" width="${bodyW}" height="7" fill="url(#${u}gold)"/>
+        <rect x="${bodyX0 - 2}" y="37" width="${bodyW + 4}" height="7" rx="2" fill="url(#${u}chrome)"/>
+        <rect x="${bodyX0 - 2}" y="178" width="${bodyW + 4}" height="9" rx="2" fill="url(#${u}chrome)"/>
+        <rect x="${vbW - 24}" y="42" width="7" height="144" rx="2" fill="url(#${u}chromeH)"/>
+        <!-- Tail-lift hinge & amber marker LEDs -->
+        <rect x="${vbW - 19}" y="160" width="5" height="14" rx="1.5" fill="#d6141b"/>
+        <circle cx="${bodyX0 + 36}" cy="182" r="2.2" fill="#ffa21a"/>
+        <circle cx="${bodyX0 + 132}" cy="182" r="2.2" fill="#ffa21a"/>`;
+      break;
+    }
   }
+
+  const tankX1 = axle === '8x4' ? 218 : 254;
+  const powerPack = s?.electric
+    ? `<rect x="172" y="186" width="${tankX1 - 172}" height="28" rx="4" fill="#16202b" stroke="#475569"/>
+       <path d="M196,191 L188,202 L194,202 L190,210 L202,198 L195,198 Z" fill="#3ddc97"/>`
+    : `<rect x="172" y="188" width="${tankX1 - 172}" height="26" rx="7" fill="url(#${u}chrome)" stroke="#334155" stroke-width="0.7"/>
+       <rect x="186" y="188" width="2.5" height="26" fill="#334155"/>`;
+
+  const glassPath = isUs
+    ? `M126,84 L158,84 L158,132 L114,132 Z`
+    : `M46,120 L70,70 Q73,66 80,66 L124,66 L124,120 Z`;
 
   return `
 ${svgHead(vbW, moving)}
@@ -77,34 +141,58 @@ ${svgHead(vbW, moving)}
     ${baseDefs(u, P)}
     <path id="${u}cabpath" d="${cabPath}"/>
     <clipPath id="${u}cabclip"><use href="#${u}cabpath"/></clipPath>
+    <path id="${u}rwin" d="${glassPath}"/>
+    <clipPath id="${u}rwinclip"><use href="#${u}rwin"/></clipPath>
   </defs>
 
-  <ellipse cx="${vbW / 2}" cy="252" rx="${vbW / 2 - 10}" ry="10" fill="#000" opacity=".4"/>
-  
-  <!-- CHASSIS -->
-  <rect x="60" y="198" width="${vbW - 100}" height="12" fill="#14171c"/>
-  ${axleGroup(u, [95, ...driveX], moving, { color: P.cabDark })}
+  ${groundShadow(u, 18, vbW - 14, wheelList)}
 
+  <!-- CHASSIS -->
+  <rect x="44" y="192" width="${vbW - 64}" height="12" fill="#12161c"/>
+  <rect x="44" y="192" width="${vbW - 64}" height="2" fill="#3a414b"/>
+  ${powerPack}
+  ${axleGroup(u, driveX, moving, { color: P.cabDark, kind: 'drive' })}
+
+  <!-- RIGID BODY -->
   ${bodyContent}
 
-  <!-- CAB (Simplified realistic) -->
+  <!-- CAB -->
   <use href="#${u}cabpath" fill="url(#${u}cab)"/>
+  <use href="#${u}cabpath" fill="url(#${u}sheen)"/>
   <g clip-path="url(#${u}cabclip)">
-    <circle cx="95" cy="219" r="38" fill="#07090c"/>
+    <circle cx="95" cy="219" r="38" fill="#06080b"/>
     <circle cx="95" cy="219" r="38" fill="none" stroke="#3a4049" stroke-width="2"/>
-    <path d="M27,170 L${bodyX0},166 L${bodyX0},172 L27,176 Z" fill="url(#${u}gold)"/>
+    <path d="M27,168 L${bodyX0},164 L${bodyX0},170 L27,174 Z" fill="url(#${u}gold)"/>
   </g>
-  
-  <!-- Glass -->
-  <path d="M46,122 L${spec?.family === 'american' ? 145 : 120},122 L${spec?.family === 'american' ? 145 : 120},200 L46,200 Z" fill="none" stroke="#0a0f14" stroke-width="2" opacity=".5"/>
-  <path d="M50,126 L${spec?.family === 'american' ? 140 : 110},126 L${spec?.family === 'american' ? 140 : 110},162 L50,162 Z" fill="url(#${u}glass)" stroke="#0a0f14" stroke-width="2.5"/>
+  <use href="#${u}cabpath" fill="none" stroke="${P.cabEdge}" stroke-opacity=".55" stroke-width="1.3"/>
 
-  <!-- Headlight / Grille -->
-  <path d="M26,172 L42,166 L44,184 L27,192 Z" fill="#fff8d6" stroke="#9aa3ad" stroke-width="1.2"/>
-  <rect x="28" y="196" width="14" height="14" rx="2" fill="#0b0e12" stroke="#5b636d"/>
-  
-  <rect x="${vbW - 25}" y="200" width="10" height="15" rx="2" fill="#d6141b"/>
-  
+  <!-- GLASS + INTERIOR -->
+  <use href="#${u}rwin" fill="url(#${u}glass)"/>
+  <g clip-path="url(#${u}rwinclip)">
+    ${cabInteriorSvg(isUs ? 138 : 94, isUs ? 124 : 68, isUs ? 132 : 120)}
+    <path d="${isUs ? 'M130,86 L144,86 L128,132 L116,132 Z' : 'M78,68 L96,68 L72,120 L56,120 Z'}" fill="#fff" opacity=".18"/>
+  </g>
+  <use href="#${u}rwin" fill="none" stroke="#0a0f14" stroke-width="2.2"/>
+
+  <!-- DOOR & STEP & MIRROR -->
+  <path d="${isUs ? 'M116,134 L160,134 L160,196 L114,196 Z' : 'M46,124 L126,124 L126,198 L38,198 Z'}" fill="none" stroke="#0a0f14" stroke-width="1.5" opacity=".78"/>
+  <rect x="${isUs ? 142 : 108}" y="140" width="12" height="4" rx="2" fill="url(#${u}chrome)"/>
+  <rect x="40" y="194" width="42" height="5" rx="1" fill="#232830"/>
+  <rect x="${isUs ? 104 : 40}" y="${isUs ? 92 : 90}" width="8" height="28" rx="3" fill="#0f141b" stroke="#475569"/>
+  <rect x="${isUs ? 112 : 48}" y="${isUs ? 102 : 100}" width="10" height="2.6" fill="#0f141b"/>
+
+  <!-- HEADLIGHT / GRILLE / BUMPER -->
+  <path d="M26,150 L40,145 L41,160 L27,164 Z" fill="#18202b" stroke="#9aa3ad" stroke-width="1"/>
+  <ellipse cx="34" cy="154" rx="3.4" ry="2.8" fill="#fffbeb"/>
+  <rect x="28" y="168" width="14" height="24" rx="2" fill="#090c10" stroke="#5b636d"/>
+  <g stroke="#6b737c" stroke-width="1"><path d="M30 172H40M30 177H40M30 182H40M30 187H40"/></g>
+  <rect x="20" y="194" width="28" height="13" rx="3" fill="url(#${u}chrome)" stroke="#334155" stroke-width="0.7"/>
+  <text x="${isUs ? 120 : 52}" y="160" font-family="Arial, sans-serif" font-weight="800" font-size="8" fill="${bc}" opacity=".94">${s?.badge || 'RIGID'}</text>
+
+  ${spinWheel(u, 95, moving, 219, 'steer')}
+  <rect x="${vbW - 22}" y="194" width="8" height="14" rx="2" fill="#d6141b"/>
+
   <line x1="0" y1="250" x2="${vbW}" y2="250" stroke="#ffffff" stroke-opacity=".08" stroke-dasharray="6 8"/>
 </svg>`;
 }
+

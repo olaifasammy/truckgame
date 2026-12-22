@@ -5,7 +5,7 @@ import { ic } from '../../core/icons';
 import { homeState } from './state';
 import { buildCity3DScene, getCityBuildings, CityBuilding3D, CitySceneHandle } from './map3d-scene';
 import { createGlobeController, GlobeController } from './map3d-globe';
-import { createCity2DController, City2DController } from './map2d-city';
+import { createCity2DController, City2DController, YardSnapshot } from './map2d-city';
 
 let renderer: THREE.WebGLRenderer | null = null;
 let scene: THREE.Scene | null = null;
@@ -272,6 +272,38 @@ function createPinsOverlay(container: HTMLElement) {
   container.appendChild(pinsLayer);
 }
 
+function computeYardSnapshot(S: any): YardSnapshot {
+  const fleet = Array.isArray(S?.fleet) ? S.fleet : [];
+  const active = Array.isArray(S?.active) ? S.active : [];
+  const repairs = Array.isArray(S?.repairs) ? S.repairs : [];
+  const activeIds = new Set(active.map((a: any) => a?.truckId).filter(Boolean));
+  const repairIds = new Set(repairs.map((r: any) => r?.truckId).filter(Boolean));
+  if (S?.repairTruckId) repairIds.add(S.repairTruckId);
+
+  const repairTrucks = fleet.filter((t: any) => repairIds.has(t.id) || t.status === 'repair').length || repairIds.size;
+  const activeTrucks = active.length;
+  const idleTrucks = Math.max(
+    0,
+    fleet.filter((t: any) => !activeIds.has(t.id) && !repairIds.has(t.id) && t.status !== 'repair').length
+  );
+
+  const trailerTypes = Array.isArray(S?.trailers)
+    ? S.trailers.map((t: any) => (typeof t === 'string' ? t : t?.type || 'curtain'))
+    : ['curtain'];
+
+  const curL = Number(S?.fuelBunker?.currentLiters ?? 4500);
+  const maxL = Math.max(1, Number(S?.fuelBunker?.maxCapacity ?? 12000));
+
+  return {
+    totalTrucks: fleet.length,
+    idleTrucks,
+    activeTrucks,
+    repairTrucks,
+    trailerTypes,
+    fuelRatio: Math.max(0, Math.min(1, curL / maxL)),
+  };
+}
+
 export function syncLeafletMap(S: any) {
   latestCompanyName = S?.company ? `${S.company} HQ` : 'NexHaul HQ';
   const container = document.getElementById('leaflet-map-container');
@@ -279,6 +311,7 @@ export function syncLeafletMap(S: any) {
 
   const preferredBase = S?.settings?.mapMode === 'city' || S?.settings?.mapMode === 'globe' ? S.settings.mapMode : '2d';
   const mode = homeState.mapViewMode || preferredBase;
+  const yardSnapshot = computeYardSnapshot(S);
 
   const teardown3DCity = () => {
     if (animFrameId !== null) {
@@ -310,7 +343,7 @@ export function syncLeafletMap(S: any) {
         refresh();
       });
       createPinsOverlay(container);
-      city2dCtrl.updateState((S?.active || []).length, selectedBuildingId);
+      city2dCtrl.updateState((S?.active || []).length, selectedBuildingId, yardSnapshot);
       return;
     }
 
@@ -324,7 +357,7 @@ export function syncLeafletMap(S: any) {
 
   if (mode === '2d') {
     if (city2dCtrl) {
-      city2dCtrl.updateState((S?.active || []).length, selectedBuildingId);
+      city2dCtrl.updateState((S?.active || []).length, selectedBuildingId, yardSnapshot);
     }
     return;
   }
@@ -517,7 +550,7 @@ export function renderMap(S: any): string {
   const preferredBase = S?.settings?.mapMode === 'city' ? 'city' : '2d';
   const mode = homeState.mapViewMode || preferredBase;
   const toggleTarget = mode === 'globe' ? preferredBase : 'globe';
-  const toggleLabel = mode === 'globe' ? (preferredBase === 'city' ? '3D City' : '2D City') : '3D Globe';
+  const toggleLabel = mode === 'globe' ? (preferredBase === 'city' ? '3D City' : '2D HQ') : '3D Globe';
   const buildings = getCityBuildings(latestCompanyName);
   const selected: CityBuilding3D | undefined =
     buildings.find((b) => b.id === selectedBuildingId) || buildings[0];
@@ -559,9 +592,9 @@ export function renderMap(S: any): string {
         ` : ''}
       </div>
 
-      <!-- Floating Bottom Building Inspector Card -->
+      <!-- Fixed Bottom Building Inspector Card (stationary even when page scrolls) -->
       ${mode !== 'globe' && selected ? `
-        <div style="position:absolute; left:10px; right:10px; bottom:10px; z-index:12; padding:11px 13px; background:rgba(19,24,33,0.94); border:1px solid var(--line); border-radius:14px; backdrop-filter:blur(10px); display:flex; justify-content:space-between; align-items:center; gap:10px; box-shadow:0 8px 24px rgba(0,0,0,0.5);">
+        <div style="position:fixed; left:50%; transform:translateX(-50%); bottom:calc(10px + env(safe-area-inset-bottom)); width:calc(100% - 20px); max-width:700px; z-index:45; padding:11px 13px; background:rgba(19,24,33,0.96); border:1px solid var(--line); border-radius:14px; backdrop-filter:blur(12px); display:flex; justify-content:space-between; align-items:center; gap:10px; box-shadow:0 10px 28px rgba(0,0,0,0.6);">
           <div style="min-width:0; flex:1;">
             <div style="display:flex; align-items:center; gap:6px;">
               <span style="width:8px; height:8px; border-radius:50%; background:${selected.pinColor}; flex-shrink:0;"></span>
@@ -572,15 +605,16 @@ export function renderMap(S: any): string {
               ${selected.description}
             </div>
           </div>
-          <button class="btn gold" style="padding:8px 13px; font-size:10px; font-weight:900; flex-shrink:0; border-radius:10px;" data-act="enterBuilding3D" data-id="${selected.id}">
+          <button class="btn gold" style="padding:9px 14px; font-size:11px; font-weight:900; flex-shrink:0; border-radius:10px;" data-act="enterBuilding3D" data-id="${selected.id}">
             Open &rarr;
           </button>
         </div>
       ` : `
-        <div style="position:absolute; left:10px; bottom:14px; z-index:10; background:rgba(11,17,32,0.82); border:1px solid var(--line); border-radius:8px; padding:4px 8px; font-size:9px; color:var(--mu); font-family:var(--font-mono); pointer-events:none;">
+        <div style="position:fixed; left:16px; bottom:calc(12px + env(safe-area-inset-bottom)); z-index:45; background:rgba(11,17,32,0.88); border:1px solid var(--line); border-radius:8px; padding:5px 10px; font-size:9.5px; color:var(--mu); font-family:var(--font-mono); pointer-events:none;">
           Drag: Spin Earth · Pinch: Zoom · Tap Truck: Telemetry
         </div>
       `}
     </div>
+    <div style="height:68px;"></div>
   `;
 }

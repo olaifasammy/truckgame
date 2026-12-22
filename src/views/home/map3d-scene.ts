@@ -109,13 +109,13 @@ export function getCityBuildings(companyName: string): CityBuilding3D[] {
     },
     {
       id: 'DISPATCH_HUB',
-      name: 'Dispatch Center',
+      name: 'Dispatch & Garage',
       district: 'Northeast Exchange',
-      description: 'Load board, automated AI dispatch, route assignments, and freight contracts.',
+      description: 'Fleet garage, active truck dispatch, route assignments, fuel bunkers, and freight contracts.',
       nx: 0.830,
       nz: 0.342,
       pinColor: '#22c55e',
-      targetTab: 'dispatch',
+      targetTab: 'garage',
     },
     {
       id: 'DRIVER_HALL',

@@ -1,25 +1,26 @@
 import { CityBuilding3D, getCityBuildings } from './map3d-scene';
 import {
-  AVE_H_WIDTH,
-  AVE_V_WIDTH,
   CityWorldData,
-  H_AVENUES,
+  H_HAUL_LANES,
   HW_CENTER_X,
   HW_WIDTH,
   RING_BOTTOM,
   RING_LEFT,
   RING_RIGHT,
   RING_TOP,
-  V_AVENUES,
+  V_HAUL_LANES,
   WORLD_H,
   WORLD_W,
   generateCityWorldData,
 } from './map2d-city-data';
-import { renderStaticCityCanvas } from './map2d-city-draw';
+import { drawInfiniteEastHighway, drawRealisticOcean, renderStaticCityCanvas } from './map2d-city-draw';
+import { DEFAULT_YARD_SNAPSHOT, YardSnapshot, drawLiveYardStaging } from './map2d-yard-draw';
+
+export type { YardSnapshot };
 
 export interface City2DController {
   mount: (container: HTMLElement, companyName: string, onSelectBuilding: (b: CityBuilding3D) => void) => void;
-  updateState: (activeCount: number, selectedId: string | null) => void;
+  updateState: (activeCount: number, selectedId: string | null, yard?: YardSnapshot) => void;
   resetCamera: () => void;
   dispose: () => void;
 }
@@ -32,13 +33,11 @@ interface TrafficAgent {
   pos: number;  // world px coordinate along travel axis
   speed: number;
   baseSpeed: number;
-  kind: 'semi' | 'bus' | 'sedan' | 'suv';
+  kind: 'semi' | 'spotter' | 'pickup' | 'van';
   color: string;
   trailerColor: string;
   braking: boolean;
 }
-
-type SignalPhase = 'NS_GREEN' | 'NS_AMBER' | 'EW_GREEN' | 'EW_AMBER';
 
 export function createCity2DController(): City2DController {
   let canvas: HTMLCanvasElement | null = null;
@@ -48,6 +47,7 @@ export function createCity2DController(): City2DController {
   let buildings: CityBuilding3D[] = [];
   let selectedId: string | null = 'COMPANY_HQ';
   let activeCount = 0;
+  let yardSnapshot: YardSnapshot = { ...DEFAULT_YARD_SNAPSHOT };
   let onSelectCb: ((b: CityBuilding3D) => void) | null = null;
 
   let worldData: CityWorldData | null = null;
@@ -59,30 +59,24 @@ export function createCity2DController(): City2DController {
   let initializedCam = false;
 
   const agents: TrafficAgent[] = [
-    // Elevated 4-lane highway traffic (never stops)
-    { dir: 'N', road: HW_CENTER_X, isHighway: true, lane: 0, pos: 310, speed: 46, baseSpeed: 46, kind: 'sedan', color: '#f8fafc', trailerColor: '', braking: false },
-    { dir: 'N', road: HW_CENTER_X, isHighway: true, lane: 1, pos: 540, speed: 58, baseSpeed: 58, kind: 'suv', color: '#0284c7', trailerColor: '', braking: false },
-    { dir: 'N', road: HW_CENTER_X, isHighway: true, lane: 0, pos: 840, speed: 42, baseSpeed: 42, kind: 'semi', color: '#ffd700', trailerColor: '#f1f5f9', braking: false },
-    { dir: 'N', road: HW_CENTER_X, isHighway: true, lane: 1, pos: 1060, speed: 54, baseSpeed: 54, kind: 'sedan', color: '#e2e8f0', trailerColor: '', braking: false },
-    { dir: 'S', road: HW_CENTER_X, isHighway: true, lane: 0, pos: 190, speed: 44, baseSpeed: 44, kind: 'sedan', color: '#e2e8f0', trailerColor: '', braking: false },
-    { dir: 'S', road: HW_CENTER_X, isHighway: true, lane: 1, pos: 410, speed: 56, baseSpeed: 56, kind: 'suv', color: '#eab308', trailerColor: '', braking: false },
-    { dir: 'S', road: HW_CENTER_X, isHighway: true, lane: 0, pos: 530, speed: 40, baseSpeed: 40, kind: 'semi', color: '#dc2626', trailerColor: '#e2e8f0', braking: false },
-    { dir: 'S', road: HW_CENTER_X, isHighway: true, lane: 1, pos: 905, speed: 55, baseSpeed: 55, kind: 'sedan', color: '#34d399', trailerColor: '', braking: false },
-    { dir: 'S', road: HW_CENTER_X, isHighway: true, lane: 0, pos: 1020, speed: 43, baseSpeed: 43, kind: 'semi', color: '#475569', trailerColor: '#f1f5f9', braking: false },
+    // East Interstate Freight Highway (runs continuously past reachable north/south bounds)
+    { dir: 'N', road: HW_CENTER_X, isHighway: true, lane: 0, pos: -220, speed: 44, baseSpeed: 44, kind: 'semi', color: '#f8fafc', trailerColor: '#e2e8f0', braking: false },
+    { dir: 'N', road: HW_CENTER_X, isHighway: true, lane: 0, pos: 260, speed: 44, baseSpeed: 44, kind: 'semi', color: '#0284c7', trailerColor: '#f8fafc', braking: false },
+    { dir: 'N', road: HW_CENTER_X, isHighway: true, lane: 1, pos: 540, speed: 56, baseSpeed: 56, kind: 'pickup', color: '#0284c7', trailerColor: '', braking: false },
+    { dir: 'N', road: HW_CENTER_X, isHighway: true, lane: 0, pos: 840, speed: 42, baseSpeed: 42, kind: 'semi', color: '#facc15', trailerColor: '#f8fafc', braking: false },
+    { dir: 'N', road: HW_CENTER_X, isHighway: true, lane: 1, pos: 1120, speed: 52, baseSpeed: 52, kind: 'van', color: '#e2e8f0', trailerColor: '', braking: false },
+    { dir: 'N', road: HW_CENTER_X, isHighway: true, lane: 0, pos: 1420, speed: 43, baseSpeed: 43, kind: 'semi', color: '#475569', trailerColor: '#cbd5e1', braking: false },
+    { dir: 'S', road: HW_CENTER_X, isHighway: true, lane: 0, pos: -180, speed: 42, baseSpeed: 42, kind: 'semi', color: '#1d4ed8', trailerColor: '#f1f5f9', braking: false },
+    { dir: 'S', road: HW_CENTER_X, isHighway: true, lane: 1, pos: 410, speed: 55, baseSpeed: 55, kind: 'pickup', color: '#eab308', trailerColor: '', braking: false },
+    { dir: 'S', road: HW_CENTER_X, isHighway: true, lane: 0, pos: 680, speed: 41, baseSpeed: 41, kind: 'semi', color: '#dc2626', trailerColor: '#f1f5f9', braking: false },
+    { dir: 'S', road: HW_CENTER_X, isHighway: true, lane: 1, pos: 950, speed: 54, baseSpeed: 54, kind: 'van', color: '#34d399', trailerColor: '', braking: false },
+    { dir: 'S', road: HW_CENTER_X, isHighway: true, lane: 0, pos: 1320, speed: 41, baseSpeed: 41, kind: 'semi', color: '#f97316', trailerColor: '#e2e8f0', braking: false },
 
-    // Inner city avenues (obey traffic signals!)
-    { dir: 'N', road: V_AVENUES[0], isHighway: false, lane: 0, pos: 440, speed: 28, baseSpeed: 28, kind: 'suv', color: '#93c5fd', trailerColor: '', braking: false },
-    { dir: 'S', road: V_AVENUES[0], isHighway: false, lane: 0, pos: 880, speed: 25, baseSpeed: 25, kind: 'semi', color: '#facc15', trailerColor: '#f1f5f9', braking: false },
-    { dir: 'N', road: V_AVENUES[1], isHighway: false, lane: 0, pos: 530, speed: 30, baseSpeed: 30, kind: 'sedan', color: '#10b981', trailerColor: '', braking: false },
-    { dir: 'S', road: V_AVENUES[1], isHighway: false, lane: 0, pos: 380, speed: 26, baseSpeed: 26, kind: 'suv', color: '#fca5a5', trailerColor: '', braking: false },
-    { dir: 'S', road: V_AVENUES[2], isHighway: false, lane: 0, pos: 785, speed: 24, baseSpeed: 24, kind: 'semi', color: '#dc2626', trailerColor: '#f8fafc', braking: false },
-    { dir: 'N', road: V_AVENUES[2], isHighway: false, lane: 0, pos: 615, speed: 29, baseSpeed: 29, kind: 'sedan', color: '#e2e8f0', trailerColor: '', braking: false },
-
-    { dir: 'W', road: H_AVENUES[1], isHighway: false, lane: 0, pos: 255, speed: 25, baseSpeed: 25, kind: 'semi', color: '#475569', trailerColor: '#f1f5f9', braking: false },
-    { dir: 'E', road: H_AVENUES[1], isHighway: false, lane: 0, pos: 345, speed: 28, baseSpeed: 28, kind: 'sedan', color: '#93c5fd', trailerColor: '', braking: false },
-    { dir: 'E', road: H_AVENUES[2], isHighway: false, lane: 0, pos: 295, speed: 26, baseSpeed: 26, kind: 'bus', color: '#38bdf8', trailerColor: '', braking: false },
-    { dir: 'W', road: H_AVENUES[2], isHighway: false, lane: 0, pos: 220, speed: 27, baseSpeed: 27, kind: 'sedan', color: '#f87171', trailerColor: '', braking: false },
-    { dir: 'E', road: H_AVENUES[3], isHighway: false, lane: 0, pos: 315, speed: 24, baseSpeed: 24, kind: 'semi', color: '#f97316', trailerColor: '#f1f5f9', braking: false },
+    // Internal Terminal Haulway Fleet (yard spotter & shuttle pickups inside the compound)
+    { dir: 'N', road: V_HAUL_LANES[0], isHighway: false, lane: 0, pos: 440, speed: 22, baseSpeed: 22, kind: 'spotter', color: '#f97316', trailerColor: '#e2e8f0', braking: false },
+    { dir: 'S', road: V_HAUL_LANES[0], isHighway: false, lane: 0, pos: 820, speed: 21, baseSpeed: 21, kind: 'spotter', color: '#f97316', trailerColor: '', braking: false },
+    { dir: 'N', road: V_HAUL_LANES[2], isHighway: false, lane: 0, pos: 615, speed: 24, baseSpeed: 24, kind: 'van', color: '#f8fafc', trailerColor: '', braking: false },
+    { dir: 'E', road: H_HAUL_LANES[3], isHighway: false, lane: 0, pos: 295, speed: 23, baseSpeed: 23, kind: 'pickup', color: '#38bdf8', trailerColor: '', braking: false },
   ];
 
   function ensureWorld() {
@@ -91,7 +85,6 @@ export function createCity2DController(): City2DController {
   }
 
   function getTransform(w: number, h: number) {
-    // Portrait phones fill width cleanly edge-to-edge; wide screens show full vertical island cleanly
     const isPortrait = h >= w;
     const baseFit = isPortrait
       ? Math.max(w / WORLD_W, h / (WORLD_H * 1.06))
@@ -104,8 +97,8 @@ export function createCity2DController(): City2DController {
 
   function clampPan(w: number, h: number) {
     const { drawScale } = getTransform(w, h);
-    const maxPanX = Math.max(40, WORLD_W * drawScale * 0.42);
-    const maxPanY = Math.max(60, WORLD_H * drawScale * 0.42);
+    const maxPanX = Math.max(36, (WORLD_W * drawScale - w * 0.65) * 0.5 + 48);
+    const maxPanY = Math.max(56, (WORLD_H * drawScale - h * 0.55) * 0.5 + 56);
     panX = Math.max(-maxPanX, Math.min(maxPanX, panX));
     panY = Math.max(-maxPanY, Math.min(maxPanY, panY));
   }
@@ -130,7 +123,6 @@ export function createCity2DController(): City2DController {
     c.save();
     c.translate(cx, 540 + bob);
 
-    // Subtle water shadow
     c.fillStyle = 'rgba(6, 18, 28, 0.35)';
     c.beginPath();
     c.moveTo(4, -112);
@@ -141,7 +133,6 @@ export function createCity2DController(): City2DController {
     c.quadraticCurveTo(-21, -62, 4, -112);
     c.fill();
 
-    // Red hull waterline outer rim
     c.fillStyle = '#b91c1c';
     c.beginPath();
     c.moveTo(0, -116);
@@ -152,7 +143,6 @@ export function createCity2DController(): City2DController {
     c.quadraticCurveTo(-21, -64, 0, -116);
     c.fill();
 
-    // Dark navy inner deck
     c.fillStyle = '#223347';
     c.beginPath();
     c.moveTo(0, -108);
@@ -163,7 +153,6 @@ export function createCity2DController(): City2DController {
     c.quadraticCurveTo(-17, -60, 0, -108);
     c.fill();
 
-    // Packed colorful ISO container deck bays (exact match to screenshot!)
     const rowCols: ReadonlyArray<ReadonlyArray<string>> = [
       ['#0284c7', '#ea580c'],
       ['#1d4ed8', '#f59e0b'],
@@ -182,7 +171,6 @@ export function createCity2DController(): City2DController {
       c.fillRect(1, -72 + r * 14, 12, 11.5);
     }
 
-    // White stern bridge superstructure
     c.fillStyle = '#f8fafc';
     c.fillRect(-13, 62, 26, 36);
     c.fillStyle = '#1e293b';
@@ -191,7 +179,6 @@ export function createCity2DController(): City2DController {
     c.fillRect(-5, 80, 10, 11);
     c.restore();
 
-    // 4 Bright Orange Ship-to-Shore Gantry Cranes crossing from quay over ship
     for (const cy of [474, 514, 558, 608]) {
       c.save();
       c.fillStyle = 'rgba(6, 20, 32, 0.25)';
@@ -211,7 +198,6 @@ export function createCity2DController(): City2DController {
     c.save();
     c.translate(cx, 780 + bob);
 
-    // Shadow
     c.fillStyle = 'rgba(6, 18, 28, 0.34)';
     c.beginPath();
     c.moveTo(4, -104);
@@ -222,7 +208,6 @@ export function createCity2DController(): City2DController {
     c.quadraticCurveTo(-20, -54, 4, -104);
     c.fill();
 
-    // Outer hull
     c.fillStyle = '#475569';
     c.beginPath();
     c.moveTo(0, -106);
@@ -233,7 +218,6 @@ export function createCity2DController(): City2DController {
     c.quadraticCurveTo(-19, -56, 0, -106);
     c.fill();
 
-    // Inner deck + rib frames
     c.fillStyle = '#2d3b4e';
     c.beginPath();
     c.moveTo(0, -98);
@@ -244,7 +228,6 @@ export function createCity2DController(): City2DController {
     c.quadraticCurveTo(-14, -52, 0, -98);
     c.fill();
 
-    // Longitudinal orange/yellow tanker pipeline manifolds
     c.strokeStyle = '#f59e0b';
     c.lineWidth = 2;
     c.beginPath();
@@ -262,7 +245,6 @@ export function createCity2DController(): City2DController {
       c.stroke();
     }
 
-    // White stern bridge with red square hatch
     c.fillStyle = '#f8fafc';
     c.fillRect(-11, 56, 22, 32);
     c.fillStyle = '#dc2626';
@@ -288,25 +270,23 @@ export function createCity2DController(): City2DController {
     drawTinyBoat(19, 868 + bob1 * 0.5, false);
   }
 
-  function drawTrafficSignals(c: CanvasRenderingContext2D, phase: SignalPhase) {
-    const nsColor = phase === 'NS_GREEN' ? '#22c55e' : phase === 'NS_AMBER' ? '#f59e0b' : '#ef4444';
-    const ewColor = phase === 'EW_GREEN' ? '#22c55e' : phase === 'EW_AMBER' ? '#f59e0b' : '#ef4444';
-    for (const vx of V_AVENUES) {
-      for (const hy of H_AVENUES) {
-        // 4 crisp corner signal dots around each intersection
-        c.fillStyle = nsColor;
-        c.beginPath();
-        c.arc(vx - 14, hy - 14, 2.7, 0, Math.PI * 2);
-        c.arc(vx + 14, hy + 14, 2.7, 0, Math.PI * 2);
-        c.fill();
-
-        c.fillStyle = ewColor;
-        c.beginPath();
-        c.arc(vx + 14, hy - 14, 2.7, 0, Math.PI * 2);
-        c.arc(vx - 14, hy + 14, 2.7, 0, Math.PI * 2);
-        c.fill();
-      }
+  function drawFuelBunkerGauge(c: CanvasRenderingContext2D) {
+    const ratio = Math.max(0.05, Math.min(1, yardSnapshot.fuelRatio));
+    const col = ratio > 0.35 ? '#22c55e' : ratio > 0.15 ? '#f59e0b' : '#ef4444';
+    const tanks: ReadonlyArray<[number, number, number]> = [
+      [382, 518, 11.2],
+      [403, 518, 11.2],
+      [392, 548, 11.9],
+    ];
+    c.save();
+    c.lineWidth = 1.8;
+    c.strokeStyle = col;
+    for (const [tx, ty, r] of tanks) {
+      c.beginPath();
+      c.arc(tx, ty, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+      c.stroke();
     }
+    c.restore();
   }
 
   function drawVehicle(c: CanvasRenderingContext2D, x: number, y: number, a: TrafficAgent) {
@@ -315,35 +295,38 @@ export function createCity2DController(): City2DController {
     const angle = a.dir === 'N' ? -Math.PI / 2 : a.dir === 'S' ? Math.PI / 2 : a.dir === 'W' ? Math.PI : 0;
     c.rotate(angle);
 
-    const len = a.kind === 'semi' ? 28 : a.kind === 'bus' ? 20 : 12;
-    const wid = a.kind === 'semi' || a.kind === 'bus' ? 7 : 5.8;
+    const len = a.kind === 'semi' ? 28 : a.kind === 'spotter' ? 19 : 12.5;
+    const wid = a.kind === 'semi' || a.kind === 'spotter' ? 7 : 5.6;
 
-    // Soft ground shadow
     c.fillStyle = 'rgba(0, 0, 0, 0.32)';
     c.fillRect(-len * 0.5 + 1.4, -wid * 0.5 + 1.6, len, wid);
 
-    if (a.kind === 'semi' && a.trailerColor) {
+    if (a.trailerColor && (a.kind === 'semi' || a.kind === 'spotter')) {
       c.fillStyle = a.trailerColor;
-      c.fillRect(-len * 0.52, -wid * 0.5, len * 0.72, wid);
-      c.strokeStyle = 'rgba(15, 23, 42, 0.25)';
+      c.fillRect(-len * 0.52, -wid * 0.5, len * 0.7, wid);
+      c.strokeStyle = 'rgba(15, 23, 42, 0.28)';
       c.lineWidth = 0.7;
-      c.strokeRect(-len * 0.52, -wid * 0.5, len * 0.72, wid);
+      c.strokeRect(-len * 0.52, -wid * 0.5, len * 0.7, wid);
       c.fillStyle = a.color;
-      c.fillRect(len * 0.22, -wid * 0.46, len * 0.28, wid * 0.92);
+      c.fillRect(len * 0.2, -wid * 0.46, len * 0.29, wid * 0.92);
       c.fillStyle = '#0f172a';
-      c.fillRect(len * 0.38, -wid * 0.34, len * 0.08, wid * 0.68);
+      c.fillRect(len * 0.36, -wid * 0.34, len * 0.09, wid * 0.68);
+    } else if (a.kind === 'spotter') {
+      // Compact orange yard spotter tractor without trailer
+      c.fillStyle = '#1e293b';
+      c.fillRect(-len * 0.35, -wid * 0.35, len * 0.32, wid * 0.7);
+      c.fillStyle = a.color;
+      c.fillRect(-len * 0.02, -wid * 0.42, len * 0.42, wid * 0.84);
     } else {
       c.fillStyle = a.color;
       c.beginPath();
-      c.roundRect(-len * 0.5, -wid * 0.5, len, wid, 2);
+      c.roundRect(-len * 0.5, -wid * 0.5, len, wid, 1.8);
       c.fill();
-      if (a.kind === 'bus') {
-        c.fillStyle = '#e0f2fe';
-        c.fillRect(-len * 0.25, -wid * 0.32, len * 0.5, wid * 0.64);
-      } else {
-        c.fillStyle = '#0f172a';
-        c.fillRect(len * 0.06, -wid * 0.36, len * 0.22, wid * 0.72);
-        c.fillRect(-len * 0.28, -wid * 0.34, len * 0.16, wid * 0.68);
+      c.fillStyle = '#0f172a';
+      c.fillRect(len * 0.08, -wid * 0.36, len * 0.22, wid * 0.72);
+      if (a.kind === 'pickup') {
+        c.fillStyle = '#334155';
+        c.fillRect(-len * 0.42, -wid * 0.36, len * 0.36, wid * 0.72);
       }
     }
 
@@ -354,20 +337,18 @@ export function createCity2DController(): City2DController {
     c.restore();
   }
 
-  function shouldBrake(a: TrafficAgent, phase: SignalPhase): boolean {
+  function shouldYieldAtGateOrJunction(a: TrafficAgent, gateOpenCycle: boolean): boolean {
     if (a.isHighway) return false;
-    const isNS = a.dir === 'N' || a.dir === 'S';
-    const isRed = isNS ? phase !== 'NS_GREEN' : phase !== 'EW_GREEN';
-    if (!isRed) return false;
-    const stops = isNS ? H_AVENUES : V_AVENUES;
-    for (const s of stops) {
-      const dist = a.dir === 'S' || a.dir === 'E' ? s - a.pos : a.pos - s;
-      if (dist > 16 && dist < 38) return true;
+    // Brief weighbridge/security gate pause near North & South campus perimeter gates
+    if (a.dir === 'N' || a.dir === 'S') {
+      const nearNorthGate = Math.abs(a.pos - RING_TOP) < 18;
+      const nearSouthGate = Math.abs(a.pos - RING_BOTTOM) < 18;
+      if ((nearNorthGate || nearSouthGate) && !gateOpenCycle) return true;
     }
     return false;
   }
 
-  function renderFrame(now: number, signalPhase: SignalPhase) {
+  function renderFrame(now: number) {
     if (!canvas || !ctx) return;
     ensureWorld();
     if (!baseCanvas || !worldData) return;
@@ -384,29 +365,26 @@ export function createCity2DController(): City2DController {
     c.save();
     c.scale(dpr, dpr);
 
-    c.fillStyle = '#18506a';
-    c.fillRect(0, 0, w, h);
-
     const { drawScale, originX, originY } = getTransform(w, h);
+    const visMinX = -originX / drawScale - 60;
+    const visMinY = -originY / drawScale - 60;
+    const visMaxX = (w - originX) / drawScale + 60;
+    const visMaxY = (h - originY) / drawScale + 60;
+
     c.save();
     c.translate(originX, originY);
     c.scale(drawScale, drawScale);
 
+    // 1. Realistic boundless ocean across the entire reachable & visible viewport
+    drawRealisticOcean(c, visMinX, visMinY, visMaxX, visMaxY, now);
+
+    // 2. Freight terminal island, docks, gated compound & internal haulways
     c.drawImage(baseCanvas, 0, 0);
 
-    // Subtle animated ocean wave shimmer
-    const wShift = (now * 0.012) % 60;
-    c.strokeStyle = 'rgba(186, 230, 253, 0.08)';
-    c.lineWidth = 1.5;
-    for (let wy = -60 + wShift; wy < WORLD_H + 60; wy += 54) {
-      if (wy > 282 && wy < 978) continue;
-      c.beginPath();
-      c.moveTo(0, wy);
-      c.lineTo(WORLD_W, wy);
-      c.stroke();
-    }
+    // 3. Elevated 4-lane East Highway disappearing smoothly beyond top/bottom bounds
+    drawInfiniteEastHighway(c, visMinY, visMaxY);
 
-    // Glowing breakwater beacons (green north, red south)
+    // Breakwater navigation beacons
     const pulse = 0.65 + 0.35 * Math.sin(now * 0.004);
     const beacon = (x: number, y: number, glow: string, core: string) => {
       c.fillStyle = glow.replace('{a}', (0.36 * pulse).toFixed(2));
@@ -418,39 +396,62 @@ export function createCity2DController(): City2DController {
       c.arc(x, y, 3.8, 0, Math.PI * 2);
       c.fill();
     };
-    beacon(12, 355, 'rgba(34,197,94,{a})', '#4ade80');
+    beacon(12, 354, 'rgba(34,197,94,{a})', '#4ade80');
     beacon(12, 882, 'rgba(239,68,68,{a})', '#f87171');
 
-    // Ships & harbor cranes
+    // Ro-Ro harbor ships & cranes
     drawContainerShip(c, now);
     drawTankerShip(c, now);
     drawTugBoats(c, now);
 
-    // Live intersection traffic signals
-    drawTrafficSignals(c, signalPhase);
+    // Live Fuel Terminal Tank Gauge Rings + Dynamic Yard Staging (owned tractors, trailers, repair bays)
+    drawFuelBunkerGauge(c);
+    drawLiveYardStaging(
+      c,
+      yardSnapshot,
+      worldData.tractorStalls,
+      worldData.trailerStalls,
+      worldData.dockBays,
+      worldData.serviceBays,
+      worldData.showroomStalls,
+      now
+    );
 
-    // Traffic agents (avenues first, elevated highway on top!)
-    const aveOff = 5.5;
+    // Selected facility subtle perimeter highlight on canvas
+    if (selectedId && worldData.landmarks[selectedId]) {
+      const lm = worldData.landmarks[selectedId];
+      c.save();
+      c.strokeStyle = 'rgba(250, 204, 21, 0.72)';
+      c.lineWidth = 2;
+      c.setLineDash([5, 3]);
+      c.beginPath();
+      c.roundRect(lm.x - 2, lm.y - 2, lm.w + 4, lm.h + 4, 6);
+      c.stroke();
+      c.restore();
+    }
+
+    // Internal haulway rigs & yard spotters first, elevated interstate on top
+    const haulOff = 5.5;
     const drawAgent = (ag: TrafficAgent) => {
       let x = 0;
       let y = 0;
       if (ag.isHighway) {
         const laneOff =
-          ag.dir === 'N' && ag.lane === 0
+          ag.dir === 'S' && ag.lane === 0
             ? -HW_WIDTH * 0.36
-            : ag.dir === 'N'
+            : ag.dir === 'S'
               ? -HW_WIDTH * 0.14
-              : ag.dir === 'S' && ag.lane === 0
+              : ag.dir === 'N' && ag.lane === 0
                 ? HW_WIDTH * 0.36
                 : HW_WIDTH * 0.14;
         x = ag.road + laneOff;
         y = ag.pos;
       } else if (ag.dir === 'N' || ag.dir === 'S') {
-        x = ag.road + (ag.dir === 'N' ? -aveOff : aveOff);
+        x = ag.road + (ag.dir === 'N' ? -haulOff : haulOff);
         y = ag.pos;
       } else {
         x = ag.pos;
-        y = ag.road + (ag.dir === 'E' ? aveOff : -aveOff);
+        y = ag.road + (ag.dir === 'E' ? haulOff : -haulOff);
       }
       drawVehicle(c, x, y, ag);
     };
@@ -458,20 +459,23 @@ export function createCity2DController(): City2DController {
     agents.filter((a) => !a.isHighway).forEach(drawAgent);
     agents.filter((a) => a.isHighway).forEach(drawAgent);
 
-    // Subtle pulsing gold indicator for active dispatched fleet on highway
-    if (activeCount > 0) {
-      const fy = WORLD_H - ((now * 0.045) % WORLD_H);
+    // Active dispatched company fleet marker(s) cruising on Interstate Freight Corridor
+    const activeMarkers = Math.min(3, Math.max(0, activeCount));
+    for (let i = 0; i < activeMarkers; i++) {
+      const span = WORLD_H + 600;
+      const fy = (WORLD_H + 300) - ((now * 0.045 + i * 420) % span);
+      const fx = i % 2 === 0 ? HW_CENTER_X + HW_WIDTH * 0.36 : HW_CENTER_X - HW_WIDTH * 0.36;
       c.strokeStyle = 'rgba(255, 215, 0, 0.88)';
-      c.lineWidth = 2.2;
+      c.lineWidth = 2.1;
       c.beginPath();
-      c.arc(HW_CENTER_X - HW_WIDTH * 0.36, fy, 11 + 2.5 * Math.sin(now * 0.006), 0, Math.PI * 2);
+      c.arc(fx, fy, 11 + 2.2 * Math.sin(now * 0.006 + i), 0, Math.PI * 2);
       c.stroke();
     }
 
-    c.restore(); // end world transform
-    c.restore(); // end dpr
+    c.restore();
+    c.restore();
 
-    // Position circular HTML icon pins cleanly over their exact landmark spots
+    // Sync HTML interactive facility pins
     for (const b of buildings) {
       const pinEl = document.getElementById(`pin3d-${b.id}`);
       if (!pinEl) continue;
@@ -542,7 +546,7 @@ export function createCity2DController(): City2DController {
         const mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
         if (prevDist > 0 && prevMid) {
           const factor = dist / Math.max(10, prevDist);
-          zoom = Math.max(0.85, Math.min(3.2, zoom * factor));
+          zoom = Math.max(0.95, Math.min(2.8, zoom * factor));
           panX += mid.x - prevMid.x;
           panY += mid.y - prevMid.y;
           clampPan(w, h);
@@ -592,7 +596,7 @@ export function createCity2DController(): City2DController {
         e.preventDefault();
         if (!canvas) return;
         const factor = e.deltaY < 0 ? 1.1 : 0.91;
-        zoom = Math.max(0.85, Math.min(3.2, zoom * factor));
+        zoom = Math.max(0.95, Math.min(2.8, zoom * factor));
         clampPan(canvas.clientWidth || 390, canvas.clientHeight || 720);
       },
       { passive: false }
@@ -600,7 +604,7 @@ export function createCity2DController(): City2DController {
 
     let lastT = performance.now();
     let lastDraw = 0;
-    let sigT = 0;
+    let gateTimer = 0;
 
     const tick = (now: number) => {
       if (!canvas || !canvas.isConnected) {
@@ -613,33 +617,35 @@ export function createCity2DController(): City2DController {
 
       const dt = Math.min(0.08, (now - lastT) / 1000);
       lastT = now;
-      sigT = (sigT + dt) % 14;
-      const sigPhase: SignalPhase =
-        sigT < 5.5 ? 'NS_GREEN' : sigT < 7 ? 'NS_AMBER' : sigT < 12.5 ? 'EW_GREEN' : 'EW_AMBER';
+      gateTimer = (gateTimer + dt) % 10;
+      const gateOpenCycle = gateTimer < 7.5;
 
       for (const ag of agents) {
-        const braking = shouldBrake(ag, sigPhase);
+        const braking = shouldYieldAtGateOrJunction(ag, gateOpenCycle);
         ag.braking = braking;
         const targetSpeed = braking ? 0 : ag.baseSpeed;
         ag.speed += (targetSpeed - ag.speed) * Math.min(1, dt * 6);
         const delta = ag.speed * dt;
         let next = ag.dir === 'S' || ag.dir === 'E' ? ag.pos + delta : ag.pos - delta;
-        const minB = ag.isHighway ? -30 : ag.dir === 'E' || ag.dir === 'W' ? RING_LEFT : RING_TOP;
-        const maxB = ag.isHighway ? WORLD_H + 30 : ag.dir === 'E' || ag.dir === 'W' ? RING_RIGHT : RING_BOTTOM;
+        const minB = ag.isHighway ? -450 : ag.dir === 'E' || ag.dir === 'W' ? RING_LEFT : RING_TOP;
+        const maxB = ag.isHighway ? WORLD_H + 450 : ag.dir === 'E' || ag.dir === 'W' ? RING_RIGHT : RING_BOTTOM;
         if (next > maxB) next = minB;
         if (next < minB) next = maxB;
         ag.pos = next;
       }
 
-      renderFrame(now, sigPhase);
+      renderFrame(now);
     };
 
     animId = requestAnimationFrame(tick);
   }
 
-  function updateState(nextActiveCount: number, nextSelectedId: string | null) {
+  function updateState(nextActiveCount: number, nextSelectedId: string | null, nextYard?: YardSnapshot) {
     activeCount = nextActiveCount;
     selectedId = nextSelectedId;
+    if (nextYard) {
+      yardSnapshot = nextYard;
+    }
   }
 
   function dispose() {
