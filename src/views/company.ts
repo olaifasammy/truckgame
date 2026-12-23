@@ -12,6 +12,7 @@ import { renderTelematicsOverlay } from './telematics-modal';
 import { getTruckTelematics, getDrivingStateBadge } from '../domain/trucks/trucks.telematics';
 import { REGIONAL_HUBS, REGION_AUTHORITIES, RegionName, isRegionUnlocked, getOwnedHubs } from '../domain/logistics/network';
 import { ensureHubFacilities } from '../domain/hubs/hub-facility';
+import { ensureHubRoutes } from '../domain/hubs/routes';
 import { LOCATIONS } from '../data/world';
 import { renderCentralOpsLog } from '../components/shared/centralOpsLog';
 import { GameState } from '../types/state';
@@ -67,6 +68,7 @@ action('unlock-region', d => {
       if (!S.depots.includes(primaryHub.id)) S.depots.push(primaryHub.id);
     }
     ensureHubFacilities(S);
+    ensureHubRoutes(S);
 
     toast(`Operating Authority Granted! ${auth.name} (${auth.code}) active. Regional freight & terminal unlocked!`, 'success');
   });
@@ -100,10 +102,12 @@ action('buy-regional-hub', d => {
       return toast(`Region Locked: Must obtain ${REGION_AUTHORITIES[hub.region].name} before purchasing hubs in ${hub.region}`, 'err');
     }
     if (S.money < hub.cost) return toast(`Insufficient capital ($${hub.cost.toLocaleString()}) to acquire ${hub.name}`, 'err');
-    S.money -= hub.cost;
+    recordTransaction(S, 'expense_unlock', -hub.cost, `Terminal Acquisition: ${hub.name} (${hub.city})`);
     if (!S.depots) S.depots = [];
     if (!S.depots.includes(hubId)) S.depots.push(hubId);
-    toast(`${hub.name} acquired! Regional berths and cross-docking active in ${hub.city}.`, 'success');
+    ensureHubFacilities(S);
+    ensureHubRoutes(S);
+    toast(`${hub.name} acquired! Regional berths, cross-docking, and 2 starter routes active in ${hub.city}.`, 'success');
   });
 });
 

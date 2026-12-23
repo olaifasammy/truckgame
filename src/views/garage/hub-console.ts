@@ -26,6 +26,11 @@ import {
   getHubEffectiveDailyJobLimit,
   isHubDailyLimitReached
 } from '../../domain/hubs/characteristics';
+import {
+  getHubReachProfile,
+  getHubTierPromotionInfo,
+  promoteHubTier
+} from '../../domain/hubs/routes';
 import { action, fmt, toast } from '../../core/ui';
 import { renderHubStorageSection } from './hub-storage';
 import { set, refresh } from '../../core/store';
@@ -144,6 +149,16 @@ action('upgrade-hub-ev-charger', d => {
   const hubId = (d as any).hubId;
   set(S => {
     upgradeHubEvCharger(S, hubId);
+  });
+  refresh();
+});
+
+action('hub-promote-tier', d => {
+  const hubId = (d as any).hubId;
+  if (!hubId) return;
+  set(S => {
+    const res = promoteHubTier(S, hubId);
+    toast(res.message, res.success ? 'success' : 'err');
   });
   refresh();
 });
@@ -322,7 +337,9 @@ export function renderHubConsole(S: any, currentRegion: RegionName): string {
 
   const facility = getHubFacility(S, selectedHub.id);
   const char = getHubCharacteristics(selectedHub.id);
-  const maxLvl = getHubMaxFacilityLevel(selectedHub.id);
+  const reach = getHubReachProfile(S, selectedHub.id);
+  const promo = getHubTierPromotionInfo(S, selectedHub.id);
+  const maxLvl = getHubMaxFacilityLevel(selectedHub.id, S);
   const wholesaleRate = getHubWholesaleFuelPrice(selectedHub.id, S);
   const pendingOrders = getPendingFuelOrdersForHub(S, selectedHub.id);
   const facilityCost = getHubFacilityUpgradeCost(facility, S);
@@ -368,7 +385,7 @@ export function renderHubConsole(S: any, currentRegion: RegionName): string {
 
         <div style="display:flex; align-items:center; gap:6px;">
           <span style="font-size:8px; font-weight:900; color:var(--gold); background:rgba(13, 148, 136,0.12); border:1px solid var(--gold); padding:2px 6px; border-radius:3px; font-family:var(--font-mono);">
-            LEVEL ${facilityLvl}/${maxLvl} (${char?.tierLabel || 'Tier 2'})
+            LEVEL ${facilityLvl}/${maxLvl} (${reach.tierLabel})
           </span>
           <span style="font-size:8px; font-weight:900; color:var(--grn); background:rgba(16,185,129,0.12); border:1px solid var(--grn); padding:2px 6px; border-radius:3px; font-family:var(--font-mono);">
             ✓ ACTIVE
@@ -412,24 +429,31 @@ export function renderHubConsole(S: any, currentRegion: RegionName): string {
       ` : ''}
 
       <!-- UNIFIED HUB FACILITY UPGRADE HEADER CARD -->
-      <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
+      <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
         <div>
           <div style="font-size:9.5px; font-weight:900; color:var(--tx); text-transform:uppercase; letter-spacing:0.3px;">
-            Hub Terminal Level ${facilityLvl} / ${maxLvl}
+            Hub Terminal Level ${facilityLvl} / ${maxLvl} · Max Reach ${reach.maxRangeKm.toLocaleString()} km
           </div>
           <div style="font-size:8.5px; color:var(--grn); font-family:var(--font-mono); margin-top:2px;">
             Yield Boost: <b style="color:var(--gold);">+${yieldBonusPct}% $/km</b> · Daily Max Freight Volume: <b style="color:var(--gold);">${maxTonnage.toLocaleString()} T/day</b> (+${extraTonnageCount} T/day)
           </div>
         </div>
-        ${isMaxLvl ? `
-          <span style="font-size:8.5px; font-weight:900; color:var(--grn); background:rgba(16,185,129,0.15); border:1px solid var(--grn); padding:4px 8px; border-radius:4px; font-family:var(--font-mono);">
-            ✓ MAX LEVEL REACHED
-          </span>
-        ` : `
-          <button class="btn gold" style="padding:4px 10px; font-size:8.5px; font-weight:900;" data-act="hub-upgrade-facility" data-hub-id="${selectedHub.id}" ${S.money < facilityCost ? 'disabled style="opacity:0.4;"' : ''} title="Upgrade Hub Facility (+2 Berths, +10kL Fuel Storage, +500 T/day Max Freight Volume, +4% Yield)">
-            🏛️ UPGRADE TO LVL ${facilityLvl + 1} (${fmt(facilityCost)})
-          </button>
-        `}
+        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+          ${promo.nextTier ? `
+            <button class="btn alt" style="padding:4px 10px; font-size:8.5px; font-weight:900; color:var(--gold); border-color:rgba(245,158,11,0.5); ${!promo.canPromote || S.money < promo.cost ? 'opacity:0.45;' : ''}" data-act="hub-promote-tier" data-hub-id="${selectedHub.id}" ${!promo.canPromote || S.money < promo.cost ? 'disabled' : ''} title="${promo.reason || 'Promote hub to unlock longer corridors & higher terminal tiers'}">
+              ⭐ PROMOTE TO TIER ${promo.nextTier} (${fmt(promo.cost)})
+            </button>
+          ` : ''}
+          ${isMaxLvl ? `
+            <span style="font-size:8.5px; font-weight:900; color:var(--grn); background:rgba(16,185,129,0.15); border:1px solid var(--grn); padding:4px 8px; border-radius:4px; font-family:var(--font-mono);">
+              ✓ MAX LEVEL REACHED
+            </span>
+          ` : `
+            <button class="btn gold" style="padding:4px 10px; font-size:8.5px; font-weight:900;" data-act="hub-upgrade-facility" data-hub-id="${selectedHub.id}" ${S.money < facilityCost ? 'disabled style="opacity:0.4;"' : ''} title="Upgrade Hub Facility (+2 Berths, +10kL Fuel Storage, +500 T/day Max Freight Volume, +4% Yield)">
+              🏛️ UPGRADE TO LVL ${facilityLvl + 1} (${fmt(facilityCost)})
+            </button>
+          `}
+        </div>
       </div>
 
       <!-- Hub Controls Grid: Berths, Fuel Tank, Trailer Yard & Spare Parts Warehouse -->
@@ -569,7 +593,10 @@ export function renderHubConsole(S: any, currentRegion: RegionName): string {
           <span>⚡</span>
           <span>Auto-refuels &amp; charges parked fleet at departure.</span>
         </div>
-        <div style="display:flex; align-items:center; gap:6px;">
+        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+          <button class="btn alt" style="padding:3px 10px; font-size:7.5px; font-weight:900; color:var(--blu); border-color:rgba(56,189,248,0.45);" data-act="open-hub-route-manager" data-hub-id="${selectedHub.id}">
+            🛣️ ROUTES (${(S.hubRoutes?.[selectedHub.id] || []).length})
+          </button>
           <button class="btn ${showHubJobsBoard ? 'gold' : 'alt'}" style="padding:3px 10px; font-size:7.5px; font-weight:900; ${showHubJobsBoard ? '' : 'color:var(--gold); border-color:rgba(13, 148, 136,0.5);'}" data-act="toggle-garage-hub-jobs">
             📦 HUB JOBS (${(S.hubJobs?.[selectedHub.id] || []).length})
           </button>

@@ -1,16 +1,27 @@
 import { ic } from '../core/icons';
+import { recordTransaction } from '../core/ledger';
 import { action, toast } from '../core/ui';
 import { set, refresh } from '../core/store';
 import { REGIONAL_HUBS, REGION_AUTHORITIES, RegionName } from '../domain/logistics/network';
 import { signCorporateTender } from '../domain/contracts/tenders';
 import { ensureHubFacilities } from '../domain/hubs/hub-facility';
+import {
+  closeHubRoute,
+  ensureHubRoutes,
+  getOpenedRoutesForHub,
+  openHubRoute,
+  promoteHubTier,
+  upgradeHubRoute
+} from '../domain/hubs/routes';
 import { replenishHub } from '../systems/jobs';
+import { closeTruckSelector } from './home/truck-selector';
 
 import { renderRegionsTab } from './network/regions';
 import { renderHubsTab } from './network/hubs';
-import { renderCorridorsTab } from './network/corridors';
+import { renderCorridorsTab, CorridorStatusFilter } from './network/corridors';
 import { renderTendersTab } from './network/tenders';
 import { renderHubJobsView } from './network/hubJobs';
+import { renderHubRoutesView } from './network/hubRoutes';
 
 let hubTab: 'regions' | 'hubs' | 'routes' | 'tenders' = 'regions';
 let hubFilterRegion: string = 'ALL';
@@ -18,7 +29,12 @@ let hubOwnershipFilter: 'all' | 'owned' | 'available' = 'all';
 let hubSearchQuery: string = '';
 let hubPage: number = 1;
 let corridorRegion: string = 'ALL';
+let corridorStatus: CorridorStatusFilter = 'all';
 let selectedHubForJobs: string | null = null;
+let selectedHubForRoutes: string | null = null;
+let routeSearchQuery: string = '';
+let routeFilter: 'all' | 'reachable' | 'locked' = 'all';
+let routePage: number = 1;
 
 action('set-hub-tab', d => {
   hubTab = (d as any).tab || 'regions';
@@ -82,14 +98,137 @@ action('set-corridor-region', d => {
   refresh();
 });
 
+action('set-corridor-status', d => {
+  corridorStatus = ((d as any).status || 'all') as CorridorStatusFilter;
+  refresh();
+});
+
 action('view-hub-jobs', d => {
   selectedHubForJobs = (d as any).id || null;
+  selectedHubForRoutes = null;
   refresh();
 });
 
 action('close-hub-jobs', () => {
   selectedHubForJobs = null;
   refresh();
+});
+
+action('view-hub-routes', d => {
+  selectedHubForRoutes = (d as any).id || null;
+  selectedHubForJobs = null;
+  routePage = 1;
+  refresh();
+});
+
+action('close-hub-routes', () => {
+  selectedHubForRoutes = null;
+  refresh();
+});
+
+action('open-hub-route-manager', d => {
+  const hubId = (d as any).hubId || null;
+  closeTruckSelector();
+  set(S => {
+    S.tab = 'network';
+  });
+  hubTab = 'hubs';
+  selectedHubForJobs = null;
+  selectedHubForRoutes = hubId;
+  routePage = 1;
+  refresh();
+});
+
+action('set-route-filter', d => {
+  routeFilter = ((d as any).filter || 'all') as 'all' | 'reachable' | 'locked';
+  routePage = 1;
+  refresh();
+});
+
+action('set-route-page', d => {
+  const nextPage = Number((d as any).page);
+  if (Number.isFinite(nextPage) && nextPage >= 1) {
+    routePage = Math.floor(nextPage);
+    refresh();
+  }
+});
+
+action('reset-route-filters', () => {
+  routeSearchQuery = '';
+  routeFilter = 'all';
+  routePage = 1;
+  refresh();
+});
+
+action('set-route-search', d => {
+  if ((d as any).value === undefined) return;
+  routeSearchQuery = String((d as any).value || '');
+  routePage = 1;
+  refresh();
+  if (typeof document !== 'undefined') {
+    requestAnimationFrame(() => {
+      const el = document.getElementById('network-route-search') as HTMLInputElement | null;
+      if (el) {
+        el.focus();
+        const len = el.value.length;
+        el.setSelectionRange(len, len);
+      }
+    });
+  }
+});
+
+action('open-hub-route', d => {
+  const hubId = (d as any).hubId;
+  const destCity = (d as any).dest;
+  if (!hubId || !destCity) return;
+  set(S => {
+    const res = openHubRoute(S, hubId, destCity);
+    if (res.success) {
+      replenishHub(S, hubId, 2);
+      toast(res.message, 'success');
+    } else {
+      toast(res.message, 'err');
+    }
+  });
+});
+
+action('upgrade-hub-route', d => {
+  const hubId = (d as any).hubId;
+  const destCity = (d as any).dest;
+  if (!hubId || !destCity) return;
+  set(S => {
+    const res = upgradeHubRoute(S, hubId, destCity);
+    toast(res.message, res.success ? 'success' : 'err');
+  });
+});
+
+action('quick-upgrade-route', d => {
+  const hubId = (d as any).hubId;
+  const destCity = (d as any).dest;
+  if (!hubId || !destCity) return;
+  set(S => {
+    const res = upgradeHubRoute(S, hubId, destCity);
+    toast(res.message, res.success ? 'success' : 'err');
+  });
+});
+
+action('close-hub-route', d => {
+  const hubId = (d as any).hubId;
+  const destCity = (d as any).dest;
+  if (!hubId || !destCity) return;
+  set(S => {
+    const res = closeHubRoute(S, hubId, destCity);
+    toast(res.message, res.success ? 'success' : 'err');
+  });
+});
+
+action('promote-hub-tier', d => {
+  const hubId = (d as any).hubId;
+  if (!hubId) return;
+  set(S => {
+    const res = promoteHubTier(S, hubId);
+    toast(res.message, res.success ? 'success' : 'err');
+  });
 });
 
 action('refresh-hub-jobs', d => {
@@ -114,7 +253,7 @@ action('unlock-region', d => {
     if (S.unlockedRegions.includes(region)) return toast(`${auth.name} already active!`, 'info');
     if (S.money < auth.cost) return toast(`Insufficient capital ($${auth.cost.toLocaleString()}) for ${auth.name}`, 'err');
 
-    S.money -= auth.cost;
+    recordTransaction(S, 'expense_unlock', -auth.cost, `Operating Authority: ${auth.name} (${region})`);
     S.unlockedRegions.push(region);
 
     const primaryHub = REGIONAL_HUBS.find(h => h.region === region);
@@ -123,6 +262,7 @@ action('unlock-region', d => {
       if (!S.depots.includes(primaryHub.id)) S.depots.push(primaryHub.id);
     }
     ensureHubFacilities(S);
+    ensureHubRoutes(S);
 
     toast(`Operating Authority Granted! ${auth.name} (${auth.code}) active. Regional freight & terminal unlocked!`, 'success');
   });
@@ -138,11 +278,13 @@ action('buy-regional-hub', d => {
       return toast(`Region Locked: Must obtain ${REGION_AUTHORITIES[hub.region].name} before purchasing hubs in ${hub.region}`, 'err');
     }
     if (S.money < hub.cost) return toast(`Insufficient capital ($${hub.cost.toLocaleString()}) to acquire ${hub.name}`, 'err');
-    S.money -= hub.cost;
+    recordTransaction(S, 'expense_unlock', -hub.cost, `Terminal Acquisition: ${hub.name} (${hub.city})`);
     if (!S.depots) S.depots = [];
     if (!S.depots.includes(hubId)) S.depots.push(hubId);
     ensureHubFacilities(S);
-    toast(`${hub.name} acquired! Regional berths (+${hub.berths}) and logistics base active in ${hub.city}.`, 'success');
+    ensureHubRoutes(S);
+    replenishHub(S, hubId, 4);
+    toast(`${hub.name} acquired! Regional berths (+${hub.berths}) & 2 starter routes active in ${hub.city}.`, 'success');
   });
 });
 
@@ -174,6 +316,18 @@ export default {
   label: 'Network & Hubs',
   hidden: true,
   render: (S: any) => {
+    if (selectedHubForRoutes) {
+      const hub = REGIONAL_HUBS.find(h => h.id === selectedHubForRoutes);
+      if (hub && (S.depots || []).includes(hub.id)) {
+        return renderHubRoutesView(S, hub, {
+          searchQuery: routeSearchQuery,
+          filter: routeFilter,
+          page: routePage
+        });
+      }
+      selectedHubForRoutes = null;
+    }
+
     if (selectedHubForJobs) {
       const hub = REGIONAL_HUBS.find(h => h.id === selectedHubForJobs);
       if (hub) {
@@ -184,12 +338,16 @@ export default {
 
     const unlockedCount = (S.unlockedRegions || ['Africa']).length;
     const ownedHubsCount = (S.depots || []).length;
+    const totalOpenedRoutes = (S.depots || []).reduce(
+      (sum: number, id: string) => sum + getOpenedRoutesForHub(S, id).length,
+      0
+    );
     const activeTendersCount = (S.corporateTenders || []).length;
 
     const tabs: { id: 'regions' | 'hubs' | 'routes' | 'tenders'; label: string }[] = [
       { id: 'regions', label: `Regions (${unlockedCount}/4)` },
       { id: 'hubs', label: `Hubs (${ownedHubsCount})` },
-      { id: 'routes', label: 'Corridors' },
+      { id: 'routes', label: `Routes (${totalOpenedRoutes})` },
       { id: 'tenders', label: `Tenders (${activeTendersCount})` }
     ];
 
@@ -258,7 +416,7 @@ export default {
             searchQuery: hubSearchQuery,
             page: hubPage
           }) : ''}
-          ${hubTab === 'routes' ? renderCorridorsTab(S, corridorRegion) : ''}
+          ${hubTab === 'routes' ? renderCorridorsTab(S, corridorRegion, corridorStatus) : ''}
           ${hubTab === 'tenders' ? renderTendersTab(S) : ''}
         </main>
       </div>

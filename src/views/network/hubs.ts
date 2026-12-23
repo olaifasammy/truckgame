@@ -1,6 +1,7 @@
 import { fmtCompact } from '../../core/ui';
 import { REGIONAL_HUBS, RegionName, getHubCountry, isRegionUnlocked } from '../../domain/logistics/network';
 import { getHubCharacteristics } from '../../domain/hubs/characteristics';
+import { getHubReachProfile, getOpenedRoutesForHub } from '../../domain/hubs/routes';
 import { LOCATIONS } from '../../data/world';
 
 const HUBS_PER_PAGE = 8;
@@ -146,6 +147,9 @@ export function renderHubsTab(S: any, params: HubViewParams): string {
             const canAfford = (S.money || 0) >= hub.cost;
             const tierTone = char.tier === 1 ? 'text-amber-300' : char.tier === 2 ? 'text-sky-400' : 'text-slate-400';
 
+            const reach = getHubReachProfile(S, hub.id);
+            const openedRoutes = isOwned ? getOpenedRoutesForHub(S, hub.id) : [];
+
             return `
               <article class="rounded-2xl bg-[#11192b] border ${isOwned ? 'border-emerald-500/35' : 'border-slate-800'} p-4 flex flex-col justify-between gap-3.5">
                 <div class="space-y-3">
@@ -176,20 +180,20 @@ export function renderHubsTab(S: any, params: HubViewParams): string {
                   <!-- Capacity Strip -->
                   <div class="grid grid-cols-2 gap-2 rounded-xl bg-[#0b1220] border border-slate-800 p-3 text-[11.5px]">
                     <div>
-                      <div class="text-[10.5px] text-slate-400">Daily Dispatch Limit</div>
-                      <div class="mt-0.5 font-mono tabular-nums font-bold text-sky-400">${char.dailyJobLimit} Jobs/day</div>
+                      <div class="text-[10.5px] text-slate-400">Max Reach &amp; Access</div>
+                      <div class="mt-0.5 font-mono tabular-nums font-bold text-sky-400">${reach.maxRangeKm.toLocaleString()} km · T${reach.tier === 1 ? '1–3' : reach.tier === 2 ? '2–3+T1' : '2–3'}</div>
+                    </div>
+                    <div>
+                      <div class="text-[10.5px] text-slate-400">${isOwned ? 'Opened Routes' : 'Route Slot Cap'}</div>
+                      <div class="mt-0.5 font-mono tabular-nums font-bold text-amber-300">${isOwned ? `${openedRoutes.length} / ${reach.maxOpenRoutes} Routes` : `${reach.maxOpenRoutes} Routes`}</div>
                     </div>
                     <div>
                       <div class="text-[10.5px] text-slate-400">Payload Capacity</div>
                       <div class="mt-0.5 font-mono tabular-nums font-bold text-emerald-400">${char.dailyTonnageCapacity} T/day</div>
                     </div>
                     <div>
-                      <div class="text-[10.5px] text-slate-400">Fuel Storage</div>
-                      <div class="mt-0.5 font-mono tabular-nums font-bold text-amber-300">${char.baseFuelTankLiters.toLocaleString()} L</div>
-                    </div>
-                    <div>
-                      <div class="text-[10.5px] text-slate-400">Tractor Berths</div>
-                      <div class="mt-0.5 font-mono tabular-nums font-bold text-slate-100">${char.baseBerths} Berths</div>
+                      <div class="text-[10.5px] text-slate-400">Berths &amp; Fuel</div>
+                      <div class="mt-0.5 font-mono tabular-nums font-bold text-slate-100">${char.baseBerths}B · ${Math.round(char.baseFuelTankLiters / 1000)}kL</div>
                     </div>
                   </div>
 
@@ -202,15 +206,23 @@ export function renderHubsTab(S: any, params: HubViewParams): string {
                   </div>
                 </div>
 
-                <div class="pt-3 border-t border-slate-800 flex items-center justify-between gap-3">
+                <div class="pt-3 border-t border-slate-800 flex items-center justify-between gap-2.5">
                   ${isOwned ? `
+                    <button
+                      type="button"
+                      data-act="view-hub-routes"
+                      data-id="${hub.id}"
+                      class="flex-1 min-h-[42px] px-3 rounded-xl bg-[#0b1220] border border-slate-700 text-slate-100 text-[12px] font-bold hover:border-amber-400/60 cursor-pointer whitespace-nowrap"
+                    >
+                      Routes (${openedRoutes.length}/${reach.maxOpenRoutes})
+                    </button>
                     <button
                       type="button"
                       data-act="view-hub-jobs"
                       data-id="${hub.id}"
-                      class="w-full min-h-[42px] px-4 rounded-xl bg-amber-400 text-slate-950 text-[12.5px] font-extrabold hover:bg-amber-300 cursor-pointer whitespace-nowrap"
+                      class="flex-1 min-h-[42px] px-3 rounded-xl bg-amber-400 text-slate-950 text-[12px] font-extrabold hover:bg-amber-300 cursor-pointer whitespace-nowrap"
                     >
-                      Manage Hub Jobs
+                      Hub Jobs
                     </button>
                   ` : `
                     <div>

@@ -1,15 +1,41 @@
 import { CopilotTool } from '../copilot.types';
 import { REGIONAL_HUBS, REGION_AUTHORITIES, RegionName, isRegionUnlocked } from '../../logistics/network';
 import { upgradeHubFacility, buyHubWholesaleFuel, getHubFacility, getHubFacilityUpgradeCost, canStorePartsInHub } from '../../hubs/hub-facility';
+import {
+  ensureHubRoutes,
+  getHubReachProfile,
+  getHubTierPromotionInfo,
+  getOpenedRoutesForHub,
+  getRouteAvailability,
+  getRouteEffectiveSpecs,
+  listRouteCandidatesForHub,
+  openHubRoute,
+  promoteHubTier,
+  upgradeHubRoute
+} from '../../hubs/routes';
 import { FreightEngine } from '../../freight/engine/generator';
 import { PART_BASE_PRICES, getWholesalePartPrice } from '../../trucks/maintenance';
 import { PERKS } from '../../../data/shop';
+import { LOCATIONS } from '../../../data/world';
+import { recordTransaction } from '../../../core/ledger';
 
 export function findHub(query: string) {
   const q = (query || '').toLowerCase().trim();
   return REGIONAL_HUBS.find(
     h => h.id.toLowerCase() === q || h.city.toLowerCase() === q || h.name.toLowerCase().includes(q)
   );
+}
+
+function findLocationKey(query: string): string | null {
+  const q = (query || '').toLowerCase().trim();
+  if (!q) return null;
+  for (const [key, loc] of Object.entries(LOCATIONS)) {
+    if (key.toLowerCase() === q || loc.name.toLowerCase() === q || key.toLowerCase() === q.replace(/\s+/g, '_')) {
+      return key;
+    }
+  }
+  const partial = Object.entries(LOCATIONS).find(([, loc]) => loc.name.toLowerCase().includes(q));
+  return partial ? partial[0] : null;
 }
 
 export const HUB_TOOLS: CopilotTool[] = [
@@ -86,10 +112,11 @@ export const HUB_TOOLS: CopilotTool[] = [
           message: `Insufficient funds to buy ${target.name}. Need $${target.cost.toLocaleString()}, have $${Math.round(S.money || 0).toLocaleString()}.`
         };
       }
-      S.money -= target.cost;
+      recordTransaction(S, 'expense_unlock', -target.cost, `Terminal Acquisition: ${target.name} (${target.city})`);
       if (!S.depots) S.depots = [];
       S.depots.push(target.id);
       getHubFacility(S, target.id);
+      ensureHubRoutes(S);
       FreightEngine.replenishHub(S, target.id, 6);
       return {
         success: true,
@@ -263,7 +290,7 @@ export const HUB_TOOLS: CopilotTool[] = [
           message: `Insufficient funds to unlock ${match}. Need $${auth.cost.toLocaleString()}, have $${Math.round(S.money || 0).toLocaleString()}.`
         };
       }
-      S.money -= auth.cost;
+      recordTransaction(S, 'expense_unlock', -auth.cost, `Operating Authority: ${auth.name} (${match})`);
       if (!S.unlockedRegions) S.unlockedRegions = ['Africa'];
       S.unlockedRegions.push(match);
       return {
@@ -356,6 +383,152 @@ export const HUB_TOOLS: CopilotTool[] = [
       S.money -= cost;
       S.perks[key] = lvl + 1;
       return { success: true, message: `Upgraded ${p.label} to Level ${lvl + 1} for $${cost.toLocaleString()}!` };
+    }
+  },
+  {
+    name: 'list_hub_routes',
+    description: 'List opened trade routes, daily load quotas, and openable candidate destinations for an owned hub (or all owned hubs).',
+    parameters: {
+      type: 'object',
+      properties: {
+        hub: { type: 'string', description: 'Optional owned hub city, name, or ID' }
+      }
+    },
+    execute: (S: any, { hub }: { hub?: string }) => {
+      ensureHubRoutes(S);
+      const ownedIds: string[] = S.depots || [];
+      if (hub) {
+        const target = findHub(hub);
+        if (!target || !ownedIds.includes(target.id)) {
+          return { success: false, message: `Owned hub "${hub}" not found.` };
+        }
+        const reach = getHubReachProfile(S, target.id);
+        const promo = getHubTierPromotionInfo(S, target.id);
+        const opened = getOpenedRoutesForHub(S, target.id).map(r => {
+          const avail = getRouteAvailability(S, r.originCity, r.destCity, 1);
+          const spec = getRouteEffectiveSpecs(S, r);
+          return {
+            dest: r.destCity,
+            destName: LOCATIONS[r.destCity]?.name || r.destCity,
+            level: r.level,
+            dailyLoads: spec.dailyLoads,
+            remainingLoads: avail.remainingLoads,
+            paused: avail.paused,
+            resetIn: avail.resetInLabel
+          };
+        });
+        const candidates = listRouteCandidatesForHub(S, target.id)
+          .filter(c => c.canOpen)
+          .slice(0, 6)
+          .map(c => ({
+            dest: c.destCity,
+            destName: c.destName,
+            km: c.distanceKm,
+            cost: c.concessionCost
+          }));
+        return {
+          success: true,
+          message: `${target.name} (${reach.tierLabel}, ${opened.length}/${reach.maxOpenRoutes} routes, ${reach.maxRangeKm} km reach).`,
+          data: { hub: target.city, tier: reach.tier, opened, candidates, promo },
+          actions: candidates.slice(0, 2).map(c => ({
+            label: `Open -> ${c.destName} ($${c.cost.toLocaleString()})`,
+            prompt: `open route ${target.city} to ${c.dest}`
+          }))
+        };
+      }
+
+      const summary = REGIONAL_HUBS.filter(h => ownedIds.includes(h.id)).map(h => {
+        const reach = getHubReachProfile(S, h.id);
+        const opened = getOpenedRoutesForHub(S, h.id);
+        const pausedCount = opened.filter(r => getRouteAvailability(S, r.originCity, r.destCity, 1).paused).length;
+        return {
+          hub: h.city,
+          tier: reach.tier,
+          openedCount: opened.length,
+          maxRoutes: reach.maxOpenRoutes,
+          pausedCount
+        };
+      });
+      const totalOpened = summary.reduce((s, x) => s + x.openedCount, 0);
+      return {
+        success: true,
+        message: `${totalOpened} opened route(s) across ${summary.length} owned hub(s).`,
+        data: summary,
+        actions: summary.slice(0, 3).map(s => ({
+          label: `${s.hub} Routes (${s.openedCount}/${s.maxRoutes})`,
+          prompt: `list routes in ${s.hub}`
+        }))
+      };
+    }
+  },
+  {
+    name: 'open_hub_route',
+    description: 'Open a new trade route concession from an owned hub to a reachable destination city.',
+    parameters: {
+      type: 'object',
+      properties: {
+        hub: { type: 'string', description: 'Owned origin hub city, name, or ID' },
+        destination: { type: 'string', description: 'Destination city key or name' }
+      },
+      required: ['hub', 'destination']
+    },
+    execute: (S: any, { hub, destination }: { hub: string; destination: string }) => {
+      const target = findHub(hub);
+      if (!target || !(S.depots || []).includes(target.id)) {
+        return { success: false, message: `Owned hub "${hub}" not found.` };
+      }
+      const destKey = findLocationKey(destination);
+      if (!destKey) {
+        return { success: false, message: `Destination city "${destination}" not found.` };
+      }
+      const res = openHubRoute(S, target.id, destKey);
+      if (res.success) {
+        FreightEngine.replenishHub(S, target.id, 2);
+      }
+      return { success: res.success, message: res.message };
+    }
+  },
+  {
+    name: 'upgrade_hub_route',
+    description: 'Upgrade an opened trade route level to expand daily load capacity and yield.',
+    parameters: {
+      type: 'object',
+      properties: {
+        hub: { type: 'string', description: 'Owned origin hub city, name, or ID' },
+        destination: { type: 'string', description: 'Opened destination city key or name' }
+      },
+      required: ['hub', 'destination']
+    },
+    execute: (S: any, { hub, destination }: { hub: string; destination: string }) => {
+      const target = findHub(hub);
+      if (!target || !(S.depots || []).includes(target.id)) {
+        return { success: false, message: `Owned hub "${hub}" not found.` };
+      }
+      const destKey = findLocationKey(destination);
+      if (!destKey) {
+        return { success: false, message: `Destination city "${destination}" not found.` };
+      }
+      const res = upgradeHubRoute(S, target.id, destKey);
+      return { success: res.success, message: res.message };
+    }
+  },
+  {
+    name: 'promote_hub_tier',
+    description: 'Promote an owned hub to the next economic tier (Tier 3 -> Tier 2 at Lv.3, Tier 2 -> Tier 1 at Lv.5) to unlock higher reach & gateway access.',
+    parameters: {
+      type: 'object',
+      properties: {
+        hub: { type: 'string', description: 'Owned hub city, name, or ID' }
+      },
+      required: ['hub']
+    },
+    execute: (S: any, { hub }: { hub: string }) => {
+      const target = findHub(hub);
+      if (!target || !(S.depots || []).includes(target.id)) {
+        return { success: false, message: `Owned hub "${hub}" not found.` };
+      }
+      const res = promoteHubTier(S, target.id);
+      return { success: res.success, message: res.message };
     }
   }
 ];

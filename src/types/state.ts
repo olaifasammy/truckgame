@@ -18,6 +18,8 @@ export interface GameState {
   hubJobs?: Record<string, any[]>;
   depots?: string[];
   hubFacilities?: Record<string, any>;
+  hubRoutes?: Record<string, any[]>;
+  routeDailyUsage?: Record<string, { day: number; jobsUsed: number; tonnageUsed: number }>;
   repairTruckId?: number | null;
   workshopTab?: string;
   tab?: string;

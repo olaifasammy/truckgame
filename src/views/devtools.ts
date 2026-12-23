@@ -6,6 +6,7 @@ import { TRUCK_MODELS } from '../domain/trucks/trucks.data';
 import { createTruck } from '../domain/trucks/trucks.physics';
 import { REGIONAL_HUBS } from '../domain/logistics/network';
 import { ensureHubFacilities } from '../domain/hubs/hub-facility';
+import { ensureHubRoutes } from '../domain/hubs/routes';
 import { replenish } from '../systems/jobs';
 import { db } from '../db/db';
 
@@ -120,6 +121,7 @@ function parseAndRunCommand(S: any, rawCmd: string) {
         const hubIds = REGIONAL_HUBS.map(h => h.id);
         S.depots = Array.from(new Set([...(S.depots || []), ...hubIds]));
         ensureHubFacilities(S);
+        ensureHubRoutes(S);
         addLog(`Unlocked all ${REGIONAL_HUBS.length} regional hubs & initialized facilities.`, 'success');
       } else if (target === 'permits' || target === 'licenses') {
         const permits = ['heavy_haul', 'hazmat', 'high_value', 'intermodal', 'overweight', 'refrigerated'];
@@ -231,6 +233,7 @@ function parseAndRunCommand(S: any, rawCmd: string) {
         S.licenses = ['heavy_haul', 'hazmat', 'high_value', 'intermodal', 'overweight', 'refrigerated'];
         S.depots = REGIONAL_HUBS.map(h => h.id);
         ensureHubFacilities(S);
+        ensureHubRoutes(S);
         addLog('Loaded "Global Logistics Empire" Scenario ($10M cash, 500 bonds, max XP, all hubs & permits).', 'success');
       } else if (sc === 'ev') {
         const evModels = ['tesla_semi', 'volvo_fm_electric', 'merc_eactros_600', 'man_etgx'];

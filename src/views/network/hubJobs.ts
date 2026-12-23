@@ -1,4 +1,5 @@
 import { getHubCharacteristics } from '../../domain/hubs/characteristics';
+import { getHubReachProfile, getOpenedRoutesForHub } from '../../domain/hubs/routes';
 import { getHubCountry } from '../../domain/logistics/network';
 import { LOCATIONS } from '../../data/world';
 import { renderJobCard } from '../home/job-card';
@@ -6,13 +7,15 @@ import { renderJobCard } from '../home/job-card';
 export function renderHubJobsView(S: any, hub: any): string {
   const jobs = S.hubJobs?.[hub.id] || [];
   const char = getHubCharacteristics(hub.id);
+  const reach = getHubReachProfile(S, hub.id);
+  const openedRoutes = getOpenedRoutesForHub(S, hub.id);
   const country = getHubCountry(hub, LOCATIONS);
   const cityName = LOCATIONS[hub.city]?.name || hub.city;
 
   return `
     <div class="py-2.5 pb-24 space-y-3 max-w-[780px] mx-auto">
       <header class="rounded-2xl bg-gradient-to-br from-[#141d31] to-[#0e1627] border border-slate-800 p-4 space-y-3.5">
-        <div class="flex items-start justify-between gap-3">
+        <div class="flex items-start justify-between gap-3 flex-wrap">
           <div class="flex items-center gap-3 min-w-0">
             <div class="w-11 h-11 rounded-xl bg-[#0b1220] border border-slate-800 grid place-items-center text-[22px] shrink-0">
               ${hub.icon}
@@ -25,13 +28,23 @@ export function renderHubJobsView(S: any, hub: any): string {
             </div>
           </div>
 
-          <button
-            type="button"
-            data-act="close-hub-jobs"
-            class="min-h-[40px] px-3.5 rounded-xl bg-[#0b1220] border border-slate-700 text-[12px] font-bold text-slate-200 hover:border-slate-600 cursor-pointer whitespace-nowrap shrink-0"
-          >
-            ← Back to Network
-          </button>
+          <div class="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              data-act="view-hub-routes"
+              data-id="${hub.id}"
+              class="min-h-[40px] px-3.5 rounded-xl bg-amber-400/12 border border-amber-400/35 text-[12px] font-bold text-amber-300 hover:bg-amber-400/20 cursor-pointer whitespace-nowrap"
+            >
+              Routes (${openedRoutes.length}/${reach.maxOpenRoutes})
+            </button>
+            <button
+              type="button"
+              data-act="close-hub-jobs"
+              class="min-h-[40px] px-3.5 rounded-xl bg-[#0b1220] border border-slate-700 text-[12px] font-bold text-slate-200 hover:border-slate-600 cursor-pointer whitespace-nowrap"
+            >
+              ← Back to Network
+            </button>
+          </div>
         </div>
 
         <div class="grid grid-cols-3 divide-x divide-slate-800 pt-3 border-t border-slate-800/90">
@@ -40,8 +53,8 @@ export function renderHubJobsView(S: any, hub: any): string {
             <div class="mt-0.5 font-mono tabular-nums text-[15px] font-bold text-slate-100">${jobs.length} / 10</div>
           </div>
           <div class="px-3">
-            <div class="text-[10.5px] text-slate-400">Daily Dispatch Limit</div>
-            <div class="mt-0.5 font-mono tabular-nums text-[15px] font-bold text-sky-400">${char.dailyJobLimit} Jobs/d</div>
+            <div class="text-[10.5px] text-slate-400">Opened Routes</div>
+            <div class="mt-0.5 font-mono tabular-nums text-[15px] font-bold text-sky-400">${openedRoutes.length} / ${reach.maxOpenRoutes} (${reach.maxRangeKm.toLocaleString()} km)</div>
           </div>
           <div class="pl-3">
             <div class="text-[10.5px] text-slate-400">Tonnage Capacity</div>

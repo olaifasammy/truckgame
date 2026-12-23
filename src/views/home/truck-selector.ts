@@ -10,6 +10,8 @@ import { why, takeJob } from '../../systems/jobs';
 import { ic } from '../../core/icons';
 import { getDailyBidDispatchQuota } from '../../domain/freight/bids/quota';
 import { FREIGHT_LICENSES, hasLicense, buyLicense } from '../../domain/freight/licenses';
+import { getRouteAvailability, upgradeHubRoute } from '../../domain/hubs/routes';
+import { isCityUnlockedHub } from '../../domain/hubs/hub-facility';
 import { distKm } from '../../systems/calc';
 import { LOCATIONS } from '../../data/world';
 
@@ -47,6 +49,18 @@ action('quick-buy-license', d => {
     const S = (window as any).__getStore?.();
     if (S && activeSelectorJobId !== null) renderSelectorOverlay(S);
   }
+});
+
+action('selector-upgrade-route', d => {
+  const hubId = (d as any).hubId;
+  const dest = (d as any).dest;
+  if (!hubId || !dest) return;
+  set(S => {
+    const res = upgradeHubRoute(S, hubId, dest);
+    toast(res.message, res.success ? 'success' : 'err');
+  });
+  const latest = (window as any).__getStore?.();
+  if (latest && activeSelectorJobId !== null) renderSelectorOverlay(latest);
 });
 
 action('quick-refuel', d => {
@@ -197,6 +211,9 @@ export function renderSelectorOverlay(S: any) {
   else if (cargo?.isFragile && (cargo.baseValue || 0) > 30) requiredLicenseId = 'high_value';
 
   const missingLicense = requiredLicenseId && !hasLicense(S, requiredLicenseId) ? FREIGHT_LICENSES[requiredLicenseId] : null;
+  const routeAvail = (S?.hubRoutes !== undefined && isCityUnlockedHub(S, job.from))
+    ? getRouteAvailability(S, job.from, job.to, job.weight || 20, job)
+    : null;
 
   const fleet = S.fleet || [];
   const originName = LOCATIONS[job.from]?.name || job.from;
@@ -325,6 +342,37 @@ export function renderSelectorOverlay(S: any) {
               <button class="btn gold" style="padding:6px 14px; font-size:9px; font-weight:900;" data-act="quick-buy-license" data-license="${missingLicense.id}" ${S.money < missingLicense.price ? 'disabled style="opacity:0.5;"' : ''}>
                 BUY AUTHORITY ($${missingLicense.price.toLocaleString()})
               </button>
+            </div>
+          </div>
+        ` : ''}
+
+        <!-- Route Concession / Daily Quota Alert Banner (if blocked) -->
+        ${routeAvail && !routeAvail.allowed ? `
+          <div style="background:rgba(244,63,94,0.12); border:1px solid rgba(244,63,94,0.45); border-radius:8px; padding:12px; font-family:var(--font-mono);">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:5px;">
+              <span style="color:#fb7185; font-weight:800; font-size:11px;">
+                ${routeAvail.opened ? 'ROUTE DAILY DEMAND PAUSED' : 'ROUTE CONCESSION NOT OPENED'}
+              </span>
+              ${routeAvail.opened ? `
+                <span style="color:var(--gold); font-weight:800; font-size:10px;">
+                  Resets Day ${routeAvail.resetDay} · ${routeAvail.resetInLabel}
+                </span>
+              ` : ''}
+            </div>
+            <div style="color:var(--tx); font-size:10.5px; margin-bottom:8px; line-height:1.4;">
+              ${routeAvail.reason || 'Open or upgrade this trade route to resume standard dispatches.'}
+            </div>
+            <div style="display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap;">
+              ${!routeAvail.opened && routeAvail.hubId ? `
+                <button class="btn gold" style="padding:6px 14px; font-size:9.5px; font-weight:900;" data-act="open-hub-route-manager" data-hub-id="${routeAvail.hubId}">
+                  OPEN ROUTE IN NETWORK
+                </button>
+              ` : ''}
+              ${routeAvail.paused && routeAvail.canUpgrade && routeAvail.hubId ? `
+                <button class="btn gold" style="padding:6px 14px; font-size:9.5px; font-weight:900;" data-act="selector-upgrade-route" data-hub-id="${routeAvail.hubId}" data-dest="${job.to}" ${(S.money || 0) < routeAvail.upgradeCost ? 'disabled style="opacity:0.45;"' : ''}>
+                  UPGRADE ROUTE ($${routeAvail.upgradeCost.toLocaleString()})
+                </button>
+              ` : ''}
             </div>
           </div>
         ` : ''}

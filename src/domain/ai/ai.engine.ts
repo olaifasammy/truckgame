@@ -23,6 +23,18 @@ import { LOCATIONS } from '../../data/world';
 import { TRUCK_MODELS, TRAILERS, TRAILER_PRICES } from '../trucks/trucks.data';
 import { createTruck } from '../trucks/trucks.physics';
 import { ensureHubFacilities, getHubFacility, getHubFacilityForCity, isCityUnlockedHub, canStorePartsInHub } from '../hubs/hub-facility';
+import {
+  ensureHubRoutes,
+  getHubReachProfile,
+  getHubTierPromotionInfo,
+  getOpenedRoutesForHub,
+  getRouteAvailability,
+  getRouteUpgradeCost,
+  listRouteCandidatesForHub,
+  openHubRoute,
+  promoteHubTier,
+  upgradeHubRoute
+} from '../hubs/routes';
 import { FREIGHT_LICENSES } from '../freight/licenses';
 import { getDispatchEligibilityError } from '../dispatch/validation';
 import { getCompanySafetyRating } from '../trucks/registration';
@@ -806,10 +818,74 @@ export function runAiExecutiveStrategy(S: any): { actions: string[] } {
     );
 
     if (targetHub) {
-      S.money -= targetHub.cost;
+      recordTransaction(S, 'expense_unlock', -targetHub.cost, `AI Executive: Acquired ${targetHub.name} (${targetHub.city})`);
       S.depots.push(targetHub.id);
       ensureHubFacilities(S);
+      ensureHubRoutes(S);
       logAction(`Acquired ${targetHub.name} in ${targetHub.city} to optimize regional logistics.`);
+    }
+  }
+
+  // 3b. AUTONOMOUS ROUTE NETWORK MANAGEMENT: Upgrade paused lanes, promote qualified hubs, or open new routes
+  if ((S.depots || []).length > 0) {
+    let routeActionDone = false;
+    for (const depotId of S.depots) {
+      if (routeActionDone) break;
+      const opened = getOpenedRoutesForHub(S, depotId);
+      const pausedRoute = opened.find(r => {
+        const avail = getRouteAvailability(S, r.originCity, r.destCity, 1);
+        return avail.paused && avail.canUpgrade;
+      });
+      if (pausedRoute) {
+        const upgCost = getRouteUpgradeCost(S, pausedRoute);
+        if (S.money >= upgCost + minCashReserve + 30000) {
+          const res = upgradeHubRoute(S, depotId, pausedRoute.destCity);
+          if (res.success) {
+            logAction(`Expanded daily quota on ${pausedRoute.originCity} -> ${pausedRoute.destCity} (-$${upgCost.toLocaleString()}).`);
+            routeActionDone = true;
+            break;
+          }
+        }
+      }
+    }
+
+    if (!routeActionDone) {
+      for (const depotId of S.depots) {
+        const promo = getHubTierPromotionInfo(S, depotId);
+        if (promo.canPromote && S.money >= promo.cost + minCashReserve + 100000) {
+          const res = promoteHubTier(S, depotId);
+          if (res.success) {
+            logAction(res.message);
+            routeActionDone = true;
+            break;
+          }
+        }
+      }
+    }
+
+    if (!routeActionDone) {
+      for (const depotId of S.depots) {
+        const hubObj = REGIONAL_HUBS.find(h => h.id === depotId);
+        if (!hubObj) continue;
+        const trucksAtHub = (S.fleet || []).filter((t: any) => t.loc === hubObj.city || t.homeCity === hubObj.city).length;
+        if (trucksAtHub === 0) continue;
+        const reach = getHubReachProfile(S, depotId);
+        const opened = getOpenedRoutesForHub(S, depotId);
+        if (opened.length >= reach.maxOpenRoutes || opened.length >= Math.min(reach.maxOpenRoutes, trucksAtHub + 2)) {
+          continue;
+        }
+        const candidates = listRouteCandidatesForHub(S, depotId).filter(c => c.canOpen);
+        const best = candidates.find(c => c.isInterHub && S.money >= c.concessionCost + minCashReserve + 80000)
+          || candidates.find(c => c.distanceKm >= 150 && c.distanceKm <= 1200 && S.money >= c.concessionCost + minCashReserve + 80000)
+          || candidates.find(c => S.money >= c.concessionCost + minCashReserve + 80000);
+        if (best) {
+          const res = openHubRoute(S, depotId, best.destCity);
+          if (res.success) {
+            logAction(`Opened trade route ${hubObj.city} -> ${best.destCity} (-$${best.concessionCost.toLocaleString()}).`);
+            break;
+          }
+        }
+      }
     }
   }
 

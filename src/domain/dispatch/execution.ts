@@ -14,6 +14,7 @@ import { getDispatchEligibilityError } from './validation';
 import { FreightEngine } from '../freight/engine/generator';
 import { LOCATIONS, resolveTruckRegion } from '../../data/world';
 import { recordHubJobDispatched } from '../hubs/characteristics';
+import { recordRouteJobDispatched } from '../hubs/routes';
 import { isCityUnlockedHub, getHubForCity, getHubFacilityForCity, getHubFacility } from '../hubs/hub-facility';
 import { REGIONAL_HUBS } from '../logistics/network';
 import { calculateTripToll } from '../economy/tolls';
@@ -160,7 +161,9 @@ export const DispatchExecution = {
     }
     
     // Record origin hub daily job count & payload tonnage usage
-    recordHubJobDispatched(S, j.from, (j as any).weightTonnes || (j as any).weight || 20);
+    const dispatchedTonnes = (j as any).weightTonnes || (j as any).weight || 20;
+    recordHubJobDispatched(S, j.from, dispatchedTonnes);
+    recordRouteJobDispatched(S, j.from, j.to, dispatchedTonnes, j);
 
     // 4.1 Cross-Border Customs & Operating Authority Enforcement
     const hadCashForFine = (S.money || 0) >= 650;

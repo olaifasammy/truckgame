@@ -2,6 +2,7 @@ import { createTruck } from '../domain/trucks/trucks.physics';
 import { LOCATIONS } from '../data/world';
 import { DEFAULT_AI_STATE } from '../domain/ai/ai.config';
 import { ensureHubFacilities } from '../domain/hubs/hub-facility';
+import { ensureHubRoutes } from '../domain/hubs/routes';
 import { REGIONAL_HUBS, RegionName } from '../domain/logistics/network';
 import { db } from '../db/db';
 
@@ -55,6 +56,8 @@ export const DEF = () => ({
   depots: [] as string[],
   hqCity: '',
   unlockedRegions: [] as ('Africa' | 'Europe' | 'America' | 'Asia')[],
+  hubRoutes: {} as Record<string, any[]>,
+  routeDailyUsage: {} as Record<string, { day: number; jobsUsed: number; tonnageUsed: number }>,
   warehouseUpgrades: { cross_docking: false, cold_vault: false, gantry_crane: false } as Record<string, boolean>,
   corporateTenders: [] as any[],
   tenderListingLimit: {
@@ -153,6 +156,7 @@ function fix(state: any) {
       state.depots.push(regionalHubs[0].id);
     }
   });
+  ensureHubRoutes(state);
   if (!state.warehouseUpgrades) state.warehouseUpgrades = { cross_docking: false, cold_vault: false, gantry_crane: false };
   if (!state.tenderListingLimit) {
     state.tenderListingLimit = {

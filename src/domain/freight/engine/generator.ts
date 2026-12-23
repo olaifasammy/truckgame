@@ -13,6 +13,7 @@ import { getDynamicCorporateTenders, planTenderLoads, consumeTenderListing } fro
 import { pushNote } from '../../../systems/notify';
 import { getHubCharacteristics, getHubSectorBonus, getHubNetworkSynergyBonus } from '../../hubs/characteristics';
 import { isCityUnlockedHub, getHubFacilityYieldBonus } from '../../hubs/hub-facility';
+import { getOpenedRoutesWithCapacity, getOpenedRouteForLane, getRouteEffectiveSpecs, getHubReachProfile } from '../../hubs/routes';
 import { SIM_HOUR_MS } from '../../trucks/trucks.journey';
 import { isRoadReachable, getShortSeaCrossing } from '../../logistics/landmass';
 
@@ -253,16 +254,23 @@ export class FreightEngine {
     const fallbackSameRegion = allCityKeys.filter(c => c !== from && LOCATIONS[c]?.region === fromRegion);
     const destinationPool = sameRegionCities.length > 0 ? sameRegionCities : fallbackSameRegion;
 
-    // Realistic Strategy 1 Distance Cap:
-    // Non-hub feeder destinations: 50 km to 1,500 km max
+    // Realistic Strategy 1 Distance Cap (respecting Hub Tier reach when hubRoutes enabled):
+    // Non-hub feeder destinations: 50 km to 1,500 km max (or hubTierMax)
     // Owned inter-hub trunk destinations: 50 km to 2,800 km max
+    const hubReachProfile = S?.hubRoutes !== undefined && isCityUnlockedHub(S, from)
+      ? getHubReachProfile(S, from)
+      : null;
+    const hubReachMaxKm = hubReachProfile ? hubReachProfile.maxRangeKm : 1500;
+    const islandBonusMaxKm = hubReachProfile?.isIsolatedIsland ? 4500 : 1500;
     const destinationCandidates = destinationPool.map(c => {
       const km = distKm(from, c);
       const countryFrom = LOCATIONS[from]?.country;
       const countryTo = LOCATIONS[c]?.country;
       const isDifferentCountry = !!(countryFrom && countryTo && countryFrom !== countryTo);
       const isOwnedDestHub = isCityUnlockedHub(S, c);
-      const maxAllowedKm = isOwnedDestHub ? 2800 : 1500;
+      const maxAllowedKm = isOwnedDestHub
+        ? Math.max(2800, hubReachMaxKm)
+        : Math.max(islandBonusMaxKm, hubReachMaxKm);
       return { city: c, km, isDifferentCountry, isOwnedDestHub, maxAllowedKm };
     }).filter(d => d.km >= 50 && d.km <= d.maxAllowedKm);
 
@@ -271,7 +279,7 @@ export class FreightEngine {
       ? destinationCandidates 
       : destinationPool.map(c => {
           const isOwnedDestHub = isCityUnlockedHub(S, c);
-          const maxAllowedKm = isOwnedDestHub ? 2800 : 1500;
+          const maxAllowedKm = isOwnedDestHub ? 2800 : islandBonusMaxKm;
           return { 
             city: c, 
             km: Math.min(maxAllowedKm, Math.max(50, distKm(from, c))), 
@@ -280,6 +288,12 @@ export class FreightEngine {
             maxAllowedKm 
           };
         });
+
+    const openedCapRoutes = S?.hubRoutes !== undefined && !options.isAuction && !tender
+      ? getOpenedRoutesWithCapacity(S, from).filter(r =>
+          candidatePoolToUse.some(c => c.city.toUpperCase() === r.destCity.toUpperCase())
+        )
+      : [];
 
     if (options.forceTo && LOCATIONS[options.forceTo] && options.forceTo !== from) {
       to = options.forceTo;
@@ -292,6 +306,9 @@ export class FreightEngine {
       to = rnd(poolToUse.slice(0, topCount)).city;
     } else if (tender) {
       to = rnd(candidatePoolToUse).city;
+    } else if (openedCapRoutes.length > 0 && Math.random() < 0.78) {
+      // Bias ~78% of standard loads toward opened hub routes that still have daily demand slots
+      to = rnd(openedCapRoutes).destCity;
     } else {
       // NORMAL FREIGHT BOARD: Real-World Trade Gravity Distribution Model
       // 60% Short Regional (<= 500km), 30% Medium Intercity (500-1200km), 10% Long Linehaul (1200-2200km)
@@ -431,6 +448,8 @@ export class FreightEngine {
     const sectorBonus = getHubSectorBonus(from, cargo.id);
     const corridorSynergy = getHubNetworkSynergyBonus(S, from, to);
     const facilityYield = getHubFacilityYieldBonus(S, from);
+    const openedRoute = S?.hubRoutes !== undefined ? getOpenedRouteForLane(S, from, to) : null;
+    const routeYieldMult = openedRoute ? getRouteEffectiveSpecs(S, openedRoute).rateMultiplier : 1.0;
 
     // Terminal Handling & Logistics Processing Fee (Constitution 6.3)
     // Represents fixed costs of loading, gate fees, and hub administrative overhead.
@@ -441,8 +460,8 @@ export class FreightEngine {
     else if (tier === 2) terminalHandlingFee = 400 + (facilityLvl * 100);
     else terminalHandlingFee = 250 + (facilityLvl * 50);
 
-    const rawHubMult = (hubChar ? hubChar.demandMultiplier : 1.0) * sectorBonus * corridorSynergy.rateMultiplier * facilityYield;
-    const hubMultiplier = Math.min(1.45, rawHubMult);
+    const rawHubMult = (hubChar ? hubChar.demandMultiplier : 1.0) * sectorBonus * corridorSynergy.rateMultiplier * facilityYield * routeYieldMult;
+    const hubMultiplier = Math.min(1.65, rawHubMult);
 
     const calculatedPay = Math.round((calculatedPayRaw + terminalHandlingFee) * trailerMultiplier * hubMultiplier);
     
@@ -683,10 +702,13 @@ export class FreightEngine {
       const hubList = S.hubJobs[originHubId] || [];
       const hasJobFromTruckLoc = hubList.some((j: any) => j.from === truck.loc);
       if (!hasJobFromTruckLoc) {
+        const openedCap = S?.hubRoutes !== undefined ? getOpenedRoutesWithCapacity(S, truck.loc) : [];
         const regionCities = Object.entries(LOCATIONS)
-          .filter(([k, loc]) => loc.region === truckRegion && k !== truck.loc)
+          .filter(([k, loc]) => loc.region === truckRegion && k !== truck.loc && isRoadReachable(truck.loc, k))
           .map(([k]) => k);
-        const returnDest = regionCities.length > 0 ? rnd(regionCities) : undefined;
+        const returnDest = openedCap.length > 0
+          ? rnd(openedCap).destCity
+          : (regionCities.length > 0 ? rnd(regionCities) : undefined);
         
         const newJob = this.generate(S, {
           forceRegion: truckRegion,

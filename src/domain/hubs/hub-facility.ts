@@ -30,6 +30,7 @@ export interface HubFacility {
   evChargerBays: number;    // Number of active EV charging bays (0, 2, 3, 4)
   evTotalKwhDispensed?: number; // Cumulative kWh dispensed at this hub
   workshopLevel?: number;   // Workshop bay level (defaults to 1)
+  promotedTier?: 1 | 2;     // Player-promoted economic tier (e.g. Tier 3 -> Tier 2 -> Tier 1)
 }
 
 export interface PendingFuelOrder {
@@ -276,11 +277,13 @@ export function getTrucksAtHub(S: any, hubCity: string, includeDelivering = true
  * - Tier 2 (Regional Logistics Terminals e.g. Munich, Dallas, Lyon, Algiers, Kano): Max Level 6
  * - Tier 3 (Local Feeder Depots e.g. Abuja, Gothenburg, Kaduna, Omaha): Max Level 3
  */
-export function getHubMaxFacilityLevel(hubIdOrCity: string): number {
+export function getHubMaxFacilityLevel(hubIdOrCity: string, S?: any): number {
   const char = getHubCharacteristics(hubIdOrCity);
   if (!char) return 3;
-  if (char.tier === 1) return 10;
-  if (char.tier === 2) return 6;
+  const promoted = S?.hubFacilities?.[char.hubId]?.promotedTier;
+  const effectiveTier = promoted ? Math.min(char.tier, Number(promoted)) : char.tier;
+  if (effectiveTier === 1) return 10;
+  if (effectiveTier === 2) return 6;
   return 3;
 }
 

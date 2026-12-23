@@ -12,6 +12,8 @@ import { Truck } from '../domain/trucks/trucks.types';
 import { distKm } from './calc';
 import { LOCATIONS } from '../data/world';
 import { isRegionUnlocked } from '../domain/logistics/network';
+import { isCityUnlockedHub } from '../domain/hubs/hub-facility';
+import { getRouteAvailability, isJobExemptFromRouteLock } from '../domain/hubs/routes';
 
 /**
  * NexHaul Logistics - Jobs Application Service
@@ -56,6 +58,13 @@ export function blocker(S: GameState, j: any) {
   const locTo = LOCATIONS[j.to];
   if (locFrom && !isRegionUnlocked(S as any, locFrom.region)) return `Origin region (${locFrom.region}) locked.`;
   if (locTo && !isRegionUnlocked(S as any, locTo.region)) return `Destination region (${locTo.region}) locked.`;
+
+  if ((S as any).hubRoutes !== undefined && isCityUnlockedHub(S, j.from) && !isJobExemptFromRouteLock(j)) {
+    const routeAvail = getRouteAvailability(S, j.from, j.to, j.weight || 20, j);
+    if (!routeAvail.allowed && routeAvail.reason) {
+      return routeAvail.reason;
+    }
+  }
 
   const trucksInRegion = (S.fleet || []).filter((t: Truck) => LOCATIONS[t.loc]?.region === locFrom?.region);
   if (trucksInRegion.length === 0) {

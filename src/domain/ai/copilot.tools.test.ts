@@ -70,4 +70,35 @@ describe('NexHaul Full-Game Co-Pilot Tools & Intent Engine', () => {
     assert.ok(dispatchRes.reply.includes('Dispatched 1/1'), `Unexpected reply: ${dispatchRes.reply}`);
     assert.equal(truck.status, 'busy');
   });
+
+  it('supports route listing, opening, upgrading, and records hub purchase in ledger', async () => {
+    const state: any = {
+      money: 5000000,
+      simulationDay: 1,
+      unlockedRegions: ['Africa', 'Europe'],
+      depots: ['hub_lagos'],
+      hubFacilities: {},
+      hubRoutes: {},
+      hubJobs: {},
+      jobs: [],
+      fleet: [],
+      drivers: [],
+      ledger: [],
+      notes: []
+    };
+
+    const buyRes = await processCopilotMessage(state, 'buy hub rotterdam');
+    assert.ok(buyRes.reply.includes('Rotterdam'));
+    assert.ok(state.ledger.some((l: any) => l.description.includes('Terminal Acquisition') && l.amount < 0));
+
+    const routesRes = await processCopilotMessage(state, 'list routes in lagos');
+    assert.ok(routesRes.reply.includes('OPENED:'));
+
+    const openRes = await processCopilotMessage(state, 'open route lagos to abuja');
+    assert.ok(openRes.reply.toLowerCase().includes('opened'), openRes.reply);
+    assert.ok(state.hubRoutes['hub_lagos'].some((r: any) => r.destCity === 'ABUJA'));
+
+    const upgRes = await processCopilotMessage(state, 'upgrade route lagos to abuja');
+    assert.ok(upgRes.reply.includes('Level 2'), upgRes.reply);
+  });
 });

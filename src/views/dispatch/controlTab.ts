@@ -4,6 +4,7 @@ import { renderCargoBadge } from '../../domain/freight/cargo/cargo-svgs';
 import { getDispatchNeuralNetwork } from '../../domain/ai/neuralNetwork';
 import { calculateDispatchFeatureVector } from '../../domain/ai/ai.engine';
 import { CustomsEngine } from '../../domain/dispatch/customs';
+import { isJobExemptFromRouteLock } from '../../domain/hubs/routes';
 
 export interface ControlTabCtx {
   S: any;
@@ -114,7 +115,7 @@ export function renderControlTab(ctx: ControlTabCtx): string {
                 </div>
 
                 <div class="flex items-center justify-between gap-2 mt-1 text-[11px]">
-                  <span class="text-slate-400 truncate">${j.from} → ${j.to} · ${(j.km || 0).toLocaleString()} km</span>
+                  <span class="text-slate-400 truncate">${j.from} → ${j.to} · ${(j.km || 0).toLocaleString()} km${isJobExemptFromRouteLock(j) ? ' · Contract Exempt' : ''}</span>
                   <span class="font-mono tabular-nums font-semibold shrink-0 ${!isMatchable ? 'text-rose-400' : borderHoldFlag ? 'text-amber-300' : 'text-emerald-400'}">
                     ${neuralFit}% fit · ${isMatchable ? (borderHoldFlag ? 'Border Hold (+4h)' : 'Eligible') : blockerReason || 'No idle unit'}
                   </span>

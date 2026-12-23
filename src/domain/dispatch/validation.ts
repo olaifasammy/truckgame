@@ -10,6 +10,7 @@ import { LOCATIONS } from '../../data/world';
 import { isCityUnlockedHub } from '../hubs/hub-facility';
 import { evaluateEvRoutePlan } from '../trucks/ev-charging';
 import { isHubDailyLimitReached } from '../hubs/characteristics';
+import { getHubReachProfile, getRouteAvailability, isJobExemptFromRouteLock } from '../hubs/routes';
 import { CustomsEngine } from './customs';
 
 /**
@@ -77,10 +78,23 @@ export function getDispatchEligibilityError(
      return `Hub ${job.from} has reached its daily freight capacity limit.`;
   }
 
-  // 2.2 Hub-to-Hub Corridor Distance Limit (Strategy: 1500km feeder / 2800km trunk)
+  // 2.1b Hub Route Concession & Daily Route Demand Check (Exempt: Tenders, Auctions, Repositioning)
+  const hasRouteSystem = (state as any).hubRoutes !== undefined;
+  if (isOwnedOriginHub && hasRouteSystem && !isJobExemptFromRouteLock(job)) {
+    const routeAvail = getRouteAvailability(state, job.from, job.to, job.weight || 20, job);
+    if (!routeAvail.allowed && routeAvail.reason) {
+      return routeAvail.reason;
+    }
+  }
+
+  // 2.2 Hub-to-Hub Corridor Distance Limit (Strategy: 1500km feeder / 2800km trunk, respecting Hub Tier reach)
   // For round-trip turnarounds, validate the one-way corridor distance rather than doubled total km.
   const isHubToHub = isOwnedOriginHub && isCityUnlockedHub(state, job.to);
-  const distanceLimit = isHubToHub ? 2800 : 1500;
+  const baseDistanceLimit = isHubToHub ? 2800 : 1500;
+  const hubTierMaxRange = isOwnedOriginHub && hasRouteSystem
+    ? getHubReachProfile(state, job.from).maxRangeKm
+    : baseDistanceLimit;
+  const distanceLimit = Math.max(baseDistanceLimit, hubTierMaxRange);
   const corridorKm = job.isRoundTrip ? Math.round(job.km / 2) : job.km;
   if (corridorKm > distanceLimit) {
     return `Corridor distance (${corridorKm}km one-way) exceeds ${isHubToHub ? 'Inter-Hub Trunk' : 'Feeder'} limit (${distanceLimit}km).`;

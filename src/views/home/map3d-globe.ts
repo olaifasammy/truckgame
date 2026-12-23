@@ -19,9 +19,11 @@ import { computeRealTimeSolarCoords } from '../../domain/simulation/solar';
 import { applyGlobeTruckSelectionStyle, createGlobeTruckGroup } from './globe/globeTruckMesh';
 import { TRUCK_MODELS } from '../../domain/trucks/trucks.data';
 import { isElectricTruckModel } from '../../domain/trucks/ev-charging';
+import { isCityUnlockedHub } from '../../domain/hubs/hub-facility';
 import {
   RoadRouteCurve,
   applyRouteSelectionStyle,
+  buildOpenedRouteRibbonMesh,
   buildRoadRibbonMesh,
   buildRoadRouteCurve,
   evaluateRoadPoint,
@@ -677,10 +679,15 @@ export function createGlobeController(): GlobeController {
     }
     latestActiveJobs = nextJobsMap;
 
-    const renderKey = activeArr
+    const allOpenedRoutes = Object.values(S.hubRoutes || {}).flat() as any[];
+    const hubRoutesKey = allOpenedRoutes
+      .map((r: any) => `${r?.originCity}->${r?.destCity}:${r?.level || 1}`)
+      .join('|');
+    const activeKey = activeArr
       .map((j: any) => `${j?.truck ?? j?.truckId}:${j.from}->${j.to}:${j.start}:${j.end}:${j.isDeadhead ? 1 : 0}`)
       .join(';');
-    if (renderKey === lastRenderJobKey && (overlayGroup.children.length > 0 || activeArr.length === 0)) {
+    const renderKey = `${activeKey}__${hubRoutesKey}`;
+    if (renderKey === lastRenderJobKey && (overlayGroup.children.length > 0 || (activeArr.length === 0 && allOpenedRoutes.length === 0))) {
       return;
     }
     lastRenderJobKey = renderKey;
@@ -693,7 +700,38 @@ export function createGlobeController(): GlobeController {
     activeTracks = [];
 
     // Ultra-clean globe: NO hub/terminal circles, dots, or halos.
-    // Ultra-fine curved route filaments (active routes in yellow) with 3D trucks riding along them.
+    // Subtle baseline filaments for opened trade routes + bright yellow active truck corridors.
+    const activeLaneSet = new Set<string>();
+    for (let i = 0; i < activeArr.length; i++) {
+      const j = activeArr[i];
+      if (j?.from && j?.to) {
+        activeLaneSet.add(`${String(j.from).toUpperCase()}->${String(j.to).toUpperCase()}`);
+      }
+    }
+
+    const renderedBaselineSet = new Set<string>();
+    for (let i = 0; i < allOpenedRoutes.length; i++) {
+      const r = allOpenedRoutes[i];
+      if (!r?.originCity || !r?.destCity) continue;
+      const laneKey = `${String(r.originCity).toUpperCase()}->${String(r.destCity).toUpperCase()}`;
+      if (activeLaneSet.has(laneKey) || renderedBaselineSet.has(laneKey)) continue;
+      renderedBaselineSet.add(laneKey);
+
+      const fromLoc = findLocation(r.originCity);
+      const toLoc = findLocation(r.destCity);
+      if (!fromLoc?.latLng || !toLoc?.latLng) continue;
+      const [fromLat, fromLon] = fromLoc.latLng;
+      const [toLat, toLon] = toLoc.latLng;
+      if (![fromLat, fromLon, toLat, toLon].every((n) => typeof n === 'number' && Number.isFinite(n))) continue;
+
+      const v1 = latLonToVec3(fromLat, fromLon, 1.0).normalize();
+      const v2 = latLonToVec3(toLat, toLon, 1.0).normalize();
+      const seed = Math.abs(Math.round((fromLat + toLon) * 17)) + i * 37;
+      const curve = buildRoadRouteCurve(v1, v2, seed);
+      const isInterHub = isCityUnlockedHub(S, r.destCity);
+      overlayGroup!.add(buildOpenedRouteRibbonMesh(curve, laneKey, isInterHub));
+    }
+
     const now = Date.now();
     const initialScale = THREE.MathUtils.clamp((camDist - 0.55) * 0.32, 0.30, 0.90);
 

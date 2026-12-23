@@ -91,6 +91,48 @@ function processLocalIntent(S: any, prompt: string): LocalIntentResult {
     return runTool(S, 'unlock_region', { region: unlockRegMatch[1] });
   }
 
+  const openRouteMatch = p.match(/^open\s+route\s+(?:from\s+)?([a-z0-9_\s-]+?)\s+to\s+([a-z0-9_\s-]+)$/i);
+  if (openRouteMatch) {
+    return runTool(S, 'open_hub_route', {
+      hub: openRouteMatch[1].trim(),
+      destination: openRouteMatch[2].trim()
+    });
+  }
+
+  const upgradeRouteMatch = p.match(/^upgrade\s+route\s+(?:from\s+)?([a-z0-9_\s-]+?)\s+to\s+([a-z0-9_\s-]+)$/i);
+  if (upgradeRouteMatch) {
+    return runTool(S, 'upgrade_hub_route', {
+      hub: upgradeRouteMatch[1].trim(),
+      destination: upgradeRouteMatch[2].trim()
+    });
+  }
+
+  const promoteHubMatch = p.match(/^promote\s+(?:hub\s+)?(?:tier\s+)?(?:for\s+|at\s+|in\s+)?([a-z0-9_\s-]+)$/i);
+  if (promoteHubMatch) {
+    return runTool(S, 'promote_hub_tier', { hub: promoteHubMatch[1].trim() });
+  }
+
+  const listRoutesMatch = p.match(/^(?:list|show|my)\s+(?:hub\s+)?routes?(?:\s+(?:in|at|for|from)\s+([a-z0-9_\s-]+))?$/i);
+  if (listRoutesMatch || p === 'routes') {
+    const hub = listRoutesMatch?.[1]?.trim();
+    return runTool(S, 'list_hub_routes', hub ? { hub } : {}, res => {
+      if (!res.success) return res.message;
+      if (hub && res.data?.opened) {
+        const openedLines = res.data.opened
+          .map((r: any) => `• ${r.destName} (Lv.${r.level}): ${r.paused ? `PAUSED (${r.resetIn})` : `${r.remainingLoads}/${r.dailyLoads} left`}`)
+          .join('\n');
+        const candLines = (res.data.candidates || [])
+          .map((c: any) => `• ${c.destName} (${c.km}km) — $${c.cost.toLocaleString()}`)
+          .join('\n');
+        return `${res.message}\n\nOPENED:\n${openedLines || 'None'}\n\nAVAILABLE TO OPEN:\n${candLines || 'None'}`;
+      }
+      const lines = (res.data || []).map((s: any) =>
+        `• ${s.hub} (Tier ${s.tier}): ${s.openedCount}/${s.maxRoutes} routes${s.pausedCount > 0 ? ` (${s.pausedCount} paused)` : ''}`
+      ).join('\n');
+      return `${res.message}\n${lines}`;
+    });
+  }
+
   // --- DISPATCH, AUCTIONS & TENDERS ---
   const dispatchPairMatch = p.match(/dispatch\s+(?:job\s+)?#?(\d+)\s+(?:on|to|with)?\s*(?:truck\s+)?#?(\d+)/i);
   if (dispatchPairMatch) {

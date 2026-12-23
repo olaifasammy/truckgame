@@ -11,8 +11,10 @@ import { getRouteEnv, tripMs } from '../../systems/calc';
 import { getDailyBidDispatchQuota } from '../../domain/freight/bids/quota';
 import { SAMPLE_TENDERS } from '../../domain/logistics/network';
 import { CustomsEngine } from '../../domain/dispatch/customs';
+import { getRouteAvailability, isJobExemptFromRouteLock, RouteAvailability } from '../../domain/hubs/routes';
+import { isCityUnlockedHub } from '../../domain/hubs/hub-facility';
 
-export function renderJobDetails(j: any, why: string | null, borderInfo?: ReturnType<typeof CustomsEngine.inspectRoute>) {
+export function renderJobDetails(j: any, why: string | null, borderInfo?: ReturnType<typeof CustomsEngine.inspectRoute>, routeAvail?: RouteAvailability | null) {
   const cargo = CARGO_TYPES.find(c => c.id === j.cargoId);
   const tender = j.tenderId ? SAMPLE_TENDERS.find(t => t.id === j.tenderId) : null;
   const company = tender ? { name: tender.client } : COMPANIES.find(c => c.id === j.companyId);
@@ -126,7 +128,14 @@ export function renderJobDetails(j: any, why: string | null, borderInfo?: Return
       ${why ? `
         <div style="padding:8px 10px; background:rgba(239,68,68,0.1); border:1px solid var(--red); color:var(--red); border-radius:6px; font-size:10px; font-weight:700; margin-top:6px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
           <span>⚠ ${why}</span>
-          <button class="btn gold" style="padding:3px 8px; font-size:8px; font-weight:900;" data-act="home-take" data-id="${j.id}">RESOLVE IN DISPATCH</button>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            ${routeAvail?.required && !routeAvail.opened && routeAvail.hubId ? `
+              <button class="btn gold" style="padding:3px 8px; font-size:8px; font-weight:900;" data-act="open-hub-route-manager" data-hub-id="${routeAvail.hubId}">OPEN ROUTE IN NETWORK</button>
+            ` : routeAvail?.paused && routeAvail.canUpgrade && routeAvail.hubId ? `
+              <button class="btn gold" style="padding:3px 8px; font-size:8px; font-weight:900;" data-act="quick-upgrade-route" data-hub-id="${routeAvail.hubId}" data-dest="${j.to}">UPGRADE ROUTE (${fmt(routeAvail.upgradeCost)})</button>
+            ` : ''}
+            <button class="btn alt" style="padding:3px 8px; font-size:8px; font-weight:900;" data-act="home-take" data-id="${j.id}">RESOLVE IN DISPATCH</button>
+          </div>
         </div>
       ` : ''}
     </div>
@@ -139,6 +148,10 @@ export function renderJobCard(S: any, j: any) {
   
   const why = blocker(S, j);
   const borderInfo = CustomsEngine.inspectRoute(S, j.from, j.to);
+  const routeAvail = (S?.hubRoutes !== undefined && isCityUnlockedHub(S, j.from))
+    ? getRouteAvailability(S, j.from, j.to, j.weight || 20, j)
+    : null;
+  const isExempt = isJobExemptFromRouteLock(j);
   const isOpen = homeState.openJobId === j.id;
   const env = j.env || getRouteEnv(j.from, j.to);
   const locFrom = LOCATIONS[j.from];
@@ -206,6 +219,20 @@ export function renderJobCard(S: any, j: any) {
                   ${borderInfo.cleared ? 'Customs OK' : 'Border Pass Req (+4h / -$650)'}
                 </span>
               ` : ''}
+              ${isExempt ? `
+                <span>·</span>
+                <span style="color:var(--blu); font-weight:700;">Contract Exempt</span>
+              ` : routeAvail?.opened ? `
+                <span>·</span>
+                <span style="color:${routeAvail.paused ? 'var(--red)' : routeAvail.remainingLoads <= 1 ? 'var(--gold)' : 'var(--grn)'}; font-weight:700;">
+                  ${routeAvail.paused
+                    ? `Route Paused (${routeAvail.jobsUsed}/${routeAvail.dailyLoads} · Day ${routeAvail.resetDay} · ${routeAvail.resetInLabel})`
+                    : `Lv.${routeAvail.level} Route (${routeAvail.remainingLoads}/${routeAvail.dailyLoads} left)`}
+                </span>
+              ` : routeAvail?.required ? `
+                <span>·</span>
+                <span style="color:var(--red); font-weight:700;">Route Not Opened</span>
+              ` : ''}
             </div>
 
             ${isAuctionWon && timeLeft > 0 ? `
@@ -255,7 +282,7 @@ export function renderJobCard(S: any, j: any) {
         </div>
       </div>
 
-      ${isOpen ? renderJobDetails(j, why, borderInfo) : ''}
+      ${isOpen ? renderJobDetails(j, why, borderInfo, routeAvail) : ''}
     </div>
   `;
 }

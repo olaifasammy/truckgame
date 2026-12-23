@@ -282,3 +282,88 @@ export function buildRoadRibbonMesh(
   mesh.renderOrder = isSelected ? 4 : isDeadhead ? 2 : 3;
   return mesh;
 }
+
+/**
+ * Builds a subtle thin trade-route filament for an opened hub concession (idle baseline).
+ */
+export function buildOpenedRouteRibbonMesh(
+  curve: RoadRouteCurve,
+  routeKey: string,
+  isInterHub: boolean
+): THREE.Mesh {
+  const halfWidth = 0.0014;
+  const segments = Math.max(36, Math.min(96, Math.round(curve.arcLength * 90)));
+  const vertexCount = (segments + 1) * 2;
+  const positions = new Float32Array(vertexCount * 3);
+  const uvs = new Float32Array(vertexCount * 2);
+  const indices = new Uint16Array(segments * 6);
+
+  for (let i = 0; i <= segments; i++) {
+    const t = i / segments;
+    evaluateRoadPoint(curve, t, _pt, 0);
+
+    const eps = 0.004;
+    evaluateRoadPoint(curve, Math.max(0, t - eps), _prev, 0);
+    evaluateRoadPoint(curve, Math.min(1, t + eps), _next, 0);
+    _tan.copy(_next).sub(_prev);
+    if (_tan.lengthSq() < 1e-10) _tan.set(1, 0, 0);
+    else _tan.normalize();
+
+    _normal.copy(_pt).normalize();
+    _side.crossVectors(_tan, _normal).normalize();
+
+    const vIdx = i * 6;
+    positions[vIdx] = _pt.x - _side.x * halfWidth;
+    positions[vIdx + 1] = _pt.y - _side.y * halfWidth;
+    positions[vIdx + 2] = _pt.z - _side.z * halfWidth;
+    positions[vIdx + 3] = _pt.x + _side.x * halfWidth;
+    positions[vIdx + 4] = _pt.y + _side.y * halfWidth;
+    positions[vIdx + 5] = _pt.z + _side.z * halfWidth;
+
+    const uvIdx = i * 4;
+    uvs[uvIdx] = 0;
+    uvs[uvIdx + 1] = t;
+    uvs[uvIdx + 2] = 1;
+    uvs[uvIdx + 3] = t;
+
+    if (i < segments) {
+      const a = i * 2;
+      const b = a + 1;
+      const c = a + 2;
+      const d = a + 3;
+      const ii = i * 6;
+      indices[ii] = a;
+      indices[ii + 1] = b;
+      indices[ii + 2] = c;
+      indices[ii + 3] = b;
+      indices[ii + 4] = d;
+      indices[ii + 5] = c;
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geo.setIndex(new THREE.BufferAttribute(indices, 1));
+
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Color(isInterHub ? 0x38bdf8 : 0x94a3b8) },
+      uOpacity: { value: isInterHub ? 0.30 : 0.18 },
+      uSharpness: { value: 7.4 },
+    },
+    vertexShader: ROUTE_VERT,
+    fragmentShader: ROUTE_FRAG,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.name = `globe-concession-${routeKey}`;
+  mesh.renderOrder = 1;
+  return mesh;
+}
