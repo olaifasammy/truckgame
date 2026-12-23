@@ -4,6 +4,10 @@ import {
   CAMPUS_RIGHT,
   CAMPUS_TOP,
   CityWorldData,
+  DOCK_APRON_RECT,
+  DOCK_WAREHOUSE_RECT,
+  FLEET_LOT_AISLE_Y,
+  FLEET_LOT_RECT,
   GATE_IN_Y,
   GATE_OUT_Y,
   H_HAUL_LANES,
@@ -42,7 +46,6 @@ export function drawRealisticOcean(
   const w = maxX - minX;
   const h = maxY - minY;
 
-  // Deep open-sea bathymetry gradient (west deep ocean -> pelagic blue -> coastal sea)
   const bg = c.createLinearGradient(minX, minY, maxX, maxY);
   bg.addColorStop(0, '#0a2b3e');
   bg.addColorStop(0.42, '#11415a');
@@ -51,17 +54,15 @@ export function drawRealisticOcean(
   c.fillStyle = bg;
   c.fillRect(minX, minY, w, h);
 
-  // Submerged coastal shelf glow around the freight terminal island
   const cx = (ISLAND_LEFT + ISLAND_RIGHT) * 0.5;
   const cy = (ISLAND_TOP + ISLAND_BOTTOM) * 0.5;
-  const shelf = c.createRadialGradient(cx, cy, 120, cx, cy, 520);
+  const shelf = c.createRadialGradient(cx, cy, 160, cx, cy, 700);
   shelf.addColorStop(0, 'rgba(34, 134, 168, 0.36)');
   shelf.addColorStop(0.55, 'rgba(24, 98, 128, 0.2)');
   shelf.addColorStop(1, 'rgba(10, 43, 62, 0)');
   c.fillStyle = shelf;
   c.fillRect(minX, minY, w, h);
 
-  // Gentle foaming surf halo hugging the concrete island & harbor basin
   const surfPulse = 0.22 + 0.08 * Math.sin(now * 0.0022);
   c.save();
   roundedRect(
@@ -77,7 +78,6 @@ export function drawRealisticOcean(
   c.stroke();
   c.restore();
 
-  // Tiled multi-scale ocean swells & sunlit wave crests across the ENTIRE visible viewport
   const cellW = 96;
   const cellH = 64;
   const startGX = Math.floor(minX / cellW) * cellW - cellW;
@@ -96,7 +96,6 @@ export function drawRealisticOcean(
       const seed = Math.abs(Math.sin(ix * 12.9898 + iy * 78.233) * 43758.5453) % 1;
       const wx = gx + driftX + (seed - 0.5) * 34;
       const wy = gy + driftY + ((seed * 7) % 1) * 28;
-      // Skip interior of island concrete deck
       if (wx > ISLAND_LEFT + 14 && wx < ISLAND_RIGHT - 10 && wy > ISLAND_TOP + 10 && wy < ISLAND_BOTTOM - 10) {
         continue;
       }
@@ -139,19 +138,17 @@ function drawBreakwaterJetties(c: CanvasRenderingContext2D) {
     c.stroke();
     c.restore();
   };
-  drawJetty(64, 304, 12, 354);
-  drawJetty(64, 956, 12, 882);
+  drawJetty(64, 286, 12, 336);
+  drawJetty(64, 1244, 12, 1170);
 }
 
 function drawTerminalIslandBase(c: CanvasRenderingContext2D) {
-  // Island drop shadow in water
   c.save();
   roundedRect(c, ISLAND_LEFT + 4, ISLAND_TOP + 6, ISLAND_RIGHT - ISLAND_LEFT, ISLAND_BOTTOM - ISLAND_TOP, 18);
   c.fillStyle = 'rgba(6, 20, 32, 0.38)';
   c.fill();
   c.restore();
 
-  // Continuous reinforced concrete terminal deck + east highway embankment
   c.save();
   c.beginPath();
   c.moveTo(ISLAND_LEFT + 16, ISLAND_TOP);
@@ -161,10 +158,10 @@ function drawTerminalIslandBase(c: CanvasRenderingContext2D) {
   c.quadraticCurveTo(ISLAND_RIGHT, ISLAND_BOTTOM, ISLAND_RIGHT - 12, ISLAND_BOTTOM);
   c.lineTo(ISLAND_LEFT + 16, ISLAND_BOTTOM);
   c.quadraticCurveTo(ISLAND_LEFT, ISLAND_BOTTOM, ISLAND_LEFT, ISLAND_BOTTOM - 16);
-  c.lineTo(ISLAND_LEFT, 888);
-  c.lineTo(80, 864);
-  c.lineTo(80, 410);
-  c.lineTo(ISLAND_LEFT, 390);
+  c.lineTo(ISLAND_LEFT, 1110);
+  c.lineTo(80, 1086);
+  c.lineTo(80, 404);
+  c.lineTo(ISLAND_LEFT, 384);
   c.lineTo(ISLAND_LEFT, ISLAND_TOP + 16);
   c.quadraticCurveTo(ISLAND_LEFT, ISLAND_TOP, ISLAND_LEFT + 16, ISLAND_TOP);
   c.closePath();
@@ -180,7 +177,6 @@ function drawTerminalIslandBase(c: CanvasRenderingContext2D) {
   c.lineWidth = 3;
   c.stroke();
 
-  // Concrete slab expansion seams inside compound
   c.clip();
   c.strokeStyle = 'rgba(71, 85, 105, 0.14)';
   c.lineWidth = 0.8;
@@ -197,12 +193,11 @@ function drawTerminalIslandBase(c: CanvasRenderingContext2D) {
     c.stroke();
   }
 
-  // Natural highway shoulder embankment outside the east compound fence
+  // Natural green highway embankment shoulder outside east compound fence
   c.fillStyle = '#6f8567';
   c.fillRect(CAMPUS_RIGHT + 2, ISLAND_TOP, ISLAND_RIGHT - CAMPUS_RIGHT, ISLAND_BOTTOM - ISLAND_TOP);
   c.restore();
 
-  // Port buffer aprons (NW & SW)
   const drawPortApronPad = (x: number, y: number, w: number, h: number) => {
     c.save();
     roundedRect(c, x, y, w, h, 4);
@@ -221,24 +216,24 @@ function drawTerminalIslandBase(c: CanvasRenderingContext2D) {
     }
     c.restore();
   };
-  drawPortApronPad(64, 312, 38, 72);
-  drawPortApronPad(64, 888, 38, 72);
+  drawPortApronPad(64, 294, 38, 78);
+  drawPortApronPad(64, 1140, 38, 92);
 }
 
 function drawPortQuayDetails(c: CanvasRenderingContext2D) {
   c.save();
   c.fillStyle = '#6f7985';
-  c.fillRect(76, 402, 15, 466);
+  c.fillRect(76, 404, 15, 682);
   c.fillStyle = '#eab308';
-  c.fillRect(76, 404, 2.5, 462);
+  c.fillRect(76, 406, 2.5, 678);
 
   c.fillStyle = 'rgba(0,0,0,0.22)';
-  c.fillRect(89, 412, 16, 78);
+  c.fillRect(89, 418, 16, 86);
   c.fillStyle = '#334155';
-  c.fillRect(86, 410, 17, 78);
+  c.fillRect(86, 416, 17, 86);
   c.strokeStyle = '#475569';
   c.lineWidth = 1;
-  for (let y = 415; y < 484; y += 6) {
+  for (let y = 421; y < 498; y += 6) {
     c.beginPath();
     c.moveTo(87, y);
     c.lineTo(102, y);
@@ -248,15 +243,15 @@ function drawPortQuayDetails(c: CanvasRenderingContext2D) {
   const stackCols: ReadonlyArray<string> = [
     '#0284c7', '#1d4ed8', '#eab308', '#ea580c', '#dc2626', '#059669', '#0ea5e9', '#ef4444',
   ];
-  for (let r = 0; r < 11; r++) {
+  for (let r = 0; r < 15; r++) {
     c.fillStyle = stackCols[r % stackCols.length];
-    c.fillRect(86, 498 + r * 14, 16, 11);
+    c.fillRect(86, 514 + r * 14, 16, 11);
     c.strokeStyle = 'rgba(255,255,255,0.28)';
     c.lineWidth = 0.6;
-    c.strokeRect(86, 498 + r * 14, 16, 11);
+    c.strokeRect(86, 514 + r * 14, 16, 11);
   }
 
-  for (const sy of [706, 756, 806]) {
+  for (const sy of [782, 838, 894, 950]) {
     const sx = 93;
     c.fillStyle = 'rgba(0,0,0,0.24)';
     c.beginPath();
@@ -284,34 +279,27 @@ function drawPortQuayDetails(c: CanvasRenderingContext2D) {
 function drawHaulwaysAndGates(c: CanvasRenderingContext2D) {
   c.save();
 
-  // Straight 90-degree perpendicular gate access roads between East Highway and Compound Gates
   const hwWestEdge = HW_CENTER_X - HW_WIDTH / 2;
   const drawStraightGateRoad = (gy: number) => {
-    // Concrete shoulder curb
     c.fillStyle = '#9aa4b0';
-    c.fillRect(RING_RIGHT, gy - 11, hwWestEdge - RING_RIGHT + 2, 22);
-    // Perpendicular asphalt access road
+    c.fillRect(RING_RIGHT, gy - 14, hwWestEdge - RING_RIGHT + 2, 28);
     c.fillStyle = '#363b42';
-    c.fillRect(RING_RIGHT, gy - 8, hwWestEdge - RING_RIGHT + 4, 16);
-    // Clean highway junction merge shoulder pocket (straight along highway edge)
-    c.fillRect(hwWestEdge - 4, gy - 14, 6, 28);
-    // Yellow dashed center divider
+    c.fillRect(RING_RIGHT, gy - 10, hwWestEdge - RING_RIGHT + 4, 20);
+    c.fillRect(hwWestEdge - 4, gy - 16, 6, 32);
     c.strokeStyle = 'rgba(250, 204, 21, 0.78)';
-    c.lineWidth = 1.1;
+    c.lineWidth = 1.2;
     c.setLineDash([4, 4]);
     c.beginPath();
     c.moveTo(RING_RIGHT + 4, gy);
     c.lineTo(hwWestEdge - 2, gy);
     c.stroke();
     c.setLineDash([]);
-    // Crisp white highway yield line at junction
-    c.fillStyle = 'rgba(248, 250, 252, 0.75)';
-    c.fillRect(hwWestEdge - 3, gy - 8, 2, 16);
+    c.fillStyle = 'rgba(248, 250, 252, 0.78)';
+    c.fillRect(hwWestEdge - 3, gy - 10, 2, 20);
   };
   drawStraightGateRoad(GATE_IN_Y);
   drawStraightGateRoad(GATE_OUT_Y);
 
-  // Concrete curbs around internal compound haulways
   c.fillStyle = '#aeb6bf';
   for (const hy of H_HAUL_LANES) {
     c.fillRect(
@@ -330,7 +318,6 @@ function drawHaulwaysAndGates(c: CanvasRenderingContext2D) {
     );
   }
 
-  // Internal heavy-duty asphalt truck haulways (continuous across the whole compound!)
   c.fillStyle = '#363b42';
   for (const hy of H_HAUL_LANES) {
     c.fillRect(
@@ -349,62 +336,66 @@ function drawHaulwaysAndGates(c: CanvasRenderingContext2D) {
     );
   }
 
-  // Amber industrial haulway centerlines
   c.strokeStyle = 'rgba(250, 204, 21, 0.72)';
-  c.lineWidth = 1.2;
+  c.lineWidth = 1.25;
   c.setLineDash([8, 6]);
   for (const hy of H_HAUL_LANES) {
     c.beginPath();
-    c.moveTo(RING_LEFT + 10, hy);
-    c.lineTo(RING_RIGHT - 10, hy);
+    c.moveTo(RING_LEFT + 12, hy);
+    c.lineTo(RING_RIGHT - 12, hy);
     c.stroke();
   }
   for (const vx of V_HAUL_LANES) {
     c.beginPath();
-    c.moveTo(vx, RING_TOP + 10);
-    c.lineTo(vx, RING_BOTTOM - 10);
+    c.moveTo(vx, RING_TOP + 12);
+    c.lineTo(vx, RING_BOTTOM - 12);
     c.stroke();
   }
   c.setLineDash([]);
 
-  // Yellow yard-yield stop bars at internal haulway junctions
-  c.fillStyle = 'rgba(250, 204, 21, 0.76)';
+  // Yield stop bars at major haulway junctions
+  c.fillStyle = 'rgba(250, 204, 21, 0.74)';
   for (const vx of V_HAUL_LANES) {
     for (const hy of H_HAUL_LANES) {
-      c.fillRect(vx - 7, hy - HAUL_H_WIDTH / 2 - 2, 14, 2);
-      c.fillRect(vx - 7, hy + HAUL_H_WIDTH / 2, 14, 2);
+      c.fillRect(vx - 9, hy - HAUL_H_WIDTH / 2 - 2, 18, 2);
+      c.fillRect(vx - 9, hy + HAUL_H_WIDTH / 2, 18, 2);
     }
   }
 
-  // Directional truck lane arrows inside the compound
+  // Directional arrows (right-hand drive!)
   c.fillStyle = 'rgba(241, 245, 249, 0.56)';
-  const drawArrow = (x: number, y: number, dir: 'U' | 'D') => {
+  const drawArrow = (x: number, y: number, ang: number) => {
     c.save();
     c.translate(x, y);
-    c.rotate(dir === 'U' ? -Math.PI / 2 : Math.PI / 2);
+    c.rotate(ang);
     c.beginPath();
-    c.moveTo(4, 0);
-    c.lineTo(-2, -3);
+    c.moveTo(4.2, 0);
+    c.lineTo(-2, -3.2);
     c.lineTo(-2, -1);
     c.lineTo(-5, -1);
     c.lineTo(-5, 1);
     c.lineTo(-2, 1);
-    c.lineTo(-2, 3);
+    c.lineTo(-2, 3.2);
     c.closePath();
     c.fill();
     c.restore();
   };
-  for (const vy of [388, 566, 758, 904]) {
+  for (const vy of [372, 570, 790, 1020, 1170]) {
     for (const vx of V_HAUL_LANES) {
-      drawArrow(vx - 5, vy, 'U');
-      drawArrow(vx + 5, vy + 18, 'D');
+      drawArrow(vx - 6.5, vy + 18, Math.PI / 2); // Southbound lane (West side of road? Let's match right-hand traffic: N is +x, S is -x)
+      drawArrow(vx + 6.5, vy, -Math.PI / 2);
     }
   }
+  for (const hx of [214, 434]) {
+    drawArrow(hx, H_HAUL_LANES[1] + 6.5, 0);
+    drawArrow(hx + 22, H_HAUL_LANES[1] - 6.5, Math.PI);
+    drawArrow(hx, H_HAUL_LANES[3] + 6.5, 0);
+    drawArrow(hx + 22, H_HAUL_LANES[3] - 6.5, Math.PI);
+  }
 
-  // Solid Compound Perimeter Security Wall & Fence (broken ONLY at East Security Gates!)
+  // Perimeter security fence
   c.strokeStyle = '#334155';
-  c.lineWidth = 2.6;
-  // Top, Left, Bottom walls
+  c.lineWidth = 2.8;
   c.beginPath();
   c.moveTo(CAMPUS_RIGHT, CAMPUS_TOP);
   c.lineTo(CAMPUS_LEFT, CAMPUS_TOP);
@@ -412,11 +403,10 @@ function drawHaulwaysAndGates(c: CanvasRenderingContext2D) {
   c.lineTo(CAMPUS_RIGHT, CAMPUS_BOTTOM);
   c.stroke();
 
-  // East wall with clean gate openings around GATE_IN_Y & GATE_OUT_Y
   const eastSegs: ReadonlyArray<[number, number]> = [
-    [CAMPUS_TOP, GATE_IN_Y - 14],
-    [GATE_IN_Y + 14, GATE_OUT_Y - 14],
-    [GATE_OUT_Y + 14, CAMPUS_BOTTOM],
+    [CAMPUS_TOP, GATE_IN_Y - 16],
+    [GATE_IN_Y + 16, GATE_OUT_Y - 16],
+    [GATE_OUT_Y + 16, CAMPUS_BOTTOM],
   ];
   for (const [y1, y2] of eastSegs) {
     c.beginPath();
@@ -425,7 +415,6 @@ function drawHaulwaysAndGates(c: CanvasRenderingContext2D) {
     c.stroke();
   }
 
-  // Yellow security fence posts along compound boundary
   c.fillStyle = '#facc15';
   for (let fx = CAMPUS_LEFT; fx <= CAMPUS_RIGHT; fx += 24) {
     c.fillRect(fx - 1, CAMPUS_TOP - 1, 2, 2);
@@ -433,52 +422,46 @@ function drawHaulwaysAndGates(c: CanvasRenderingContext2D) {
   }
   for (let fy = CAMPUS_TOP; fy <= CAMPUS_BOTTOM; fy += 24) {
     c.fillRect(CAMPUS_LEFT - 1, fy - 1, 2, 2);
-    const inGateGap = Math.abs(fy - GATE_IN_Y) < 14 || Math.abs(fy - GATE_OUT_Y) < 14;
+    const inGateGap = Math.abs(fy - GATE_IN_Y) < 16 || Math.abs(fy - GATE_OUT_Y) < 16;
     if (!inGateGap) c.fillRect(CAMPUS_RIGHT - 1, fy - 1, 2, 2);
   }
 
-  // Realistic East Security Gatehouses, Boom Arms & CAT Weighbridge Scale Platforms
   const drawSecurityGate = (gy: number, label: string, isInbound: boolean) => {
     const gx = CAMPUS_RIGHT;
-    // Weighbridge scale pad just inside/at the gate
     c.fillStyle = '#1e293b';
-    roundedRect(c, gx - 26, gy - 9, 32, 18, 2);
+    roundedRect(c, gx - 16, gy - 11, 30, 22, 2);
     c.fill();
     c.strokeStyle = '#facc15';
     c.lineWidth = 1.1;
     c.stroke();
 
-    // Scale deck plates
     c.fillStyle = '#475569';
-    c.fillRect(gx - 23, gy - 6, 12, 12);
-    c.fillRect(gx - 9, gy - 6, 12, 12);
+    c.fillRect(gx - 13, gy - 8, 11, 16);
+    c.fillRect(gx + 0, gy - 8, 11, 16);
 
-    // Guardhouse booth beside the lane
     c.fillStyle = '#f8fafc';
-    c.fillRect(gx - 12, gy - 18, 16, 8);
+    c.fillRect(gx - 8, gy - 20, 16, 8);
     c.fillStyle = isInbound ? '#22c55e' : '#38bdf8';
-    c.fillRect(gx - 10, gy - 16, 12, 3);
+    c.fillRect(gx - 6, gy - 18, 12, 3);
 
-    // Gate pillar lights & striped barrier housing
     c.fillStyle = '#facc15';
-    c.fillRect(gx - 2, gy - 12, 4, 4);
-    c.fillRect(gx - 2, gy + 8, 4, 4);
+    c.fillRect(gx - 2, gy - 14, 4, 4);
+    c.fillRect(gx - 2, gy + 10, 4, 4);
 
-    // Gate label badge on apron
-    c.fillStyle = 'rgba(248, 250, 252, 0.85)';
+    c.fillStyle = 'rgba(248, 250, 252, 0.9)';
     c.font = 'bold 5.5px sans-serif';
     c.textAlign = 'center';
-    c.fillText(label, gx - 12, gy + 18);
+    c.fillText(label, gx - 1, gy + 20);
   };
   drawSecurityGate(GATE_IN_Y, 'INBOUND GATE', true);
   drawSecurityGate(GATE_OUT_Y, 'OUTBOUND SCALE', false);
 
-  // West Ro-Ro Port Transfer Gate between Freight Quay & Compound
+  // West Ro-Ro Port Transfer Gate
   c.fillStyle = '#1e293b';
-  c.fillRect(CAMPUS_LEFT - 6, 526, 12, 28);
+  c.fillRect(CAMPUS_LEFT - 6, 560, 12, 32);
   c.fillStyle = '#facc15';
-  c.fillRect(CAMPUS_LEFT - 3, 526, 6, 3);
-  c.fillRect(CAMPUS_LEFT - 3, 551, 6, 3);
+  c.fillRect(CAMPUS_LEFT - 3, 560, 6, 3);
+  c.fillRect(CAMPUS_LEFT - 3, 589, 6, 3);
 
   c.restore();
 }
@@ -490,23 +473,18 @@ export function drawInfiniteEastHighway(c: CanvasRenderingContext2D, minY: numbe
   const totalH = yEnd - yStart;
 
   c.save();
-
-  // Viaduct drop shadow on water & embankment
   c.fillStyle = 'rgba(6, 18, 28, 0.36)';
   c.fillRect(x - 4, yStart, HW_WIDTH + 8, totalH);
 
-  // Concrete highway side guardrails
   c.fillStyle = '#d8dee4';
   c.fillRect(x - 3, yStart, HW_WIDTH + 6, totalH);
   c.fillStyle = '#7c8794';
   c.fillRect(x - 1, yStart, 2, totalH);
   c.fillRect(x + HW_WIDTH - 1, yStart, 2, totalH);
 
-  // Continuous 4-lane asphalt interstate highway
   c.fillStyle = '#363b42';
   c.fillRect(x, yStart, HW_WIDTH, totalH);
 
-  // Subtle repeating concrete bridge expansion joints & piers over water
   for (let by = yStart; by <= yEnd; by += 100) {
     if (by < ISLAND_TOP || by > ISLAND_BOTTOM) {
       c.fillStyle = 'rgba(148, 163, 184, 0.32)';
@@ -514,13 +492,11 @@ export function drawInfiniteEastHighway(c: CanvasRenderingContext2D, minY: numbe
     }
   }
 
-  // Open junction throat markings at the two straight gate roads (west edge only)
   for (const gy of [GATE_IN_Y, GATE_OUT_Y]) {
     c.fillStyle = '#363b42';
-    c.fillRect(x - 4, gy - 8, 6, 16);
+    c.fillRect(x - 4, gy - 10, 6, 20);
   }
 
-  // White dashed lane dividers
   c.strokeStyle = 'rgba(241, 245, 249, 0.82)';
   c.lineWidth = 1.4;
   c.setLineDash([10, 9]);
@@ -532,7 +508,6 @@ export function drawInfiniteEastHighway(c: CanvasRenderingContext2D, minY: numbe
   c.stroke();
   c.setLineDash([]);
 
-  // Center golden jersey median barrier
   c.fillStyle = '#eab308';
   c.fillRect(HW_CENTER_X - 2.4, yStart, 4.8, totalH);
   c.fillStyle = '#64748b';
@@ -571,14 +546,14 @@ function drawYardApronStalls(
   stallW: number,
   stallH: number,
   stripeColor: string,
-  concretePad = false
+  opts?: { concretePad?: boolean; label?: boolean }
 ) {
   c.save();
   for (const st of stalls) {
     c.save();
     c.translate(st.cx, st.cy);
     c.rotate(st.angle);
-    if (concretePad) {
+    if (opts?.concretePad) {
       c.fillStyle = '#cbd5e1';
       c.fillRect(stallW * 0.14, -stallH * 0.42, 5, stallH * 0.84);
     }
@@ -591,6 +566,14 @@ function drawYardApronStalls(
     c.lineTo(-stallW / 2, stallH / 2);
     c.stroke();
     c.restore();
+
+    if (opts?.label) {
+      c.fillStyle = 'rgba(226, 232, 240, 0.36)';
+      c.font = 'bold 4.4px sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(st.id.replace('P-', ''), st.cx, st.cy);
+    }
   }
   c.restore();
 }
@@ -626,142 +609,138 @@ function drawHqCompoundFacilities(c: CanvasRenderingContext2D, world: CityWorldD
   };
 
   // ================= ROW 1: COMMAND, DOT INSPECTION & DISPATCH =================
-  // 1. North-West (CITY_HALL -> Corporate Permits & VIP Tender Annex)
-  padZone(136, 322, 128, 132, '#96a0ab', '#64748b');
-  drawShadowBox(c, 150, 332, 82, 86, '#334155', '#38bdf8', 4);
+  padZone(146, 302, 134, 144, '#96a0ab', '#64748b');
+  drawShadowBox(c, 160, 314, 88, 92, '#334155', '#38bdf8', 4);
   c.fillStyle = '#475569';
-  roundedRect(c, 157, 340, 68, 70, 3);
+  roundedRect(c, 168, 322, 72, 76, 3);
   c.fill();
   c.fillStyle = '#0ea5e9';
-  roundedRect(c, 174, 356, 34, 38, 2);
+  roundedRect(c, 186, 340, 36, 40, 2);
   c.fill();
-  // Visitor apron bays
   c.fillStyle = '#475569';
-  roundedRect(c, 238, 336, 20, 64, 2);
+  roundedRect(c, 256, 318, 19, 66, 2);
   c.fill();
-  // Flagpole plaza
   c.fillStyle = '#64748b';
-  roundedRect(c, 150, 424, 108, 20, 2);
+  roundedRect(c, 160, 414, 112, 22, 2);
   c.fill();
-  for (const fx of [172, 194, 216]) {
+  for (const fx of [184, 210, 236]) {
     c.fillStyle = '#f8fafc';
     c.beginPath();
-    c.arc(fx, 434, 2.5, 0, Math.PI * 2);
+    c.arc(fx, 425, 2.6, 0, Math.PI * 2);
     c.fill();
   }
 
-  // 2. North-Central (GOVERNMENT -> DOT Inspection & Axle Scale Bay)
-  padZone(292, 322, 66, 132, '#8d97a3', '#64748b');
+  padZone(320, 302, 108, 144, '#8d97a3', '#64748b');
   c.fillStyle = '#334155';
-  roundedRect(c, 298, 330, 22, 114, 2);
+  roundedRect(c, 330, 314, 28, 120, 2);
   c.fill();
-  drawShadowBox(c, 295, 354, 28, 58, '#475569', '#a855f7', 3);
+  drawShadowBox(c, 326, 344, 36, 62, '#475569', '#a855f7', 3);
   c.fillStyle = '#facc15';
-  c.fillRect(300, 338, 18, 2.5);
-  c.fillRect(300, 430, 18, 2.5);
-  drawShadowBox(c, 326, 340, 26, 98, '#475569', '#8b5cf6', 4);
+  c.fillRect(334, 322, 20, 2.5);
+  c.fillRect(334, 422, 20, 2.5);
+  drawShadowBox(c, 372, 320, 46, 108, '#475569', '#8b5cf6', 4);
   c.fillStyle = '#64748b';
-  roundedRect(c, 330, 348, 18, 82, 2);
+  roundedRect(c, 378, 328, 34, 92, 2);
   c.fill();
 
-  // 3. North-East (DISPATCH_HUB -> Central Dispatch & Yard Control Tower)
-  padZone(364, 322, 56, 132, '#96a0ab', '#22c55e');
-  drawShadowBox(c, 370, 332, 44, 62, '#1e293b', '#22c55e', 4);
+  padZone(440, 302, 114, 144, '#96a0ab', '#22c55e');
+  drawShadowBox(c, 452, 314, 90, 74, '#1e293b', '#22c55e', 4);
   c.fillStyle = '#334155';
-  roundedRect(c, 374, 338, 36, 50, 2);
+  roundedRect(c, 458, 320, 78, 62, 2);
   c.fill();
-  const towerG = c.createRadialGradient(390, 360, 2, 392, 363, 13);
+  const towerG = c.createRadialGradient(495, 348, 3, 497, 351, 18);
   towerG.addColorStop(0, '#bae6fd');
   towerG.addColorStop(0.65, '#0284c7');
   towerG.addColorStop(1, '#0f172a');
   c.fillStyle = towerG;
   c.beginPath();
-  c.arc(392, 363, 11, 0, Math.PI * 2);
+  c.arc(497, 351, 16, 0, Math.PI * 2);
   c.fill();
   c.strokeStyle = '#22c55e';
-  c.lineWidth = 1.3;
+  c.lineWidth = 1.4;
   c.stroke();
   c.fillStyle = '#475569';
-  roundedRect(c, 370, 404, 44, 38, 3);
+  roundedRect(c, 452, 398, 90, 38, 3);
   c.fill();
 
-  // ================= ROW 2: HQ COMMAND, CROSS-DOCK DOORS & FUEL =================
-  // 4. Mid-West (COMPANY_HQ -> Executive Command + 4-Bay Cross-Dock Terminal with Doors)
-  padZone(136, 486, 128, 164, '#929ca8', '#facc15');
-  // Wide Concrete Backup & Maneuvering Apron (east side of warehouse, open to central spine road!)
+  // ================= ROW 2: HQ COMMAND, 6-BAY CROSS-DOCK & FUEL =================
+  padZone(146, 486, 134, 172, '#929ca8', '#facc15');
+  // Wide Concrete Backup & Maneuvering Apron (open directly to Central Spine x=300!)
   c.fillStyle = '#475569';
-  roundedRect(c, 198, 494, 62, 86, 2);
+  roundedRect(c, DOCK_APRON_RECT.x, DOCK_APRON_RECT.y, DOCK_APRON_RECT.w, DOCK_APRON_RECT.h, 2);
   c.fill();
-  // Backup stall alignment stripes + dock concrete bumper pads
-  drawYardApronStalls(c, world.dockBays, 28, 14, 'rgba(250, 204, 21, 0.78)', true);
+  drawYardApronStalls(c, world.dockBays, 38, 15, 'rgba(250, 204, 21, 0.72)', { concretePad: true });
 
-  // Main Corrugated Cross-Dock Warehouse Building (x: 146..198, y: 494..578)
-  drawShadowBox(c, 146, 494, 52, 84, '#4b5563', '#cbd5e1', 3);
+  // Corrugated Cross-Dock Warehouse Building
+  const dw = DOCK_WAREHOUSE_RECT;
+  drawShadowBox(c, dw.x, dw.y, dw.w, dw.h, '#4b5563', '#cbd5e1', 3);
   c.fillStyle = '#64748b';
   for (let i = 0; i < 4; i++) {
-    c.fillRect(150 + i * 10, 499, 7, 74);
+    c.fillRect(dw.x + 4 + i * 11, dw.y + 5, 8, dw.h - 10);
   }
-  // Distinct Roll-Up Overhead Dock Doors (01..04) along the east wall (x = 195..200)
+  c.fillStyle = 'rgba(226, 232, 240, 0.48)';
+  c.save();
+  c.translate(dw.x + 25, dw.y + dw.h / 2);
+  c.rotate(-Math.PI / 2);
+  c.font = 'bold 7px sans-serif';
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.fillText('CROSS-DOCK TERMINAL', 0, 0);
+  c.restore();
+
+  // 6 Distinct Roll-Up Overhead Dock Doors (01..06)
   for (let i = 0; i < world.dockBays.length; i++) {
     const bay = world.dockBays[i];
-    // Concrete dock door recess + dark rubber dock seal
     c.fillStyle = '#0f172a';
-    c.fillRect(195, bay.cy - 5.5, 4.5, 11);
-    // Corrugated roll-up door shutter
+    c.fillRect(dw.x + dw.w - 3, bay.cy - 6, 4.5, 12);
     c.fillStyle = '#e2e8f0';
-    c.fillRect(193, bay.cy - 4.5, 3, 9);
-    // Yellow dock bumpers flanking door
+    c.fillRect(dw.x + dw.w - 5, bay.cy - 5, 3, 10);
     c.fillStyle = '#facc15';
-    c.fillRect(197, bay.cy - 6.5, 2.5, 2);
-    c.fillRect(197, bay.cy + 4.5, 2.5, 2);
-    // Dock number paint on apron
-    c.fillStyle = 'rgba(248, 250, 252, 0.75)';
-    c.font = 'bold 5px sans-serif';
+    c.fillRect(dw.x + dw.w - 1, bay.cy - 7, 2.5, 2);
+    c.fillRect(dw.x + dw.w - 1, bay.cy + 5, 2.5, 2);
+    c.fillStyle = 'rgba(248, 250, 252, 0.72)';
+    c.font = 'bold 4.8px sans-serif';
     c.textAlign = 'center';
-    c.fillText(`0${i + 1}`, 234, bay.cy + 1.5);
+    c.fillText(`0${i + 1}`, bay.cx + 28, bay.cy + 1.5);
   }
 
   // Executive HQ Glass Command Wing + Rooftop Helipad
-  drawShadowBox(c, 150, 584, 56, 58, '#1e3a5f', '#facc15', 4);
-  c.fillStyle = '#2b547e';
-  roundedRect(c, 155, 590, 46, 46, 2);
-  c.fill();
+  drawShadowBox(c, 150, 616, 48, 38, '#1e3a5f', '#facc15', 4);
   c.strokeStyle = '#facc15';
-  c.lineWidth = 1.4;
+  c.lineWidth = 1.3;
   c.beginPath();
-  c.arc(178, 613, 9.5, 0, Math.PI * 2);
+  c.arc(174, 635, 9, 0, Math.PI * 2);
   c.stroke();
   c.fillStyle = '#facc15';
-  c.font = 'bold 10px sans-serif';
+  c.font = 'bold 9.5px sans-serif';
   c.textAlign = 'center';
   c.textBaseline = 'middle';
-  c.fillText('H', 178, 613.5);
-  // Gate Dispatch & Manifest Office
-  drawShadowBox(c, 214, 594, 42, 46, '#e2e8f0', '#94a3b8', 3);
+  c.fillText('H', 174, 635.5);
+  drawShadowBox(c, 210, 620, 62, 32, '#e2e8f0', '#94a3b8', 3);
 
-  // 5. Mid-Central (BANK -> Fleet Finance, Leasing & Risk Pavilion)
-  padZone(292, 486, 66, 164, '#99a3ae', '#10b981');
-  drawShadowBox(c, 298, 502, 38, 102, '#064e3b', '#10b981', 4);
+  // Mid-Central (BANK)
+  padZone(320, 486, 108, 172, '#99a3ae', '#10b981');
+  drawShadowBox(c, 330, 502, 68, 114, '#064e3b', '#10b981', 4);
   c.fillStyle = '#047857';
-  roundedRect(c, 303, 511, 28, 84, 3);
+  roundedRect(c, 337, 512, 54, 94, 3);
   c.fill();
   c.fillStyle = '#0d9488';
-  roundedRect(c, 309, 520, 16, 66, 2);
+  roundedRect(c, 347, 524, 34, 70, 2);
   c.fill();
   c.strokeStyle = 'rgba(167, 243, 208, 0.35)';
-  c.lineWidth = 3.5;
+  c.lineWidth = 4;
   c.beginPath();
-  c.moveTo(301, 560);
-  c.lineTo(333, 518);
+  c.moveTo(334, 576);
+  c.lineTo(392, 520);
   c.stroke();
   c.fillStyle = '#475569';
-  roundedRect(c, 340, 536, 14, 86, 2);
+  roundedRect(c, 405, 536, 18, 86, 2);
   c.fill();
 
-  // 6. Mid-East (UNPINNED Diesel & DEF Fuel Terminal + Fleet Wash)
-  padZone(364, 486, 56, 164, '#8f99a5', '#f97316');
+  // Mid-East (Diesel & DEF Fuel Terminal + Fleet Wash)
+  padZone(440, 486, 114, 172, '#8f99a5', '#f97316');
   c.fillStyle = '#64748b';
-  roundedRect(c, 368, 494, 48, 78, 3);
+  roundedRect(c, 448, 496, 98, 86, 3);
   c.fill();
   c.strokeStyle = '#f97316';
   c.lineWidth = 1.2;
@@ -784,120 +763,145 @@ function drawHqCompoundFacilities(c: CanvasRenderingContext2D, world: CityWorldD
     c.stroke();
     c.fillStyle = '#f97316';
     c.beginPath();
-    c.arc(tx, ty, 2, 0, Math.PI * 2);
+    c.arc(tx, ty, 2.2, 0, Math.PI * 2);
     c.fill();
   };
-  drawFuelTank(382, 518, 9.8);
-  drawFuelTank(403, 518, 9.8);
-  drawFuelTank(392, 548, 10.5);
+  drawFuelTank(476, 526, 13);
+  drawFuelTank(516, 526, 13);
+  drawFuelTank(496, 560, 14);
 
   c.fillStyle = '#3f4752';
-  roundedRect(c, 368, 580, 48, 62, 2);
+  roundedRect(c, 448, 592, 98, 58, 2);
   c.fill();
-  drawShadowBox(c, 371, 586, 20, 48, '#f8fafc', '#f97316', 2);
+  drawShadowBox(c, 456, 600, 38, 42, '#f8fafc', '#f97316', 2);
   c.fillStyle = '#f97316';
-  c.fillRect(373, 608, 16, 3);
-  drawShadowBox(c, 395, 586, 18, 48, '#475569', '#38bdf8', 2);
+  c.fillRect(460, 620, 30, 3);
+  drawShadowBox(c, 502, 600, 36, 42, '#475569', '#38bdf8', 2);
 
   // ================= ROW 3: MAINTENANCE, FLEET SALES & TRAILER YARD =================
-  // 7. South-West (SPARE_PARTS -> Maintenance Garage & OEM Parts Receiving Doors)
-  padZone(136, 682, 128, 160, '#909aa6', '#f59e0b');
-  drawShadowBox(c, 146, 692, 80, 86, '#475569', '#f59e0b', 3);
-  for (let i = 0; i < 7; i++) {
+  padZone(146, 698, 134, 184, '#909aa6', '#f59e0b');
+  drawShadowBox(c, 156, 708, 114, 96, '#475569', '#f59e0b', 3);
+  for (let i = 0; i < 9; i++) {
     c.fillStyle = i % 2 === 0 ? '#64748b' : '#334155';
-    c.fillRect(152 + i * 10, 697, 7, 76);
+    c.fillRect(162 + i * 11.5, 714, 8, 84);
   }
-  // 3 Overhead Garage Bay Doors along south edge of repair shop (y = 776)
-  for (const bx of [196, 216, 236]) {
-    if (bx <= 220) {
-      c.fillStyle = '#0f172a';
-      c.fillRect(bx - 6, 775, 12, 4);
-      c.fillStyle = '#facc15';
-      c.fillRect(bx - 7, 776, 2, 3);
-      c.fillRect(bx + 5, 776, 2, 3);
-    }
+  // 4 Overhead Garage Bay Doors along south edge (y=802)
+  for (const bx of [170, 198, 226, 254]) {
+    c.fillStyle = '#0f172a';
+    c.fillRect(bx - 7, 801, 14, 4);
+    c.fillStyle = '#facc15';
+    c.fillRect(bx - 8.5, 802, 2, 3);
+    c.fillRect(bx + 6.5, 802, 2, 3);
   }
-  // Tire rack & OEM parts crates
-  c.fillStyle = '#f97316';
-  roundedRect(c, 234, 702, 22, 24, 2);
-  c.fill();
-  roundedRect(c, 234, 732, 22, 24, 2);
-  c.fill();
-  c.fillStyle = '#0f172a';
-  for (let ty = 762; ty <= 774; ty += 5) {
-    c.fillRect(235, ty, 20, 3.2);
-  }
-  // Service Apron Stalls (S-01..S-03)
   c.fillStyle = '#3f4752';
-  roundedRect(c, 182, 790, 74, 44, 3);
+  roundedRect(c, 154, 818, 118, 58, 3);
   c.fill();
-  drawYardApronStalls(c, world.serviceBays, 26, 14, 'rgba(245, 158, 11, 0.78)');
+  drawYardApronStalls(c, world.serviceBays, 38, 16, 'rgba(245, 158, 11, 0.78)');
 
-  // 8. South-Central (DEALERSHIP -> Fleet Sales & New Tractor Delivery Pad)
-  padZone(292, 682, 66, 160, '#98a2ad', '#38bdf8');
-  drawShadowBox(c, 298, 694, 54, 86, '#1e3a5f', '#38bdf8', 4);
+  padZone(320, 698, 108, 184, '#98a2ad', '#38bdf8');
+  drawShadowBox(c, 328, 710, 92, 96, '#1e3a5f', '#38bdf8', 4);
   c.fillStyle = '#2d5a88';
-  roundedRect(c, 303, 702, 44, 70, 2);
+  roundedRect(c, 336, 718, 76, 80, 2);
   c.fill();
   c.strokeStyle = 'rgba(186, 230, 253, 0.42)';
-  c.lineWidth = 3.5;
+  c.lineWidth = 4;
   c.beginPath();
-  c.moveTo(301, 744);
-  c.lineTo(345, 702);
+  c.moveTo(334, 766);
+  c.lineTo(410, 718);
   c.stroke();
   c.fillStyle = '#475569';
-  roundedRect(c, 294, 790, 62, 44, 3);
+  roundedRect(c, 328, 818, 92, 58, 3);
   c.fill();
-  drawYardApronStalls(c, world.showroomStalls, 26, 14, 'rgba(56, 189, 248, 0.72)');
+  drawYardApronStalls(c, world.showroomStalls, 36, 16, 'rgba(56, 189, 248, 0.72)');
 
-  // 9. South-East (TRAILER_MARKET -> Drop-and-Hook Trailer Staging Yard)
-  padZone(364, 682, 56, 160, '#8b95a2', '#a855f7');
-  drawShadowBox(c, 368, 690, 48, 34, '#3b2d54', '#a855f7', 3);
+  // Drop-and-Hook Trailer Staging Yard (T-01..T-10)
+  padZone(440, 698, 114, 184, '#8b95a2', '#a855f7');
+  drawShadowBox(c, 448, 706, 98, 36, '#3b2d54', '#a855f7', 3);
   c.fillStyle = '#5b477e';
-  roundedRect(c, 372, 696, 40, 22, 2);
+  roundedRect(c, 454, 712, 86, 24, 2);
   c.fill();
   c.fillStyle = '#3f4752';
-  roundedRect(c, 366, 730, 52, 108, 3);
+  roundedRect(c, 446, 748, 102, 128, 3);
   c.fill();
-  drawYardApronStalls(c, world.trailerStalls, 28, 12, 'rgba(241, 245, 249, 0.55)', true);
+  drawYardApronStalls(c, world.trailerStalls, 34, 13, 'rgba(241, 245, 249, 0.55)', { concretePad: true });
 
-  // ================= ROW 4: BOBTAIL PAD, AUCTION DOCK & DRIVER OPS =================
-  // 10. South-West Apron (Bobtail Tractor Staging Pad + CDL Backing Cones)
-  padZone(136, 876, 128, 64, '#434b56', '#64748b');
-  drawYardApronStalls(c, world.tractorStalls, 22, 13, 'rgba(250, 204, 21, 0.72)');
-  c.fillStyle = '#f97316';
-  for (const cx of [176, 194, 212, 230, 248]) {
+  // ================= ROW 4: DEDICATED 24-STALL PLAYER FLEET PARKING DISTRICT =================
+  const fl = FLEET_LOT_RECT;
+  padZone(fl.x, fl.y, fl.w, fl.h, '#374151', '#facc15');
+
+  // Top curb & asphalt lane strips / wide maneuvering aisles
+  c.fillStyle = '#2d3540';
+  c.fillRect(fl.x + 2, FLEET_LOT_AISLE_Y[0] - 20, fl.w - 4, 40);
+  c.fillRect(fl.x + 2, FLEET_LOT_AISLE_Y[1] - 20, fl.w - 4, 40);
+
+  // Subtle dashed yellow aisle centerlines inside the fleet parking lot
+  c.save();
+  c.strokeStyle = 'rgba(250, 204, 21, 0.42)';
+  c.lineWidth = 1.2;
+  c.setLineDash([7, 7]);
+  for (const ay of FLEET_LOT_AISLE_Y) {
     c.beginPath();
-    c.arc(cx, 924, 2, 0, Math.PI * 2);
-    c.fill();
+    c.moveTo(fl.x + 12, ay);
+    c.lineTo(fl.x + fl.w - 12, ay);
+    c.stroke();
+  }
+  c.restore();
+
+  // Drive-in curb aprons connecting the parking aisles cleanly to East & West haulways
+  c.fillStyle = '#2d3540';
+  c.fillRect(fl.x - 10, FLEET_LOT_AISLE_Y[0] - 12, 14, 24);
+  c.fillRect(fl.x - 10, FLEET_LOT_AISLE_Y[1] - 12, 14, 24);
+
+  // 24 Real Full-Length Heavy Truck Parking Stalls (P-01..P-24)
+  drawYardApronStalls(c, world.tractorStalls, 46, 17, 'rgba(250, 204, 21, 0.72)', { label: true });
+
+  // Protective concrete center wheel stops between Row B & Row C (back-to-back rows)
+  c.fillStyle = '#94a3b8';
+  c.fillRect(fl.x + 36, 1094, fl.w - 72, 2.5);
+
+  // Small concrete light-pole islands along corners of fleet lot
+  c.fillStyle = '#cbd5e1';
+  for (const lx of [fl.x + 14, fl.x + fl.w - 14]) {
+    for (const ly of [fl.y + 18, fl.y + fl.h - 14]) {
+      c.beginPath();
+      c.arc(lx, ly, 3.2, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = '#fef08a';
+      c.beginPath();
+      c.arc(lx, ly, 1.4, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = '#cbd5e1';
+    }
   }
 
-  // 11. South-Central (BID_HOUSE -> Freight Auction & Spot Exchange Loading Dock)
-  padZone(292, 876, 66, 64, '#959fa9', '#eab308');
-  drawShadowBox(c, 297, 882, 40, 52, '#57534e', '#eab308', 3);
-  for (let i = 0; i < 4; i++) {
+  // Row 4 East: BID_HOUSE, DRIVER_HALL, and isolated Staff Visitor Curb
+  padZone(440, 922, 114, 104, '#959fa9', '#eab308');
+  drawShadowBox(c, 450, 934, 68, 80, '#57534e', '#eab308', 3);
+  for (let i = 0; i < 6; i++) {
     c.fillStyle = i % 2 === 0 ? '#a8a29e' : '#44403c';
-    c.fillRect(301 + i * 8.5, 888, 6, 40);
+    c.fillRect(456 + i * 9.5, 942, 7, 64);
   }
-  // 2 Freight loading doors on east side
   c.fillStyle = '#0f172a';
-  c.fillRect(335, 892, 3, 10);
-  c.fillRect(335, 912, 3, 10);
+  c.fillRect(516, 952, 3, 12);
+  c.fillRect(516, 982, 3, 12);
   c.fillStyle = '#3f4752';
-  roundedRect(c, 340, 884, 16, 48, 2);
+  roundedRect(c, 522, 936, 24, 76, 2);
   c.fill();
 
-  // 12. South-East (DRIVER_HALL -> Driver Operations, ELD Lounge & Crew Bunkhouse)
-  padZone(364, 876, 56, 64, '#939da8', '#ec4899');
-  drawShadowBox(c, 372, 882, 28, 52, '#334155', '#ec4899', 3);
+  padZone(440, 1042, 114, 104, '#939da8', '#ec4899');
+  drawShadowBox(c, 454, 1054, 86, 80, '#334155', '#ec4899', 3);
   c.fillStyle = '#475569';
-  roundedRect(c, 376, 887, 20, 42, 2);
+  roundedRect(c, 462, 1062, 70, 64, 2);
   c.fill();
   c.fillStyle = '#38bdf8';
-  c.fillRect(380, 912, 12, 8);
-  c.fillStyle = '#3f4752';
-  roundedRect(c, 402, 884, 16, 48, 2);
-  c.fill();
+  c.fillRect(472, 1094, 50, 14);
+
+  // Executive Staff Visitor Curb (small cars only, completely outside fleet truck lot)
+  padZone(440, 1158, 114, 66, '#434b56', '#64748b');
+  c.fillStyle = 'rgba(226, 232, 240, 0.55)';
+  c.font = 'bold 5px sans-serif';
+  c.textAlign = 'center';
+  c.fillText('STAFF VISITOR CURB', 497, 1170);
 
   for (const s of world.landscapeShrubs) {
     c.fillStyle = 'rgba(15, 23, 42, 0.24)';
@@ -922,7 +926,6 @@ export function renderStaticCityCanvas(world: CityWorldData): HTMLCanvasElement 
   const c = off.getContext('2d');
   if (!c) return off;
 
-  // Transparent ocean outside island & jetties so live boundless ocean renders seamlessly beneath
   drawBreakwaterJetties(c);
   drawTerminalIslandBase(c);
   drawPortQuayDetails(c);

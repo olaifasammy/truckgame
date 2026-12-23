@@ -304,6 +304,7 @@ action('welcomeContinue', () => {
     s.isAuthenticated = true;
     s.hasOnboarded = true;
     s.tab = 'home';
+    s.storeSec = null;
   });
   if (dismissWelcomeCallback) dismissWelcomeCallback();
   toast('Welcome back, Director', 'success');
@@ -314,6 +315,7 @@ action('welcomeOpenStore', () => {
     s.isAuthenticated = true;
     s.hasOnboarded = true;
     s.tab = 'store';
+    s.storeSec = null;
   });
   if (dismissWelcomeCallback) dismissWelcomeCallback();
 });

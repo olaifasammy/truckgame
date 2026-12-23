@@ -394,6 +394,9 @@ export function load() {
     const raw = localStorage.getItem(KEY);
     S = { ...DEF(), ...JSON.parse(raw || '{}') };
     fix(S);
+    // Always start each app session on the Dashboard rather than resuming the last visited subpage
+    S.tab = 'home';
+    S.storeSec = null;
 
     // If localStorage was cleared, try restoring backup from IndexedDB
     if (!raw && typeof indexedDB !== 'undefined') {
@@ -402,6 +405,8 @@ export function load() {
           const { id: _id, ...rest } = backup;
           S = { ...DEF(), ...rest };
           fix(S);
+          S.tab = 'home';
+          S.storeSec = null;
           try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {}
           subs.forEach(f => f(S));
         }

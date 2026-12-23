@@ -25,6 +25,7 @@ import { executeSimulationStep } from './domain/simulation/engine';
 import { syncLiveDomTelemetry } from './domain/simulation/telemetry';
 import { activeAuctionModalId, renderModalOverlay } from './views/home/auction-modal';
 import { isInboxModalOpen, closeInboxModal, renderInboxModal } from './views/notifications';
+import { resetMapUiSelection } from './views/home/map';
 
 console.log('Main: Imports completed');
 
@@ -166,6 +167,11 @@ let welcomeSettingsMode = false;
 setWelcomeDismissHandler(() => {
   welcomeActive = false;
   welcomeSettingsMode = false;
+  tabHistory.length = 0;
+  historySeeded = false;
+  if (isInboxModalOpen()) closeInboxModal();
+  resetMapUiSelection();
+  lastRenderedTab = '';
   (window as any).__forceRender = true;
   renderApp(get());
 });
@@ -256,7 +262,7 @@ function renderApp(st: any) {
     if (headerEl) { headerEl.style.display = 'flex'; header.render(st); }
     if (navEl) { navEl.style.display = 'none'; nav.render(st); }
 
-    const targetTab = st.tab || 'company';
+    const targetTab = st.tab || 'home';
     if (!historySeeded && typeof window !== 'undefined') {
       historySeeded = true;
       try {
@@ -278,7 +284,7 @@ function renderApp(st: any) {
         }
       }
     }
-    const view = find(targetTab && find(targetTab) ? targetTab : 'company');
+    const view = find(targetTab && find(targetTab) ? targetTab : 'home');
     
     // Prevent view re-render disruption if user is actively typing in an input, textarea, or select
     const activeEl = document.activeElement;

@@ -1,11 +1,14 @@
 import * as THREE from 'three';
-import { set, refresh } from '../../core/store';
+import { get, set, refresh } from '../../core/store';
 import { action } from '../../core/ui';
 import { ic } from '../../core/icons';
 import { homeState } from './state';
 import { buildCity3DScene, getCityBuildings, CityBuilding3D, CitySceneHandle } from './map3d-scene';
 import { createGlobeController, GlobeController } from './map3d-globe';
+import { renderGlobeGpsCard } from './globe/globeGpsCard';
 import { createCity2DController, City2DController, YardSnapshot } from './map2d-city';
+import { YardTruckPhase, YardTruckRecord } from './map2d-yard-draw';
+import { resolveTruckCabColor } from './map2d-vehicles';
 
 let renderer: THREE.WebGLRenderer | null = null;
 let scene: THREE.Scene | null = null;
@@ -26,13 +29,60 @@ const camState = {
   pitch: 0.72,
 };
 
-let selectedBuildingId: string | null = 'COMPANY_HQ';
+let selectedBuildingId: string | null = null;
 let selectedGlobeHub: { id: string; name: string; region: string; owned: boolean } | null = null;
+let selectedGlobeTruckId: number | null = null;
 let latestCompanyName = 'NexHaul HQ';
+
+function syncBuildingPinStyles() {
+  const buildings = getCityBuildings(latestCompanyName);
+  buildings.forEach((item) => {
+    const el = document.getElementById(`pin3d-${item.id}`);
+    if (!el) return;
+    const isSel = item.id === selectedBuildingId;
+    const circle = el.querySelector('.pin-circle') as HTMLElement | null;
+    if (!circle) return;
+    circle.style.width = isSel ? '36px' : '32px';
+    circle.style.height = isSel ? '36px' : '32px';
+    circle.style.background = isSel ? '#facc15' : 'rgba(13, 21, 34, 0.92)';
+    circle.style.color = isSel ? '#0b1120' : item.pinColor;
+    circle.style.borderColor = isSel ? '#fde047' : item.pinColor;
+    const oldPtr = circle.querySelector('.pin-ptr');
+    if (oldPtr) oldPtr.remove();
+    if (isSel) {
+      const ptr = document.createElement('span');
+      ptr.className = 'pin-ptr';
+      ptr.style.cssText = 'position:absolute; bottom:-6px; left:50%; transform:translateX(-50%); width:0; height:0; border-left:5px solid transparent; border-right:5px solid transparent; border-top:6px solid #facc15;';
+      circle.appendChild(ptr);
+    }
+  });
+}
+
+export function resetMapUiSelection() {
+  selectedBuildingId = null;
+  selectedGlobeHub = null;
+  selectedGlobeTruckId = null;
+  globeCtrl?.setSelectedTruck(null);
+  syncBuildingPinStyles();
+  if (city2dCtrl) {
+    const S = get();
+    city2dCtrl.updateState(Array.isArray(S?.active) ? S.active.length : 0, null);
+  }
+}
 
 if (typeof window !== 'undefined') {
   window.__selectGlobeHub = (hubInfo) => {
     selectedGlobeHub = hubInfo;
+    refresh();
+  };
+  window.__selectGlobeTruck = (truckId) => {
+    if (truckId === null) {
+      selectedGlobeTruckId = null;
+    } else {
+      selectedGlobeTruckId = selectedGlobeTruckId === truckId ? null : truckId;
+      selectedGlobeHub = null;
+    }
+    globeCtrl?.setSelectedTruck(selectedGlobeTruckId);
     refresh();
   };
 }
@@ -284,20 +334,79 @@ function computeYardSnapshot(S: any): YardSnapshot {
   const fleet = Array.isArray(S?.fleet) ? S.fleet : [];
   const active = Array.isArray(S?.active) ? S.active : [];
   const repairs = Array.isArray(S?.repairs) ? S.repairs : [];
-  const activeIds = new Set(active.map((a: any) => a?.truckId).filter(Boolean));
-  const repairIds = new Set(repairs.map((r: any) => r?.truckId).filter(Boolean));
-  if (S?.repairTruckId) repairIds.add(S.repairTruckId);
+  const now = Date.now();
 
-  const repairTrucks = fleet.filter((t: any) => repairIds.has(t.id) || t.status === 'repair').length || repairIds.size;
-  const activeTrucks = active.length;
-  const idleTrucks = Math.max(
-    0,
-    fleet.filter((t: any) => !activeIds.has(t.id) && !repairIds.has(t.id) && t.status !== 'repair').length
-  );
+  const activeByTruckId = new Map<number, any>();
+  for (const a of active) {
+    const tid = Number(a?.truck ?? a?.truckId);
+    if (Number.isFinite(tid) && tid > 0) activeByTruckId.set(tid, a);
+  }
+
+  const repairIds = new Set<number>();
+  for (const r of repairs) {
+    const tid = Number(r?.truckId ?? r?.truck);
+    if (Number.isFinite(tid) && tid > 0) repairIds.add(tid);
+  }
+  if (S?.repairTruckId) repairIds.add(Number(S.repairTruckId));
+
+  const trucks: YardTruckRecord[] = [];
+  let idleTrucks = 0;
+  let repairTrucks = 0;
+
+  for (let i = 0; i < fleet.length; i++) {
+    const t = fleet[i];
+    const id = Number(t?.id ?? i + 1);
+    const job = activeByTruckId.get(id);
+    const inRepair = repairIds.has(id) || t?.status === 'repair';
+
+    let phase: YardTruckPhase = 'idle';
+    let loadingProgress = 0;
+    let jobKey: string | undefined;
+
+    if (inRepair) {
+      phase = 'repair';
+      repairTrucks++;
+    } else if (job) {
+      const stage = String(job.stage || 'driving');
+      const startMs = Number(job.stageStartedAt ?? job.start ?? now);
+      const endMs = Number(job.stageEndsAt ?? job.end ?? now + 1);
+      jobKey = job.id ? String(job.id) : `${id}-${startMs}`;
+
+      if (stage === 'loading') {
+        phase = 'loading';
+        loadingProgress = Math.max(0, Math.min(1, (now - startMs) / Math.max(1, endMs - startMs)));
+      } else if (stage === 'unloading') {
+        phase = 'unloading';
+        loadingProgress = Math.max(0, Math.min(1, (now - startMs) / Math.max(1, endMs - startMs)));
+      } else if (stage === 'driving') {
+        const kmDone = Number(job.kmTravelled || 0);
+        const totalKm = Math.max(1, Number(job.km || 100));
+        phase = kmDone < Math.min(8, totalKm * 0.08) ? 'driving_out' : 'on_road';
+      } else {
+        phase = 'on_road';
+      }
+    } else {
+      phase = 'idle';
+      idleTrucks++;
+    }
+
+    const trailerType = job?.trailer || t?.trailer || null;
+    trucks.push({
+      id,
+      code: String(t?.code || `TRK-${id}`),
+      name: String(t?.name || t?.model || `Truck ${id}`),
+      modelId: t?.modelId ? String(t.modelId) : undefined,
+      cabColor: resolveTruckCabColor(t?.modelId ? String(t.modelId) : String(t?.name || ''), id),
+      trailerType: trailerType ? String(trailerType) : null,
+      phase,
+      loadingProgress,
+      jobKey,
+    });
+  }
 
   const trailerTypes = Array.isArray(S?.trailers)
     ? S.trailers.map((t: any) => (typeof t === 'string' ? t : t?.type || 'curtain'))
-    : ['curtain'];
+    : [];
 
   const curL = Number(S?.fuelBunker?.currentLiters ?? 4500);
   const maxL = Math.max(1, Number(S?.fuelBunker?.maxCapacity ?? 12000));
@@ -305,10 +414,11 @@ function computeYardSnapshot(S: any): YardSnapshot {
   return {
     totalTrucks: fleet.length,
     idleTrucks,
-    activeTrucks,
+    activeTrucks: active.length,
     repairTrucks,
     trailerTypes,
     fuelRatio: Math.max(0, Math.min(1, curL / maxL)),
+    trucks,
   };
 }
 
@@ -346,8 +456,12 @@ export function syncLeafletMap(S: any) {
 
     if (mode === '2d') {
       if (!city2dCtrl) city2dCtrl = createCity2DController();
+      city2dCtrl.setSnapshotProvider(() => computeYardSnapshot(get()));
       city2dCtrl.mount(container, latestCompanyName, (b) => {
-        selectedBuildingId = b.id;
+        selectedBuildingId = selectedBuildingId === b.id ? null : b.id;
+        const st = get();
+        city2dCtrl?.updateState(Array.isArray(st?.active) ? st.active.length : 0, selectedBuildingId, computeYardSnapshot(st));
+        syncBuildingPinStyles();
         refresh();
       });
       createPinsOverlay(container);
@@ -358,6 +472,7 @@ export function syncLeafletMap(S: any) {
     if (mode === 'globe') {
       if (!globeCtrl) globeCtrl = createGlobeController();
       globeCtrl.mount(container);
+      globeCtrl.setSelectedTruck(selectedGlobeTruckId);
       globeCtrl.updateData(S);
       return;
     }
@@ -373,6 +488,7 @@ export function syncLeafletMap(S: any) {
   if (mode === 'globe') {
     if (globeCtrl) {
       globeCtrl.resize(container.clientWidth, container.clientHeight);
+      globeCtrl.setSelectedTruck(selectedGlobeTruckId);
       globeCtrl.updateData(S);
     }
     return;
@@ -427,41 +543,25 @@ export function syncLeafletMap(S: any) {
 }
 
 action('selectBuilding3D', (d) => {
-  if (d.id) {
-    selectedBuildingId = d.id;
+  if (!d.id) return;
+  const nextId = selectedBuildingId === d.id ? null : d.id;
+  selectedBuildingId = nextId;
+  if (nextId && sceneHandle) {
     const buildings = getCityBuildings(latestCompanyName);
-    const b = buildings.find((x) => x.id === d.id);
-    if (b && sceneHandle) {
+    const b = buildings.find((x) => x.id === nextId);
+    if (b) {
       const wp = sceneHandle.toWorld(b.nx, b.nz);
       camState.targetX = wp.x;
       camState.targetZ = wp.z;
       updateCameraPosition();
     }
-    // Update pin highlight styles immediately
-    buildings.forEach((item) => {
-      const el = document.getElementById(`pin3d-${item.id}`);
-      if (el) {
-        const isSel = item.id === selectedBuildingId;
-        const circle = el.querySelector('.pin-circle') as HTMLElement | null;
-        if (circle) {
-          circle.style.width = isSel ? '36px' : '32px';
-          circle.style.height = isSel ? '36px' : '32px';
-          circle.style.background = isSel ? '#facc15' : 'rgba(13, 21, 34, 0.92)';
-          circle.style.color = isSel ? '#0b1120' : item.pinColor;
-          circle.style.borderColor = isSel ? '#fde047' : item.pinColor;
-          const oldPtr = circle.querySelector('.pin-ptr');
-          if (oldPtr) oldPtr.remove();
-          if (isSel) {
-            const ptr = document.createElement('span');
-            ptr.className = 'pin-ptr';
-            ptr.style.cssText = 'position:absolute; bottom:-6px; left:50%; transform:translateX(-50%); width:0; height:0; border-left:5px solid transparent; border-right:5px solid transparent; border-top:6px solid #facc15;';
-            circle.appendChild(ptr);
-          }
-        }
-      }
-    });
-    refresh();
   }
+  const st = get();
+  if (city2dCtrl) {
+    city2dCtrl.updateState(Array.isArray(st?.active) ? st.active.length : 0, selectedBuildingId, computeYardSnapshot(st));
+  }
+  syncBuildingPinStyles();
+  refresh();
 });
 
 action('enterBuilding3D', (d) => {
@@ -480,7 +580,15 @@ action('setMapViewMode', (d) => {
   const nextMode = d.mode === 'globe' ? 'globe' : d.mode === 'city' ? 'city' : d.mode === '2d' ? '2d' : preferredBase;
   homeState.mapViewMode = nextMode;
   selectedGlobeHub = null;
+  selectedGlobeTruckId = null;
+  globeCtrl?.setSelectedTruck(null);
   lastRenderedMapMode = null;
+  refresh();
+});
+
+action('closeGlobeTruckGps', () => {
+  selectedGlobeTruckId = null;
+  globeCtrl?.setSelectedTruck(null);
   refresh();
 });
 
@@ -574,11 +682,21 @@ export function renderMap(S: any): string {
   const toggleTarget = mode === 'globe' ? preferredBase : 'globe';
   const toggleLabel = mode === 'globe' ? (preferredBase === 'city' ? '3D City' : '2D HQ') : '3D Globe';
   const buildings = getCityBuildings(latestCompanyName);
-  const selected: CityBuilding3D | undefined =
-    buildings.find((b) => b.id === selectedBuildingId) || buildings[0];
+  const selected: CityBuilding3D | undefined = selectedBuildingId
+    ? buildings.find((b) => b.id === selectedBuildingId)
+    : undefined;
 
-  const activeCount = Array.isArray(S?.active) ? S.active.length : 0;
-  const ownedHubCount = Array.isArray(S?.depots) ? S.depots.length : 0;
+  const activeArr = Array.isArray(S?.active) ? S.active : [];
+  if (
+    selectedGlobeTruckId !== null &&
+    !activeArr.some((a: any) => Number(a?.truck ?? a?.truckId) === selectedGlobeTruckId)
+  ) {
+    selectedGlobeTruckId = null;
+    globeCtrl?.setSelectedTruck(null);
+  }
+  const activeCount = activeArr.length;
+  const globeGpsHtml =
+    mode === 'globe' && selectedGlobeTruckId !== null ? renderGlobeGpsCard(S, selectedGlobeTruckId) : '';
 
   setTimeout(() => syncLeafletMap(S), 30);
 
@@ -638,7 +756,7 @@ export function renderMap(S: any): string {
             Open &rarr;
           </button>
         </div>
-      ` : mode === 'globe' && selectedGlobeHub ? `
+      ` : globeGpsHtml ? globeGpsHtml : mode === 'globe' && selectedGlobeHub ? `
         <div style="position:fixed; left:50%; transform:translateX(-50%); bottom:calc(10px + env(safe-area-inset-bottom)); width:calc(100% - 20px); max-width:700px; z-index:45; padding:11px 13px; background:rgba(8,17,36,0.95); border:1px solid rgba(56,189,248,0.4); border-radius:14px; display:flex; justify-content:space-between; align-items:center; gap:10px; box-shadow:0 10px 28px rgba(0,0,0,0.65);">
           <div style="min-width:0; flex:1;">
             <div style="display:flex; align-items:center; gap:8px;">
@@ -658,7 +776,7 @@ export function renderMap(S: any): string {
         </div>
       ` : `
         <div style="position:fixed; left:14px; bottom:calc(12px + env(safe-area-inset-bottom)); z-index:45; background:rgba(8,17,36,0.90); border:1px solid rgba(56,189,248,0.28); border-radius:10px; padding:6px 11px; font-size:10.5px; color:#cbd5e1; font-family:var(--font-mono); pointer-events:none; font-variant-numeric:tabular-nums;">
-          ${activeCount} In Transit &middot; ${ownedHubCount} ${ownedHubCount === 1 ? 'Hub' : 'Hubs'} &middot; Tap Truck or Hub
+          ${mode === 'globe' ? `${activeCount} In Transit &middot; Tap Truck for GPS` : `${activeCount} In Transit &middot; Tap Building Pin`}
         </div>
       `}
     </div>

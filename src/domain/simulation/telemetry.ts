@@ -6,6 +6,9 @@
 
 import { dur, fmt, fmtCompact, fmtCompactNum } from '../../core/ui';
 import { getTruckTelematics } from '../trucks/trucks.telematics';
+import { isElectricTruckModel } from '../trucks/ev-charging';
+import { TRUCK_MODELS } from '../trucks/trucks.data';
+import { getGpsStateMeta } from '../../views/home/globe/globeGpsCard';
 import { getCryptoMarketData } from '../finance/markets/crypto';
 import { activeAuctionModalId, renderModalOverlay } from '../../views/home/auction-modal';
 
@@ -162,6 +165,52 @@ export function syncLiveDomTelemetry(st: any, now: number): void {
         el.innerHTML = `<span>🛰️</span> ${label}`;
       }
     });
+
+    // Live smart GPS popup card elements on the 3D globe
+    const gpsSpeedEl = document.querySelector(`[data-gps-speed="${truck.id}"]`);
+    if (gpsSpeedEl) {
+      const speedTxt = `${telem.speedKmh} km/h`;
+      if (gpsSpeedEl.textContent !== speedTxt) gpsSpeedEl.textContent = speedTxt;
+
+      const model = TRUCK_MODELS[truck.modelId] || TRUCK_MODELS.scania_s730;
+      const meta = getGpsStateMeta(telem, a, isElectricTruckModel(model));
+      const fuelPct = Math.max(0, Math.min(100, Math.round(telem.fuelPct)));
+      const fuelColor = fuelPct <= 18 ? '#f87171' : fuelPct <= 35 ? '#fbbf24' : '#34d399';
+
+      const gpsStateEl = document.querySelector(`[data-gps-state="${truck.id}"]`) as HTMLElement | null;
+      if (gpsStateEl) {
+        if (gpsStateEl.textContent !== meta.label) gpsStateEl.textContent = meta.label;
+        gpsStateEl.style.color = meta.color;
+      }
+      const gpsDotEl = document.querySelector(`[data-gps-dot="${truck.id}"]`) as HTMLElement | null;
+      if (gpsDotEl) gpsDotEl.style.background = meta.color;
+
+      const gpsDescEl = document.querySelector(`[data-gps-desc="${truck.id}"]`);
+      if (gpsDescEl && gpsDescEl.textContent !== meta.shortNote) gpsDescEl.textContent = meta.shortNote;
+
+      const gpsDistEl = document.querySelector(`[data-gps-dist="${truck.id}"]`);
+      const distTxt = `${Math.round(telem.distanceRemainingKm)} km left`;
+      if (gpsDistEl && gpsDistEl.textContent !== distTxt) gpsDistEl.textContent = distTxt;
+
+      const gpsPctEl = document.querySelector(`[data-gps-pct="${truck.id}"]`);
+      const pctTxt = `${Math.round(telem.pctCompleted)}%`;
+      if (gpsPctEl && gpsPctEl.textContent !== pctTxt) gpsPctEl.textContent = pctTxt;
+
+      const gpsBarEl = document.querySelector(`[data-gps-bar="${truck.id}"]`) as HTMLElement | null;
+      if (gpsBarEl) gpsBarEl.style.width = `${Math.max(0, Math.min(100, telem.pctCompleted)).toFixed(1)}%`;
+
+      const gpsFuelEl = document.querySelector(`[data-gps-fuel="${truck.id}"]`) as HTMLElement | null;
+      const fuelTxt = `${fuelPct}%`;
+      if (gpsFuelEl) {
+        if (gpsFuelEl.textContent !== fuelTxt) gpsFuelEl.textContent = fuelTxt;
+        gpsFuelEl.style.color = fuelColor;
+      }
+      const gpsFuelBarEl = document.querySelector(`[data-gps-fuelbar="${truck.id}"]`) as HTMLElement | null;
+      if (gpsFuelBarEl) {
+        gpsFuelBarEl.style.width = `${fuelPct}%`;
+        gpsFuelBarEl.style.background = fuelColor;
+      }
+    }
   });
 
   // 8. Header Cash & Coins

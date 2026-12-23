@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { REGIONAL_HUBS } from '../../domain/logistics/network';
 import {
   latLonToVec3,
   findLocation,
@@ -25,12 +24,14 @@ declare global {
     EARTH_TEXTURE_DATA?: string;
     __openTelem?: (truckId: number) => void;
     __selectGlobeHub?: (hubInfo: { id: string; name: string; region: string; owned: boolean } | null) => void;
+    __selectGlobeTruck?: (truckId: number | null) => void;
   }
 }
 
 export interface GlobeController {
   mount: (container: HTMLElement) => void;
   updateData: (S: any) => void;
+  setSelectedTruck: (truckId: number | null) => void;
   focusRegion: (region: string) => void;
   zoom: (delta: number) => void;
   reset: () => void;
@@ -39,7 +40,9 @@ export interface GlobeController {
 }
 
 interface ActiveTruckTrack {
+  truckId: number;
   group: THREE.Group;
+  selectRing: THREE.Object3D | null;
   v1: THREE.Vector3;
   v2: THREE.Vector3;
   omega: number;
@@ -117,6 +120,8 @@ export function createGlobeController(): GlobeController {
   let animId: number | null = null;
   let hostEl: HTMLElement | null = null;
   let activeTracks: ActiveTruckTrack[] = [];
+  let latestActiveJobs = new Map<number, any>();
+  let selectedTruckId: number | null = null;
 
   let fitDist = 3.85;
   let maxZoomDist = 7.2;
@@ -369,20 +374,29 @@ export function createGlobeController(): GlobeController {
         raycaster.setFromCamera(pointerNdc, camera);
         const hits = raycaster.intersectObjects(overlayGroup.children, true);
 
-        const truckHit = hits.find((h) => h.object?.userData?.truckId);
-        if (truckHit && window.__openTelem) {
-          window.__openTelem(Number(truckHit.object.userData.truckId));
-        } else {
-          const hubHit = hits.find((h) => h.object?.userData?.hubId);
-          if (hubHit) {
-            const { hubId, hubName, hubRegion, owned, lat, lon } = hubHit.object.userData;
-            if (typeof lat === 'number' && typeof lon === 'number') {
-              setCameraGoal(lat, lon, Math.min(camDist, Math.max(2.35, fitDist * 0.65)));
+        let hitTruckId: number | null = null;
+        for (let i = 0; i < hits.length; i++) {
+          let node: THREE.Object3D | null = hits[i].object;
+          while (node) {
+            const tid = node.userData?.truckId;
+            if (typeof tid === 'number' && Number.isFinite(tid)) {
+              hitTruckId = tid;
+              break;
             }
-            window.__selectGlobeHub?.({ id: hubId, name: hubName, region: hubRegion, owned });
-          } else {
-            window.__selectGlobeHub?.(null);
+            node = node.parent;
           }
+          if (hitTruckId !== null) break;
+        }
+
+        if (hitTruckId !== null) {
+          if (window.__selectGlobeTruck) {
+            window.__selectGlobeTruck(hitTruckId);
+          } else if (window.__openTelem) {
+            window.__openTelem(hitTruckId);
+          }
+        } else {
+          window.__selectGlobeTruck?.(null);
+          window.__selectGlobeHub?.(null);
         }
       }
       isDragging = false;
@@ -481,20 +495,31 @@ export function createGlobeController(): GlobeController {
 
       if (activeTracks.length > 0) {
         const epochNow = Date.now();
+        const truckScale = THREE.MathUtils.clamp((camDist - 0.55) * 0.36, 0.34, 1.05);
         for (let i = 0; i < activeTracks.length; i++) {
           const tr = activeTracks[i];
-          const pct = Math.max(0, Math.min(1, (epochNow - tr.start) / tr.duration));
-          evaluateGreatCirclePoint(tr.v1, tr.v2, tr.omega, tr.sinOmega, pct, 1.008, tr.peakLift, _trackPos);
+          const liveJob = latestActiveJobs.get(tr.truckId);
+          let pct = Math.max(0, Math.min(1, (epochNow - tr.start) / tr.duration));
+          if (liveJob && liveJob.stage && ((liveJob.km || 0) > 0 || (liveJob.dh || 0) > 0)) {
+            const totalKm = Math.max(1, (liveJob.dh || 0) + (liveJob.km || 1));
+            const doneKm = (liveJob.dhTravelled || 0) + (liveJob.kmTravelled || 0);
+            pct = Math.max(0, Math.min(1, doneKm / totalKm));
+          }
+          evaluateGreatCirclePoint(tr.v1, tr.v2, tr.omega, tr.sinOmega, pct, 1.0018, tr.peakLift, _trackPos);
           const nextPct = pct < 0.985 ? pct + 0.015 : Math.max(0, pct - 0.015);
-          evaluateGreatCirclePoint(tr.v1, tr.v2, tr.omega, tr.sinOmega, nextPct, 1.008, tr.peakLift, _trackNext);
+          evaluateGreatCirclePoint(tr.v1, tr.v2, tr.omega, tr.sinOmega, nextPct, 1.0018, tr.peakLift, _trackNext);
           if (pct >= 0.985) {
             _trackNext.copy(_trackPos).sub(_trackNext).add(_trackPos);
           }
 
           tr.group.position.copy(_trackPos);
+          tr.group.scale.setScalar(truckScale);
           _trackUp.copy(_trackPos).normalize();
           tr.group.up.copy(_trackUp);
           tr.group.lookAt(_trackNext);
+          if (tr.selectRing) {
+            tr.selectRing.visible = selectedTruckId === tr.truckId;
+          }
         }
         needsRender = true;
       }
@@ -517,16 +542,34 @@ export function createGlobeController(): GlobeController {
     animId = requestAnimationFrame(tick);
   }
 
+  function setSelectedTruck(truckId: number | null) {
+    selectedTruckId = truckId;
+    for (let i = 0; i < activeTracks.length; i++) {
+      const tr = activeTracks[i];
+      if (tr.selectRing) {
+        tr.selectRing.visible = selectedTruckId === tr.truckId;
+      }
+    }
+    needsRender = true;
+  }
+
   function updateData(S: any) {
     if (!overlayGroup) return;
     if (!S) return;
 
-    const ownedArr = Array.isArray(S.depots) ? S.depots : [];
     const activeArr = Array.isArray(S.active) ? S.active : [];
-    const renderKey = `${ownedArr.join(',')}|${activeArr
-      .map((j: any) => `${j.truckId}:${j.from}->${j.to}:${j.start}:${j.end}:${j.isDeadhead ? 1 : 0}`)
-      .join(';')}`;
-    if (renderKey === lastRenderJobKey && overlayGroup.children.length > 0) {
+    const nextJobsMap = new Map<number, any>();
+    for (let i = 0; i < activeArr.length; i++) {
+      const j = activeArr[i];
+      const tid = Number(j?.truck ?? j?.truckId);
+      if (Number.isFinite(tid)) nextJobsMap.set(tid, j);
+    }
+    latestActiveJobs = nextJobsMap;
+
+    const renderKey = activeArr
+      .map((j: any) => `${j?.truck ?? j?.truckId}:${j.from}->${j.to}:${j.start}:${j.end}:${j.isDeadhead ? 1 : 0}`)
+      .join(';');
+    if (renderKey === lastRenderJobKey && (overlayGroup.children.length > 0 || activeArr.length === 0)) {
       return;
     }
     lastRenderJobKey = renderKey;
@@ -538,89 +581,15 @@ export function createGlobeController(): GlobeController {
     }
     activeTracks = [];
 
-    // 1. Clean Hub Markers (prominent gleaming owned hubs + ultra-subtle network nodes)
-    const ownedHubs = new Set<string>(ownedArr);
-    const upRef = new THREE.Vector3();
-    const ringGeoOwned = new THREE.RingGeometry(0.017, 0.025, 28);
-    const haloGeoOwned = new THREE.RingGeometry(0.026, 0.042, 28);
-    const networkGeo = new THREE.SphereGeometry(0.0046, 8, 8);
-    const hitGeo = new THREE.SphereGeometry(0.020, 6, 6);
-    const hitMat = new THREE.MeshBasicMaterial({ visible: false });
-    const netMat = new THREE.MeshBasicMaterial({
-      color: 0x7dd3fc,
-      transparent: true,
-      opacity: 0.34,
-    });
-
-    REGIONAL_HUBS.forEach((hub) => {
-      const l = findLocation(hub.city);
-      if (!l || !Array.isArray(l.latLng)) return;
-      const isOwned = ownedHubs.has(hub.id);
-      const pos = latLonToVec3(l.latLng[0], l.latLng[1], 1.005);
-      const hubMeta = {
-        hubId: hub.id,
-        hubName: hub.name,
-        hubRegion: hub.region,
-        owned: isOwned,
-        lat: l.latLng[0],
-        lon: l.latLng[1],
-      };
-
-      if (isOwned) {
-        const dot = new THREE.Mesh(
-          new THREE.SphereGeometry(0.0125, 14, 14),
-          new THREE.MeshBasicMaterial({ color: 0xffffff })
-        );
-        dot.position.copy(pos);
-        dot.userData = hubMeta;
-        overlayGroup!.add(dot);
-
-        upRef.copy(pos).multiplyScalar(2);
-        const ring = new THREE.Mesh(
-          ringGeoOwned.clone(),
-          new THREE.MeshBasicMaterial({
-            color: 0xfacc15,
-            side: THREE.DoubleSide,
-            transparent: true,
-            opacity: 0.95,
-          })
-        );
-        ring.position.copy(pos);
-        ring.lookAt(upRef);
-        ring.userData = hubMeta;
-        overlayGroup!.add(ring);
-
-        const halo = new THREE.Mesh(
-          haloGeoOwned.clone(),
-          new THREE.MeshBasicMaterial({
-            color: 0x38bdf8,
-            side: THREE.DoubleSide,
-            transparent: true,
-            opacity: 0.36,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false,
-          })
-        );
-        halo.position.copy(pos);
-        halo.lookAt(upRef);
-        overlayGroup!.add(halo);
-      } else {
-        const dot = new THREE.Mesh(networkGeo, netMat);
-        dot.position.copy(pos);
-        overlayGroup!.add(dot);
-
-        const hit = new THREE.Mesh(hitGeo, hitMat);
-        hit.position.copy(pos);
-        hit.userData = hubMeta;
-        overlayGroup!.add(hit);
-      }
-    });
-    ringGeoOwned.dispose();
-    haloGeoOwned.dispose();
-
-    // 2. Luminous Great-Circle Route Arcs + Articulated 3D Semi-Trucks
+    // Ultra-clean globe: NO hub/terminal circles, dots, or halos.
+    // Only razor-thin 1px route hairlines and live articulated 3D trucks moving along them.
     const now = Date.now();
+    const initialScale = THREE.MathUtils.clamp((camDist - 0.55) * 0.36, 0.34, 1.05);
+
     activeArr.forEach((job: any) => {
+      const truckId = Number(job?.truck ?? job?.truckId);
+      if (!Number.isFinite(truckId)) return;
+
       const fromLoc = findLocation(job.from);
       const toLoc = findLocation(job.to);
       if (!fromLoc || !toLoc) return;
@@ -634,58 +603,62 @@ export function createGlobeController(): GlobeController {
       const dot = Math.min(1, Math.max(-1, v1.dot(v2)));
       const omega = Number.isFinite(dot) ? Math.acos(dot) : 0;
       const sinOmega = Math.sin(omega);
-      const peakLift = Math.min(0.11, Math.max(0.018, omega * 0.085));
+      const peakLift = Math.min(0.045, Math.max(0.0025, omega * 0.025));
 
       const pts: THREE.Vector3[] = [];
-      const steps = 32;
+      const steps = 40;
       for (let i = 0; i <= steps; i++) {
         const pt = new THREE.Vector3();
-        evaluateGreatCirclePoint(v1, v2, omega, sinOmega, i / steps, 1.004, peakLift, pt);
+        evaluateGreatCirclePoint(v1, v2, omega, sinOmega, i / steps, 1.0018, peakLift, pt);
         if (Number.isFinite(pt.x) && Number.isFinite(pt.y) && Number.isFinite(pt.z)) {
           pts.push(pt);
         }
       }
 
       if (pts.length >= 2) {
-        const curve = new THREE.CatmullRomCurve3(pts);
-        const coreGeo = new THREE.TubeGeometry(curve, 36, job.isDeadhead ? 0.0020 : 0.0030, 5, false);
-        const coreMat = new THREE.MeshBasicMaterial({
-          color: job.isDeadhead ? 0x94a3b8 : 0xf8fafc,
+        // True razor-thin 1px WebGL hairline arc (never turns into a fat bar when zoomed in)
+        const lineGeo = new THREE.BufferGeometry().setFromPoints(pts);
+        const lineMat = new THREE.LineBasicMaterial({
+          color: job.isDeadhead ? 0x94a3b8 : 0xe2f3ff,
           transparent: true,
-          opacity: job.isDeadhead ? 0.72 : 0.96,
-        });
-        overlayGroup!.add(new THREE.Mesh(coreGeo, coreMat));
-
-        const glowGeo = new THREE.TubeGeometry(curve, 28, job.isDeadhead ? 0.0042 : 0.0072, 5, false);
-        const glowMat = new THREE.MeshBasicMaterial({
-          color: job.isDeadhead ? 0x64748b : 0x38bdf8,
-          transparent: true,
-          opacity: 0.30,
-          blending: THREE.AdditiveBlending,
+          opacity: job.isDeadhead ? 0.42 : 0.62,
           depthWrite: false,
         });
-        overlayGroup!.add(new THREE.Mesh(glowGeo, glowMat));
+        overlayGroup!.add(new THREE.Line(lineGeo, lineMat));
       }
 
       const duration = Math.max(1, (job.end || now) - (job.start || now));
       const start = job.start || now;
-      const pct = Math.max(0, Math.min(1, (now - start) / duration));
+      let pct = Math.max(0, Math.min(1, (now - start) / duration));
+      if (job.stage && ((job.km || 0) > 0 || (job.dh || 0) > 0)) {
+        const totalKm = Math.max(1, (job.dh || 0) + (job.km || 1));
+        const doneKm = (job.dhTravelled || 0) + (job.kmTravelled || 0);
+        pct = Math.max(0, Math.min(1, doneKm / totalKm));
+      }
 
-      const truckGroup = createGlobeTruckGroup(Boolean(job.isDeadhead), Number(job.truckId));
-      evaluateGreatCirclePoint(v1, v2, omega, sinOmega, pct, 1.008, peakLift, _trackPos);
+      const truckGroup = createGlobeTruckGroup(Boolean(job.isDeadhead), truckId);
+      const selectRing = truckGroup.getObjectByName('truck-select-ring') || null;
+      if (selectRing) {
+        selectRing.visible = selectedTruckId === truckId;
+      }
+
+      evaluateGreatCirclePoint(v1, v2, omega, sinOmega, pct, 1.0018, peakLift, _trackPos);
       const nextPct = pct < 0.985 ? pct + 0.015 : Math.max(0, pct - 0.015);
-      evaluateGreatCirclePoint(v1, v2, omega, sinOmega, nextPct, 1.008, peakLift, _trackNext);
+      evaluateGreatCirclePoint(v1, v2, omega, sinOmega, nextPct, 1.0018, peakLift, _trackNext);
       if (pct >= 0.985) {
         _trackNext.copy(_trackPos).sub(_trackNext).add(_trackPos);
       }
 
       truckGroup.position.copy(_trackPos);
+      truckGroup.scale.setScalar(initialScale);
       truckGroup.up.copy(_trackPos).normalize();
       truckGroup.lookAt(_trackNext);
       overlayGroup!.add(truckGroup);
 
       activeTracks.push({
+        truckId,
         group: truckGroup,
+        selectRing,
         v1,
         v2,
         omega,
@@ -720,6 +693,7 @@ export function createGlobeController(): GlobeController {
 
   function reset() {
     window.__selectGlobeHub?.(null);
+    window.__selectGlobeTruck?.(null);
     setCameraGoal(16.0, 12.0, fitDist);
   }
 
@@ -770,8 +744,10 @@ export function createGlobeController(): GlobeController {
     overlayGroup = null;
     hostEl = null;
     activeTracks = [];
+    latestActiveJobs.clear();
+    selectedTruckId = null;
     lastRenderJobKey = '';
   }
 
-  return { mount, updateData, focusRegion, zoom, reset, resize, dispose };
+  return { mount, updateData, setSelectedTruck, focusRegion, zoom, reset, resize, dispose };
 }
