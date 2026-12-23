@@ -18,238 +18,342 @@ action('goto-garage-truck', d => {
   });
 });
 
+function getInitials(name: string): string {
+  const parts = String(name || 'DR').trim().split(/\s+/);
+  if (parts.length >= 2) return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  return (parts[0] || 'DR').slice(0, 2).toUpperCase();
+}
+
+function getCertIconName(certId: string): string {
+  if (certId.includes('Hazmat')) return 'alert';
+  if (certId.includes('Cold')) return 'snowflake';
+  if (certId.includes('Heavy')) return 'wrench';
+  if (certId.includes('Double')) return 'truck';
+  return 'shield';
+}
+
 export function renderEmployedCard(d: any, S: any, isExpanded: boolean): string {
   const trait = TRAIT_REGISTRY[d.trait as keyof typeof TRAIT_REGISTRY];
   const assignedTruck = S.fleet?.find((t: any) => t.driverId === d.id || t.id === d.assignedTruckId);
-  const truckName = assignedTruck ? (assignedTruck.name || `Unit #${assignedTruck.id}`) : 'UNASSIGNED';
-  
-  const regionStr = (d.region || 'Africa').toUpperCase();
+  const truckName = assignedTruck ? (assignedTruck.name || `Unit #${assignedTruck.id}`) : 'Unassigned';
+
+  const regionStr = d.region || 'Africa';
   const stats = {
     tripsCompleted: d.stats?.tripsCompleted || 0,
     kmDriven: d.stats?.kmDriven || 0,
     earned: d.stats?.earned || 0
   };
-  const morale = d.morale !== undefined ? d.morale : 90;
-  const fatigue = d.fatigue !== undefined ? d.fatigue : 10;
+  const morale = Math.round(d.morale !== undefined ? d.morale : 90);
+  const fatigue = Math.round(d.fatigue !== undefined ? d.fatigue : 10);
+  const hosHours = Number(d.hosHours || 0);
   const salary = d.salary || 200;
   const certs: string[] = d.certifications || [];
   const upgradeFee = skillUpgradeCost(d.skill);
 
+  const isResting = Boolean(d.hosRestUntil && d.hosRestUntil > Date.now());
   const truckStatus = assignedTruck?.status || 'unassigned';
   const statusMeta =
-    truckStatus === 'enroute'
-      ? { label: 'ENROUTE', icon: ic('route'), color: '#22c55e', bg: 'rgba(34,197,94,0.14)', border: 'rgba(34,197,94,0.35)' }
-      : truckStatus === 'repositioning'
-      ? { label: 'DEADHEAD', icon: ic('route'), color: 'var(--blu)', bg: 'rgba(56,189,248,0.14)', border: 'rgba(56,189,248,0.35)' }
-      : truckStatus === 'resting'
-      ? { label: 'RESTING', icon: ic('clock'), color: '#f59e0b', bg: 'rgba(245,158,11,0.14)', border: 'rgba(245,158,11,0.35)' }
-      : truckStatus === 'repair'
-      ? { label: 'REPAIR', icon: ic('wrench'), color: '#ef4444', bg: 'rgba(239,68,68,0.14)', border: 'rgba(239,68,68,0.35)' }
+    truckStatus === 'busy'
+      ? { label: 'Enroute', icon: ic('route'), textCls: 'text-emerald-400', ringCls: 'border-emerald-400/50 bg-emerald-500/12 text-emerald-300' }
+      : truckStatus === 'delivering'
+      ? { label: 'In Transit', icon: ic('route'), textCls: 'text-sky-400', ringCls: 'border-sky-400/50 bg-sky-500/12 text-sky-300' }
+      : isResting
+      ? { label: 'Resting', icon: ic('clock'), textCls: 'text-amber-300', ringCls: 'border-amber-400/50 bg-amber-500/12 text-amber-200' }
+      : truckStatus === 'repair' || truckStatus === 'maintenance'
+      ? { label: 'In Repair', icon: ic('wrench'), textCls: 'text-red-400', ringCls: 'border-red-400/50 bg-red-500/12 text-red-300' }
       : assignedTruck
-      ? { label: 'STANDBY', icon: ic('pin'), color: 'var(--mu)', bg: 'rgba(148,163,184,0.10)', border: 'rgba(148,163,184,0.25)' }
-      : { label: 'OFF DUTY', icon: ic('clock'), color: 'var(--mu)', bg: 'rgba(148,163,184,0.08)', border: 'rgba(148,163,184,0.2)' };
+      ? { label: 'Standby', icon: ic('pin'), textCls: 'text-slate-300', ringCls: 'border-amber-400/35 bg-amber-400/10 text-amber-200' }
+      : { label: 'Off Duty', icon: ic('clock'), textCls: 'text-slate-400', ringCls: 'border-slate-700 bg-slate-800/70 text-slate-300' };
 
   const trailerKey = assignedTruck?.trailer;
   const trailerName = trailerKey
     ? (TRAILERS[trailerKey as keyof typeof TRAILERS] || trailerKey).replace(/\s*Trailer$/i, '')
     : '';
   const trailerIconHtml = trailerKey ? getTrailerIcon(trailerKey) : '';
+  const initials = getInitials(d.name);
 
   return `
-    <div class="card ${isExpanded ? 'open' : ''}" style="background:var(--s1); border:1px solid var(--line);">
-      <div style="display:flex; justify-content:space-between; align-items:center; cursor:pointer;" data-act="toggle-driver-expand" data-id="${d.id}">
-        <div style="display:flex; align-items:center; gap:12px;">
-          <div style="position:relative; width:36px; height:36px; background:var(--bg); border:1px solid ${truckStatus === 'enroute' ? '#22c55e' : 'var(--gold)'}; border-radius:8px; display:flex; align-items:center; justify-content:center; color:${truckStatus === 'enroute' ? '#22c55e' : 'var(--gold)'}; font-size:16px;">
-            ${ic('user')}
-            <span title="${statusMeta.label}" style="position:absolute; -bottom:4px; -right:4px; width:16px; height:16px; border-radius:50%; background:var(--s1); border:1px solid ${statusMeta.border}; display:flex; align-items:center; justify-content:center; color:${statusMeta.color}; font-size:9px;">
+    <article class="rounded-2xl bg-[#11192b] border ${isExpanded ? 'border-amber-400/45' : 'border-slate-800'} overflow-hidden transition-colors">
+      <!-- Interactive Header Summary Row -->
+      <div
+        role="button"
+        tabindex="0"
+        data-act="toggle-driver-expand"
+        data-id="${d.id}"
+        class="p-3.5 flex items-center justify-between gap-3 cursor-pointer active:bg-slate-800/40 transition-colors"
+      >
+        <div class="flex items-center gap-3 min-w-0 flex-1">
+          <!-- Monogram Avatar + Status Indicator -->
+          <div class="relative w-11 h-11 rounded-xl border ${statusMeta.ringCls} grid place-items-center shrink-0 font-extrabold text-[13.5px] tracking-tight">
+            <span>${initials}</span>
+            <span title="${statusMeta.label}" class="absolute -bottom-1 -right-1 w-[18px] h-[18px] rounded-full bg-[#0d1424] border border-slate-700 grid place-items-center ${statusMeta.textCls} text-[9.5px]">
               ${statusMeta.icon}
             </span>
           </div>
-          <div>
-            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-              <div style="font-weight:800; font-size:13px; color:var(--tx);">${d.name}</div>
-              <span style="display:inline-flex; align-items:center; gap:3px; padding:1px 6px; border-radius:4px; font-size:8px; font-weight:900; letter-spacing:0.4px; color:${statusMeta.color}; background:${statusMeta.bg}; border:1px solid ${statusMeta.border};">
-                <span style="display:inline-flex; align-items:center; font-size:9px;">${statusMeta.icon}</span>
-                ${statusMeta.label}
-              </span>
+
+          <!-- Core Identity & Rig Line -->
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h3 class="m-0 text-[14px] font-extrabold text-slate-100 truncate">${d.name}</h3>
+              <span class="text-[11px] font-bold ${statusMeta.textCls}">${statusMeta.label}</span>
             </div>
-            <div style="display:flex; align-items:center; gap:6px; margin-top:2px;">
-              <div style="font-size:10px; color:var(--gold); font-weight:700;">${regionStr}</div>
-              <div style="width:3px; height:3px; background:var(--mu); border-radius:50%;"></div>
-              <div style="font-size:10px; color:var(--mu); font-weight:700;">Wage: $${salary}</div>
+
+            <div class="mt-0.5 text-[11.5px] text-slate-400 font-medium truncate tabular-nums">
+              ${regionStr} · $${salary}/d · CDL ${d.skill}★${certs.length > 0 ? ` · ${certs.length} Endors.` : ''}
             </div>
-            <div style="margin-top:4px; display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+
+            <div class="mt-1 flex items-center gap-2 flex-wrap">
               ${assignedTruck ? `
-                <div style="display:inline-flex; align-items:center; gap:4px; padding:2px 6px; background:rgba(13, 148, 136,0.08); border:1px solid rgba(13, 148, 136,0.2); border-radius:4px; cursor:pointer;" data-act="goto-garage-truck" data-id="${assignedTruck.id}">
-                  <span style="font-size:10px; color:var(--gold);">${ic('truck')}</span>
-                  <span style="font-size:9px; font-weight:800; color:var(--tx); text-transform:uppercase;">${truckName}</span>
-                </div>
-                ${trailerKey ? `
-                  <div title="Hitched Trailer: ${trailerName}" style="display:inline-flex; align-items:center; gap:4px; padding:2px 6px; background:rgba(56,189,248,0.08); border:1px solid rgba(56,189,248,0.25); border-radius:4px;">
-                    <span style="font-size:10px; color:var(--blu); display:inline-flex; align-items:center;">${trailerIconHtml}</span>
-                    <span style="font-size:9px; font-weight:800; color:#bae6fd; text-transform:uppercase;">${trailerName}</span>
-                  </div>
-                ` : `
-                  <span style="font-size:8px; font-weight:800; color:var(--mu); padding:2px 5px; border:1px dashed var(--line); border-radius:4px; text-transform:uppercase;">BOBTAIL</span>
-                `}
-              ` : `
-                <span style="font-size:9px; font-weight:800; color:var(--mu); text-transform:uppercase;">[ NO TRUCK ASSIGNED ]</span>
-              `}
-            </div>
-            <!-- Skill & Certifications Badges -->
-            <div style="display:flex; align-items:center; gap:4px; margin-top:4px; flex-wrap:wrap;">
-              <span style="font-size:9px; background:rgba(13, 148, 136,0.15); border:1px solid var(--gold); border-radius:3px; padding:1px 5px; color:var(--gold); font-weight:800; font-family:var(--font-mono);">
-                SKILL ${'★'.repeat(d.skill)}${'☆'.repeat(5 - d.skill)}
-              </span>
-              ${certs.length > 0 ? certs.map(c => `
-                <span style="font-size:8px; background:rgba(34,197,94,0.15); border:1px solid var(--grn); border-radius:3px; padding:1px 5px; color:var(--grn); font-weight:700;">
-                  ${c}
+                <button
+                  type="button"
+                  data-act="goto-garage-truck"
+                  data-id="${assignedTruck.id}"
+                  class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-300 hover:text-amber-200 bg-transparent border-0 p-0 cursor-pointer"
+                >
+                  <span class="text-[12px]">${ic('truck')}</span>
+                  <span class="truncate max-w-[140px]">${truckName}</span>
+                  <span class="text-slate-500 text-[10px]" aria-hidden="true">→</span>
+                </button>
+                <span class="text-[11px] text-slate-400 inline-flex items-center gap-1">
+                  ${trailerKey ? `<span class="text-sky-400 text-[11px] inline-flex">${trailerIconHtml}</span><span>${trailerName}</span>` : '<span>Bobtail</span>'}
                 </span>
-              `).join('') : `
-                <span style="font-size:8px; color:var(--mu); font-family:var(--font-mono);">Standard CDL Only</span>
+              ` : `
+                <span class="text-[11px] text-slate-500">No vehicle assigned</span>
               `}
             </div>
           </div>
         </div>
-        <div style="text-align:right; display:flex; align-items:center; gap:10px;">
-          <div>
-            <div style="font-size:10px; color:var(--grn); font-weight:700;">Morale: ${Math.round(morale)}%</div>
-            <div style="font-size:10px; color:${fatigue > 75 ? '#ef4444' : 'var(--mu)'}; font-weight:700;">Fatigue: ${Math.round(fatigue)}%</div>
+
+        <!-- Right Wellness Bars + Chevron -->
+        <div class="flex items-center gap-3 shrink-0">
+          <div class="w-[62px] space-y-1.5 text-right">
+            <div>
+              <div class="flex justify-between text-[10px] font-semibold tabular-nums">
+                <span class="text-slate-400">Mor</span>
+                <span class="text-emerald-400">${morale}%</span>
+              </div>
+              <div class="h-1 w-full rounded-full bg-slate-800 overflow-hidden mt-0.5">
+                <div class="h-full bg-emerald-400 rounded-full" style="width:${Math.min(100, Math.max(0, morale))}%"></div>
+              </div>
+            </div>
+            <div>
+              <div class="flex justify-between text-[10px] font-semibold tabular-nums">
+                <span class="text-slate-400">Fat</span>
+                <span class="${fatigue > 75 ? 'text-red-400' : 'text-slate-300'}">${fatigue}%</span>
+              </div>
+              <div class="h-1 w-full rounded-full bg-slate-800 overflow-hidden mt-0.5">
+                <div class="h-full ${fatigue > 75 ? 'bg-red-400' : 'bg-amber-400'} rounded-full" style="width:${Math.min(100, Math.max(0, fatigue))}%"></div>
+              </div>
+            </div>
           </div>
-          <div style="font-size:14px; color:var(--mu);">${isExpanded ? '▲' : '▼'}</div>
+
+          <span class="text-slate-400 text-[15px] transition-transform ${isExpanded ? 'rotate-90 text-amber-300' : ''}">
+            ${ic('chev')}
+          </span>
         </div>
       </div>
 
       ${isExpanded ? `
-        <div style="margin-top:14px; padding-top:14px; border-top:1px solid var(--line);">
-          <!-- Professional Qualifications: Skill & Endorsements (Compacted) -->
-          <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin-bottom:12px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--line); padding-bottom:8px; margin-bottom:8px;">
-              <div>
-                <div style="font-size:11px; font-weight:800; color:var(--tx);">Commercial Skill Advancement</div>
-                <div style="font-size:9px; color:var(--mu); font-weight:700;">Level ${d.skill} Professional Operator</div>
-              </div>
-              <div>
-                ${d.skill >= 5 ? `
-                  <span style="font-size:9px; font-weight:900; color:var(--gold); font-family:var(--font-mono); background:rgba(13, 148, 136,0.1); border:1px solid var(--gold); padding:3px 8px; border-radius:4px;">
-                    ★ MASTER CDL (5/5)
-                  </span>
-                ` : `
-                  <button class="btn gold" style="padding:4px 10px; font-size:9px; font-weight:900; white-space:nowrap;" data-act="train-driver-skill" data-id="${d.id}" ${S.money >= upgradeFee ? '' : 'disabled'}>
-                    UPGRADE TO LVL ${d.skill + 1}★ ($${(upgradeFee || 0).toLocaleString()})
-                  </button>
-                `}
-              </div>
+        <div class="border-t border-slate-800 bg-[#0d1424] px-3.5 py-3.5 space-y-4">
+          <!-- 4-Column Telemetry Strip -->
+          <div class="grid grid-cols-4 gap-2 pb-3.5 border-b border-slate-800/80">
+            <div>
+              <div class="text-[10px] text-slate-400">Trips</div>
+              <div class="font-mono tabular-nums text-[13px] font-bold text-slate-100 mt-0.5">${stats.tripsCompleted}</div>
             </div>
-
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-              <span style="font-size:9px; font-weight:800; color:var(--gold); text-transform:uppercase; letter-spacing:0.5px;">ENDORSEMENTS & CERTIFICATIONS</span>
-              <span style="font-size:9px; font-family:var(--font-mono); color:var(--mu);">${certs.length} / ${DRIVER_CERTIFICATIONS.length}</span>
+            <div>
+              <div class="text-[10px] text-slate-400">Distance</div>
+              <div class="font-mono tabular-nums text-[13px] font-bold text-slate-100 mt-0.5">${stats.kmDriven.toLocaleString()} km</div>
             </div>
-
-            <div style="display:flex; flex-direction:column; gap:3px;">
-              ${DRIVER_CERTIFICATIONS.map(cert => {
-                const hasCert = certs.includes(cert.id);
-                const canAfford = S.money >= cert.cost;
-                return `
-                  <div style="display:flex; justify-content:space-between; align-items:center; background:var(--s2); border-radius:4px; padding:4px 8px; border:1px solid ${hasCert ? 'rgba(34,197,94,0.15)' : 'var(--line)'};">
-                    <div style="display:flex; align-items:center; gap:8px;">
-                      <span style="font-size:13px;">${cert.icon}</span>
-                      <span style="font-size:10px; font-weight:700; color:${hasCert ? 'var(--tx)' : 'var(--mu)'};">${cert.name}</span>
-                    </div>
-                    ${hasCert ? `
-                      <span style="font-size:8px; font-weight:900; color:var(--grn); font-family:var(--font-mono);">✓ ACTIVE</span>
-                    ` : `
-                      <button class="btn gold" style="padding:2px 8px; font-size:8px; font-weight:900; white-space:nowrap;" data-act="certify-driver" data-id="${d.id}" data-cert="${cert.id}" ${canAfford ? '' : 'disabled'}>
-                        ENROLL $${(cert.cost || 0).toLocaleString()}
-                      </button>
-                    `}
-                  </div>
-                `;
-              }).join('')}
+            <div>
+              <div class="text-[10px] text-slate-400">Earned</div>
+              <div class="font-mono tabular-nums text-[13px] font-bold text-emerald-400 mt-0.5">$${stats.earned.toLocaleString()}</div>
+            </div>
+            <div>
+              <div class="text-[10px] text-slate-400">HOS Log</div>
+              <div class="font-mono tabular-nums text-[13px] font-bold ${hosHours > 10 ? 'text-red-400' : 'text-emerald-400'} mt-0.5">${hosHours.toFixed(1)}/11h</div>
             </div>
           </div>
 
-          <!-- Hours of Service (HOS) & Wellness Management -->
-          <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin-bottom:12px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-              <span style="font-size:10px; font-weight:800; color:var(--gold); text-transform:uppercase; letter-spacing:0.5px;">HOURS OF SERVICE (HOS) & WELLNESS</span>
-              <span style="font-size:9px; font-family:var(--font-mono); color:${(d.hosHours || 0) > 10 ? '#ef4444' : 'var(--grn)'}; font-weight:700;">LOGGED: ${(d.hosHours || 0).toFixed(1)}h / 11h</span>
+          <!-- Special Trait & Assigned Vehicle -->
+          <div class="space-y-2 pb-3.5 border-b border-slate-800/80">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <div class="text-[11px] font-bold text-amber-300">Trait: ${trait?.name || 'Standard Operator'}</div>
+                <div class="text-[12px] text-slate-300 mt-0.5">${trait?.desc || 'Reliable operational characteristics across standard routes.'}</div>
+              </div>
             </div>
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-              <button class="btn gold" style="padding:4px 10px; font-size:9px; font-weight:800; white-space:nowrap;" data-act="send-driver-rest" data-id="${d.id}" ${d.hosRestUntil && d.hosRestUntil > Date.now() ? 'disabled' : ''}>
-                🛌 Mandatory 10h Rest
-              </button>
-              <button class="btn alt" style="padding:4px 10px; font-size:9px; font-weight:800; color:var(--gold); border-color:rgba(13, 148, 136,0.4);" data-act="award-driver-bonus" data-id="${d.id}" ${S.money >= 500 ? '' : 'disabled'}>
-                ⭐ Performance Bonus ($500)
-              </button>
-            </div>
+            ${assignedTruck ? `
+              <div class="flex items-center justify-between pt-1.5 text-[12px]">
+                <span class="text-slate-400">Assigned Vehicle</span>
+                <button
+                  type="button"
+                  data-act="goto-garage-truck"
+                  data-id="${assignedTruck.id}"
+                  class="min-h-[36px] inline-flex items-center gap-1.5 font-bold text-amber-300 hover:text-amber-200 bg-transparent border-0 p-0 cursor-pointer"
+                >
+                  <span>${truckName}</span>
+                  <span>→</span>
+                </button>
+              </div>
+            ` : ''}
           </div>
 
-          <!-- Mentorship Program -->
-          <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin-bottom:12px;">
-            <div style="font-size:10px; font-weight:800; color:var(--gold); margin-bottom:4px; text-transform:uppercase;">ACADEMY MENTORSHIP PROGRAM</div>
-            ${d.skill <= 2 ? `
-              ${d.mentorId ? `
-                <div style="display:flex; justify-content:space-between; align-items:center; background:var(--bg); border:1px solid var(--grn); border-radius:6px; padding:6px 10px;">
-                  <div style="font-size:10px; color:var(--grn); font-weight:800;">
-                    ✓ Actively Mentored by Master Driver ${S.drivers.find((m: any) => m.id === d.mentorId)?.name || 'Instructor'}
-                  </div>
-                  <span style="font-size:8px; color:var(--mu); font-family:var(--font-mono);">+100% PROMOTION XP</span>
+          <!-- CDL Skill Advancement -->
+          <div class="space-y-2.5 pb-3.5 border-b border-slate-800/80">
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <div class="text-[12.5px] font-bold text-slate-100">Commercial Skill Advancement</div>
+                <div class="text-[11px] text-slate-400 mt-0.5">
+                  Level ${d.skill}/5 · ${'★'.repeat(d.skill)}${'☆'.repeat(5 - d.skill)}
                 </div>
+              </div>
+              ${d.skill >= 5 ? `
+                <span class="text-[11px] font-bold text-amber-300 shrink-0">Master CDL (5/5)</span>
               ` : `
-                <div style="display:flex; justify-content:space-between; align-items:center;">
-                  <span style="font-size:9px; color:var(--mu);">Rookie driver can be paired with an elite Level 5★ Master driver.</span>
+                <button
+                  type="button"
+                  data-act="train-driver-skill"
+                  data-id="${d.id}"
+                  ${S.money >= upgradeFee ? '' : 'disabled'}
+                  class="min-h-[40px] px-3 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-40 text-slate-950 text-[11.5px] font-extrabold cursor-pointer disabled:cursor-not-allowed shrink-0 tabular-nums"
+                >
+                  Upgrade ${d.skill + 1}★ ($${(upgradeFee || 0).toLocaleString()})
+                </button>
+              `}
+            </div>
+
+            <!-- Endorsements List -->
+            <div class="pt-1 space-y-1.5">
+              <div class="flex items-center justify-between text-[11px]">
+                <span class="font-bold text-slate-300">CDL Endorsements</span>
+                <span class="font-mono tabular-nums text-slate-400">${certs.length} / ${DRIVER_CERTIFICATIONS.length}</span>
+              </div>
+              <div class="divide-y divide-slate-800/70 rounded-xl border border-slate-800 bg-[#11192b] overflow-hidden">
+                ${DRIVER_CERTIFICATIONS.map(cert => {
+                  const hasCert = certs.includes(cert.id);
+                  const canAfford = S.money >= cert.cost;
+                  return `
+                    <div class="min-h-[44px] px-3 py-2 flex items-center justify-between gap-2.5">
+                      <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="text-[14px] ${hasCert ? 'text-emerald-400' : 'text-slate-400'} shrink-0">${ic(getCertIconName(cert.id))}</span>
+                        <span class="text-[12px] font-semibold ${hasCert ? 'text-slate-100' : 'text-slate-400'} truncate">${cert.name}</span>
+                      </div>
+                      ${hasCert ? `
+                        <span class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-400 shrink-0">
+                          <span class="text-[12px]">${ic('check')}</span>
+                          <span>Active</span>
+                        </span>
+                      ` : `
+                        <button
+                          type="button"
+                          data-act="certify-driver"
+                          data-id="${d.id}"
+                          data-cert="${cert.id}"
+                          ${canAfford ? '' : 'disabled'}
+                          class="min-h-[36px] px-3 rounded-lg bg-slate-800 hover:bg-amber-400 hover:text-slate-950 border border-slate-700 text-amber-300 text-[11px] font-bold disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed shrink-0 transition-colors tabular-nums"
+                        >
+                          Enroll $${(cert.cost || 0).toLocaleString()}
+                        </button>
+                      `}
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+
+          <!-- HOS Wellness & Academy Mentorship -->
+          <div class="space-y-2.5 pb-3.5 border-b border-slate-800/80">
+            <div class="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                data-act="send-driver-rest"
+                data-id="${d.id}"
+                ${d.hosRestUntil && d.hosRestUntil > Date.now() ? 'disabled' : ''}
+                class="min-h-[42px] px-3 rounded-xl bg-[#11192b] hover:bg-slate-800 border border-slate-700 text-slate-100 text-[11.5px] font-bold flex items-center justify-center gap-1.5 disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed"
+              >
+                <span class="text-sky-400 text-[13px]">${ic('clock')}</span>
+                <span>10h Mandatory Rest</span>
+              </button>
+              <button
+                type="button"
+                data-act="award-driver-bonus"
+                data-id="${d.id}"
+                ${S.money >= 500 ? '' : 'disabled'}
+                class="min-h-[42px] px-3 rounded-xl bg-[#11192b] hover:bg-slate-800 border border-slate-700 text-amber-300 text-[11.5px] font-bold flex items-center justify-center gap-1.5 disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed tabular-nums"
+              >
+                <span class="text-amber-300 text-[13px]">${ic('award')}</span>
+                <span>Bonus ($500)</span>
+              </button>
+            </div>
+
+            ${d.skill <= 2 ? `
+              <div class="rounded-xl bg-[#11192b] border border-slate-800 px-3 py-2.5 flex items-center justify-between gap-2.5">
+                ${d.mentorId ? `
+                  <div class="flex items-center gap-2 text-[11.5px] font-semibold text-emerald-400">
+                    <span>${ic('check')}</span>
+                    <span>Mentored by ${S.drivers.find((m: any) => m.id === d.mentorId)?.name || 'Instructor'}</span>
+                  </div>
+                  <span class="text-[10.5px] font-mono text-slate-400 shrink-0">+100% XP</span>
+                ` : `
+                  <div class="text-[11.5px] text-slate-400 min-w-0">Rookie eligible for 5★ instructor pairing.</div>
                   ${(() => {
                     const master = S.drivers.find((m: any) => m.id !== d.id && m.skill >= 5);
                     if (master) {
                       return `
-                        <button class="btn gold" style="padding:4px 10px; font-size:9px; font-weight:800;" data-act="pair-mentor" data-rookie-id="${d.id}" data-mentor-id="${master.id}">
-                          PAIR WITH ${master.name.split(' ')[0].toUpperCase()} (5★)
+                        <button
+                          type="button"
+                          data-act="pair-mentor"
+                          data-rookie-id="${d.id}"
+                          data-mentor-id="${master.id}"
+                          class="min-h-[36px] px-3 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-extrabold cursor-pointer shrink-0"
+                        >
+                          Pair ${master.name.split(' ')[0]}
                         </button>
                       `;
-                    } else {
-                      return `<span style="font-size:8px; color:var(--mu); font-family:var(--font-mono);">Train a driver to 5★ to unlock mentoring</span>`;
                     }
+                    return `<span class="text-[10.5px] text-slate-500 shrink-0">Need 5★ driver</span>`;
                   })()}
-                </div>
-              `}
-            ` : `
-              <div style="font-size:9px; color:var(--mu);">
-                Mid-level commercial operator. Train to Level 5 Master CDL to become a designated academy instructor.
+                `}
               </div>
-            `}
+            ` : ''}
           </div>
 
-          <!-- Special Trait -->
-          <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px; margin-bottom:12px;">
-            <div style="font-size:10px; font-weight:800; color:var(--gold); margin-bottom:4px;">SPECIAL TRAIT: ${trait?.name || 'Standard'}</div>
-            <div style="font-size:11px; color:var(--tx);">${trait?.desc || 'Reliable operational characteristics.'}</div>
-          </div>
-
-          <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-bottom:12px; text-align:center;">
-            <div class="card" style="padding:8px; background:var(--bg);"><small style="font-size:9px; color:var(--mu);">TRIPS</small><div style="font-size:12px; font-weight:800; color:var(--tx);">${stats.tripsCompleted}</div></div>
-            <div class="card" style="padding:8px; background:var(--bg);"><small style="font-size:9px; color:var(--mu);">KM DRIVEN</small><div style="font-size:12px; font-weight:800; color:var(--tx);">${stats.kmDriven.toLocaleString()} km</div></div>
-            <div class="card" style="padding:8px; background:var(--bg);"><small style="font-size:9px; color:var(--mu);">EARNED</small><div style="font-size:12px; font-weight:800; color:var(--grn);">$${stats.earned.toLocaleString()}</div></div>
-          </div>
-
-          <div style="font-size:11px; color:var(--mu); margin-bottom:12px;">
-            Assigned Truck: <b style="color:var(--tx);">${assignedTruck ? assignedTruck.name : 'None (Unassigned)'}</b>
-          </div>
-
-          <div style="display:flex; gap:8px;">
-            <button class="btn gold" style="padding:8px 12px; font-size:10px; font-weight:800;" data-act="open-driver-record" data-id="${d.id}">
-              📋 Record
+          <!-- Footer Actions -->
+          <div class="grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              data-act="open-driver-record"
+              data-id="${d.id}"
+              class="min-h-[42px] px-2.5 rounded-xl bg-[#11192b] hover:bg-slate-800 border border-slate-700 text-slate-100 text-[12px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <span class="text-sky-400 text-[13px]">${ic('activity')}</span>
+              <span>Record</span>
             </button>
-            <button class="btn alt" style="flex:1; padding:8px; font-size:10px; font-weight:800;" data-act="open-transfer-modal" data-id="${d.id}">
-              🌍 Transfer Region ($${(transferFee || 0).toLocaleString()})
+            <button
+              type="button"
+              data-act="open-transfer-modal"
+              data-id="${d.id}"
+              class="min-h-[42px] px-2.5 rounded-xl bg-[#11192b] hover:bg-slate-800 border border-slate-700 text-slate-100 text-[12px] font-bold flex items-center justify-center gap-1.5 cursor-pointer tabular-nums"
+            >
+              <span class="text-amber-300 text-[13px]">${ic('online')}</span>
+              <span>Transfer</span>
             </button>
-            <button class="btn alt" style="padding:8px 16px; font-size:10px; font-weight:800; color:#ef4444; border-color:rgba(239,68,68,0.3);" data-act="fire-driver" data-id="${d.id}">
-              Fire
+            <button
+              type="button"
+              data-act="fire-driver"
+              data-id="${d.id}"
+              class="min-h-[42px] px-2.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-400 text-[12px] font-bold flex items-center justify-center cursor-pointer"
+            >
+              Release
             </button>
+          </div>
+          <div class="text-[10.5px] text-slate-500 text-center tabular-nums">
+            Regional Transfer Fee: $${(transferFee || 0).toLocaleString()}
           </div>
         </div>
       ` : ''}
-    </div>
+    </article>
   `;
 }

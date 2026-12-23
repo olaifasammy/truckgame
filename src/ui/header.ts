@@ -5,7 +5,7 @@ import { getCompanyProgression, renderProgressLogoRing } from '../domain/company
 let lastHeaderHtml = '';
 
 const goldCoinSvg = () => `
-  <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" style="flex-shrink:0; display:block;">
+  <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" class="shrink-0 block">
     <defs>
       <linearGradient id="flb-coin-grad" x1="0%" y1="0%" x2="100%" y2="100%">
         <stop offset="0%" stop-color="#fde047" />
@@ -28,50 +28,75 @@ export function render(S: any) {
   const compactCash = fmtCompact(S.money || 0);
   const compactBonds = fmtCompactNum(S.coins || 0);
   const hqCity = S.hqCity || 'HQ';
+  const unreadBadge = unreadCount > 99 ? '99+' : `${unreadCount}`;
 
   const nextHtml = `
-    <div class="app-header-shell">
-      <div class="app-header-bar">
-        <!-- Left: Company Icon & Name (tapping takes user to Dashboard) -->
-        <div class="app-header-brand" data-act="tab" data-id="home" role="button" tabindex="0" title="Return to Dashboard">
-          <div class="app-header-avatar">
-            ${renderProgressLogoRing(S, 36, 2.5)}
-          </div>
-          <div class="app-header-title-wrap">
-            <div class="app-header-company">${S.company}</div>
-          </div>
-        </div>
+    <div class="w-full flex items-center justify-between gap-2.5">
+      <!-- Left: Company Crest + 2-Line Identity -->
+      <div class="flex items-center gap-2.5 min-w-0 flex-1">
+        <button
+          type="button"
+          data-act="tab"
+          data-id="home"
+          aria-label="Return to Dashboard"
+          title="Return to Dashboard"
+          class="relative shrink-0 p-0 bg-transparent border-0 cursor-pointer active:scale-95 transition-transform after:content-[''] after:absolute after:-inset-1"
+        >
+          ${renderProgressLogoRing(S, 42, 3)}
+        </button>
 
-        <!-- Right: Single-line Compact Currency & Gold Coin FLB -->
-        <div class="app-header-right">
-          <div class="app-wallet-pill" data-act="tab" data-id="finance" role="button" tabindex="0" title="Finance &amp; Fleet Bonds">
-            <span class="app-wallet-cash" id="hdr-cash-val">${compactCash}</span>
-            <span class="app-wallet-sep" aria-hidden="true">·</span>
-            <span class="app-wallet-bonds" title="Fleet Bonds (FLB)">
-              ${goldCoinSvg()}
-              <span id="hdr-coin-val">${compactBonds}</span>
-            </span>
-          </div>
+        <div class="min-w-0 flex-1 flex flex-col justify-center">
+          <button
+            type="button"
+            data-act="tab"
+            data-id="home"
+            title="Return to Dashboard"
+            class="text-left bg-transparent border-0 p-0 cursor-pointer text-[13.5px] font-extrabold tracking-tight text-slate-100 uppercase truncate leading-tight"
+          >
+            ${S.company}
+          </button>
+
+          <button
+            type="button"
+            data-act="tab"
+            data-id="company"
+            title="Open Company HQ"
+            class="text-left bg-transparent border-0 p-0 mt-0.5 cursor-pointer flex items-center gap-1.5 text-[11px] font-semibold text-slate-400 truncate leading-tight"
+          >
+            <span class="font-bold truncate" style="color:${prog.color};">${prog.title}</span>
+            <span aria-hidden="true" class="text-slate-600">·</span>
+            <span class="truncate text-slate-400">${hqCity}</span>
+          </button>
         </div>
       </div>
 
-      <div class="app-header-subrow">
-        <div class="app-header-meta-line" data-act="tab" data-id="company" role="button" tabindex="0" title="Open Company HQ">
-          <span style="color:${prog.color}; font-weight:700;">${prog.title}</span>
-          <span aria-hidden="true">·</span>
-          <span>${hqCity}</span>
-        </div>
+      <!-- Right: Single-line Resource HUD on Top + Inbox Trigger Below -->
+      <div class="flex flex-col items-end gap-1.5 shrink-0">
+        <button
+          type="button"
+          data-act="tab"
+          data-id="finance"
+          title="Treasury &amp; Fleet Bonds"
+          class="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#0f172a] border border-slate-700/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] cursor-pointer active:scale-95 transition-transform whitespace-nowrap"
+        >
+          <span id="hdr-cash-val" class="font-mono tabular-nums text-[12.5px] font-bold text-emerald-400 leading-none">${compactCash}</span>
+          <span aria-hidden="true" class="w-px h-3 bg-slate-700"></span>
+          <span class="inline-flex items-center gap-1 font-mono tabular-nums text-[12px] font-bold text-amber-300 leading-none" title="Fleet Bonds (FLB)">
+            ${goldCoinSvg()}
+            <span id="hdr-coin-val">${compactBonds}</span>
+          </span>
+        </button>
 
         <button
           type="button"
-          class="app-inbox-trigger"
           data-act="open-inbox-modal"
           aria-label="Corporate Inbox (${unreadCount} unread)"
           title="Corporate Inbox"
+          class="relative inline-flex items-center gap-1.5 px-2.5 h-[26px] rounded-md bg-slate-800/90 hover:bg-slate-800 border ${unreadCount > 0 ? 'border-amber-400/40 text-slate-100' : 'border-slate-700/80 text-slate-300'} text-[11px] font-semibold whitespace-nowrap cursor-pointer active:scale-95 transition-all after:content-[''] after:absolute after:-inset-2"
         >
-          ${ic('bell')}
+          <span class="${unreadCount > 0 ? 'text-amber-300' : 'text-slate-400'} inline-flex items-center text-[12px]">${ic('bell')}</span>
           <span>Inbox</span>
-          ${unreadCount > 0 ? `<span class="app-inbox-count">${unreadCount > 99 ? '99+' : unreadCount}</span>` : ''}
+          ${unreadCount > 0 ? `<span class="min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-white font-mono tabular-nums text-[9.5px] font-bold grid place-items-center leading-none">${unreadBadge}</span>` : ''}
         </button>
       </div>
     </div>

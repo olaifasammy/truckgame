@@ -54,11 +54,11 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-#app { max-width: 720px; margin: auto; min-height: 100vh; padding-top: calc(86px + env(safe-area-inset-top)); padding-bottom: calc(16px + env(safe-area-inset-bottom)); position: relative; background: var(--bg); box-sizing: border-box; }
+#app { max-width: 720px; margin: auto; min-height: 100vh; padding-top: calc(74px + env(safe-area-inset-top)); padding-bottom: calc(16px + env(safe-area-inset-bottom)); position: relative; background: var(--bg); box-sizing: border-box; }
 #app.no-chrome { padding-top: 0; padding-bottom: 0; }
 
 #view {
-  min-height: calc(100vh - 96px);
+  min-height: calc(100vh - 82px);
   padding: 0 10px 24px;
   position: relative;
 }
@@ -71,18 +71,18 @@ body {
 
 /* Header (MasterHaul App-Like Top Bar) */
 .top { 
-  display: flex; padding: calc(7px + env(safe-area-inset-top)) 12px 6px; min-height: 76px;
-  background: rgba(11, 17, 32, 0.96); 
+  display: flex; padding: calc(6px + env(safe-area-inset-top)) 12px 6px; min-height: 66px;
+  background: rgba(11, 17, 32, 0.94); 
   backdrop-filter: blur(16px);
-  border-bottom: 1px solid var(--line); 
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+  border-bottom: 1px solid rgba(51, 65, 85, 0.85); 
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.48);
   position: fixed; top: 0; left: 0; right: 0; z-index: 100; align-items: center;
   max-width: 720px; margin: 0 auto;
   box-sizing: border-box;
 }
 .top::after {
   content: ''; position: absolute; bottom: -1px; left: 0; right: 0; height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(255, 215, 0, 0.45), transparent);
+  background: linear-gradient(90deg, transparent, rgba(251, 191, 36, 0.42), transparent);
   pointer-events: none;
 }
 .app-header-shell {

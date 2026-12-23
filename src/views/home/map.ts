@@ -27,7 +27,15 @@ const camState = {
 };
 
 let selectedBuildingId: string | null = 'COMPANY_HQ';
+let selectedGlobeHub: { id: string; name: string; region: string; owned: boolean } | null = null;
 let latestCompanyName = 'NexHaul HQ';
+
+if (typeof window !== 'undefined') {
+  window.__selectGlobeHub = (hubInfo) => {
+    selectedGlobeHub = hubInfo;
+    refresh();
+  };
+}
 
 function updateCameraPosition() {
   if (!camera) return;
@@ -471,13 +479,27 @@ action('setMapViewMode', (d) => {
   const preferredBase = S?.settings?.mapMode === 'city' ? 'city' : '2d';
   const nextMode = d.mode === 'globe' ? 'globe' : d.mode === 'city' ? 'city' : d.mode === '2d' ? '2d' : preferredBase;
   homeState.mapViewMode = nextMode;
+  selectedGlobeHub = null;
   lastRenderedMapMode = null;
   refresh();
+});
+
+action('closeGlobeHubCard', () => {
+  selectedGlobeHub = null;
+  refresh();
+});
+
+action('openGlobeHubAction', () => {
+  selectedGlobeHub = null;
+  set((s) => {
+    s.tab = 'network';
+  });
 });
 
 action('globeFocusRegion', (d) => {
   if (d.region && globeCtrl) {
     homeState.selectedRegion = d.region as any;
+    selectedGlobeHub = null;
     globeCtrl.focusRegion(d.region);
     refresh();
   }
@@ -555,36 +577,43 @@ export function renderMap(S: any): string {
   const selected: CityBuilding3D | undefined =
     buildings.find((b) => b.id === selectedBuildingId) || buildings[0];
 
+  const activeCount = Array.isArray(S?.active) ? S.active.length : 0;
+  const ownedHubCount = Array.isArray(S?.depots) ? S.depots.length : 0;
+
   setTimeout(() => syncLeafletMap(S), 30);
 
   return `
-    <div style="position:relative; width:100%; height:calc(100dvh - 104px); min-height:460px; background:#0e3346; border-radius:14px; overflow:hidden; border:1px solid var(--line); box-shadow:var(--shadow-md);">
+    <div style="position:relative; width:100%; height:calc(100dvh - 104px); min-height:460px; background:${mode === 'globe' ? '#020b1f' : '#0e3346'}; border-radius:14px; overflow:hidden; border:1px solid var(--line); box-shadow:var(--shadow-md);">
       <!-- Full-bleed Interactive Map Viewport (2D City / 3D City / 3D Globe) -->
       <div id="leaflet-map-container" style="width:100%; height:100%; position:relative; overflow:hidden;"></div>
 
-      <!-- Floating Top Command Strip -->
+      <!-- Floating Top Command Strip (Solid translucent surfaces for fast WebGL compositing) -->
       <div style="position:absolute; top:10px; left:10px; right:10px; z-index:12; display:flex; flex-direction:column; gap:7px; pointer-events:none;">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:7px; pointer-events:auto;">
           <!-- Switch City Map <-> 3D Globe -->
           <button
             data-act="setMapViewMode"
             data-mode="${toggleTarget}"
-            style="display:inline-flex; align-items:center; gap:5px; padding:7px 12px; border-radius:999px; background:rgba(17,22,33,0.92); border:1px solid rgba(56,189,248,0.55); color:#f8fafc; font-size:11px; font-weight:800; cursor:pointer; backdrop-filter:blur(8px); box-shadow:0 4px 12px rgba(0,0,0,0.4);"
+            style="display:inline-flex; align-items:center; gap:6px; min-height:38px; padding:7px 13px; border-radius:999px; background:rgba(8,17,36,0.92); border:1px solid rgba(56,189,248,0.55); color:#f8fafc; font-size:11.5px; font-weight:800; cursor:pointer; box-shadow:0 4px 14px rgba(0,0,0,0.45);"
           >
             <span style="color:#38bdf8; display:inline-flex;">${ic('online')}</span>
             <span>${toggleLabel}</span>
           </button>
 
           <div style="display:flex; align-items:center; gap:6px;">
-            <button class="btn alt" style="width:32px; height:32px; padding:0; font-size:11px; font-weight:900; border-radius:999px; background:rgba(17,22,33,0.92); box-shadow:0 4px 12px rgba(0,0,0,0.4);" data-act="tab" data-id="settings" title="Map & App Settings">${ic('settings')}</button>
-            <button class="btn gold" style="width:32px; height:32px; padding:0; font-size:11px; font-weight:900; border-radius:999px; box-shadow:0 4px 12px rgba(0,0,0,0.4);" data-act="map3dResetCam" title="Reset Camera">${ic('map')}</button>
+            ${mode === 'globe' ? `
+              <button class="btn alt" style="width:36px; height:36px; padding:0; font-size:14px; font-weight:900; border-radius:999px; background:rgba(8,17,36,0.92); border:1px solid rgba(148,163,184,0.3); box-shadow:0 4px 12px rgba(0,0,0,0.4);" data-act="map3dZoomIn" title="Zoom In">+</button>
+              <button class="btn alt" style="width:36px; height:36px; padding:0; font-size:14px; font-weight:900; border-radius:999px; background:rgba(8,17,36,0.92); border:1px solid rgba(148,163,184,0.3); box-shadow:0 4px 12px rgba(0,0,0,0.4);" data-act="map3dZoomOut" title="Zoom Out">&minus;</button>
+            ` : ''}
+            <button class="btn alt" style="width:36px; height:36px; padding:0; font-size:11px; font-weight:900; border-radius:999px; background:rgba(8,17,36,0.92); box-shadow:0 4px 12px rgba(0,0,0,0.4);" data-act="tab" data-id="settings" title="Map & App Settings">${ic('settings')}</button>
+            <button class="btn gold" style="width:36px; height:36px; padding:0; font-size:11px; font-weight:900; border-radius:999px; box-shadow:0 4px 12px rgba(0,0,0,0.4);" data-act="map3dResetCam" title="Reset Camera">${ic('map')}</button>
           </div>
         </div>
 
         ${mode === 'globe' ? `
-          <div style="display:flex; gap:5px; overflow-x:auto; pointer-events:auto;">
+          <div style="display:flex; gap:6px; overflow-x:auto; pointer-events:auto; padding-bottom:2px;">
             ${['All', 'Africa', 'Europe', 'America', 'Asia'].map((r) => `
-              <button class="btn ${homeState.selectedRegion === r ? 'gold' : 'alt'}" style="padding:4px 10px; font-size:9px; flex-shrink:0; border-radius:999px; background:${homeState.selectedRegion === r ? 'var(--gold)' : 'rgba(17,22,33,0.88)'};" data-act="globeFocusRegion" data-region="${r}">
+              <button class="btn ${homeState.selectedRegion === r ? 'gold' : 'alt'}" style="min-height:34px; padding:5px 12px; font-size:10.5px; font-weight:800; flex-shrink:0; border-radius:999px; background:${homeState.selectedRegion === r ? 'var(--gold)' : 'rgba(8,17,36,0.90)'}; color:${homeState.selectedRegion === r ? '#090d16' : '#e2e8f0'};" data-act="globeFocusRegion" data-region="${r}">
                 ${r}
               </button>
             `).join('')}
@@ -592,9 +621,9 @@ export function renderMap(S: any): string {
         ` : ''}
       </div>
 
-      <!-- Fixed Bottom Building Inspector Card (stationary even when page scrolls) -->
+      <!-- Fixed Bottom Building / Globe Hub Inspector Card -->
       ${mode !== 'globe' && selected ? `
-        <div style="position:fixed; left:50%; transform:translateX(-50%); bottom:calc(10px + env(safe-area-inset-bottom)); width:calc(100% - 20px); max-width:700px; z-index:45; padding:11px 13px; background:rgba(19,24,33,0.96); border:1px solid var(--line); border-radius:14px; backdrop-filter:blur(12px); display:flex; justify-content:space-between; align-items:center; gap:10px; box-shadow:0 10px 28px rgba(0,0,0,0.6);">
+        <div style="position:fixed; left:50%; transform:translateX(-50%); bottom:calc(10px + env(safe-area-inset-bottom)); width:calc(100% - 20px); max-width:700px; z-index:45; padding:11px 13px; background:rgba(15,23,42,0.96); border:1px solid var(--line); border-radius:14px; display:flex; justify-content:space-between; align-items:center; gap:10px; box-shadow:0 10px 28px rgba(0,0,0,0.6);">
           <div style="min-width:0; flex:1;">
             <div style="display:flex; align-items:center; gap:6px;">
               <span style="width:8px; height:8px; border-radius:50%; background:${selected.pinColor}; flex-shrink:0;"></span>
@@ -609,9 +638,27 @@ export function renderMap(S: any): string {
             Open &rarr;
           </button>
         </div>
+      ` : mode === 'globe' && selectedGlobeHub ? `
+        <div style="position:fixed; left:50%; transform:translateX(-50%); bottom:calc(10px + env(safe-area-inset-bottom)); width:calc(100% - 20px); max-width:700px; z-index:45; padding:11px 13px; background:rgba(8,17,36,0.95); border:1px solid rgba(56,189,248,0.4); border-radius:14px; display:flex; justify-content:space-between; align-items:center; gap:10px; box-shadow:0 10px 28px rgba(0,0,0,0.65);">
+          <div style="min-width:0; flex:1;">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span style="font-size:13px; font-weight:800; color:#f8fafc; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${selectedGlobeHub.name}</span>
+              <span style="font-size:10px; font-weight:800; color:${selectedGlobeHub.owned ? '#facc15' : '#38bdf8'}; flex-shrink:0;">${selectedGlobeHub.owned ? 'Owned Hub' : selectedGlobeHub.region}</span>
+            </div>
+            <div style="font-size:11px; color:#94a3b8; margin-top:2px;">
+              ${selectedGlobeHub.owned ? 'Active logistics terminal connected to your network.' : 'Available regional hub terminal in network directory.'}
+            </div>
+          </div>
+          <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+            <button class="btn gold" style="min-height:38px; padding:8px 12px; font-size:11px; font-weight:900; border-radius:10px;" data-act="openGlobeHubAction">
+              Network &rarr;
+            </button>
+            <button class="btn alt" style="width:36px; height:36px; padding:0; font-size:12px; border-radius:10px;" data-act="closeGlobeHubCard" aria-label="Dismiss">&times;</button>
+          </div>
+        </div>
       ` : `
-        <div style="position:fixed; left:16px; bottom:calc(12px + env(safe-area-inset-bottom)); z-index:45; background:rgba(11,17,32,0.88); border:1px solid var(--line); border-radius:8px; padding:5px 10px; font-size:9.5px; color:var(--mu); font-family:var(--font-mono); pointer-events:none;">
-          Drag: Spin Earth · Pinch: Zoom · Tap Truck: Telemetry
+        <div style="position:fixed; left:14px; bottom:calc(12px + env(safe-area-inset-bottom)); z-index:45; background:rgba(8,17,36,0.90); border:1px solid rgba(56,189,248,0.28); border-radius:10px; padding:6px 11px; font-size:10.5px; color:#cbd5e1; font-family:var(--font-mono); pointer-events:none; font-variant-numeric:tabular-nums;">
+          ${activeCount} In Transit &middot; ${ownedHubCount} ${ownedHubCount === 1 ? 'Hub' : 'Hubs'} &middot; Tap Truck or Hub
         </div>
       `}
     </div>

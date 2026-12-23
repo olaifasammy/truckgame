@@ -1,31 +1,49 @@
-import { ic } from '../../core/icons';
 import { TRAIT_REGISTRY } from '../../domain/drivers/drivers.names';
 import { hireFee } from './helpers';
+
+function getInitials(name: string): string {
+  const parts = String(name || 'DR').trim().split(/\s+/);
+  if (parts.length >= 2) return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  return (parts[0] || 'DR').slice(0, 2).toUpperCase();
+}
 
 export function renderPoolCard(d: any): string {
   const trait = TRAIT_REGISTRY[d.trait as keyof typeof TRAIT_REGISTRY];
   const cost = hireFee(d);
-  const regionStr = (d.region || 'Africa').toUpperCase();
+  const regionStr = d.region || 'Africa';
   const salary = d.salary || 200;
+  const initials = getInitials(d.name);
 
   return `
-    <div class="card" style="background:var(--s1); border:1px solid var(--line);">
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <div style="display:flex; align-items:center; gap:12px;">
-          <div style="width:36px; height:36px; background:var(--bg); border:1px solid var(--gold); border-radius:8px; display:flex; align-items:center; justify-content:center; color:var(--gold); font-size:16px;">${ic('user')}</div>
-          <div>
-            <div style="font-weight:800; font-size:13px; color:var(--tx);">${d.name}</div>
-            <div style="font-size:10px; color:var(--gold); font-weight:700; margin-top:2px;">${regionStr} · Skill ${d.skill}/5 · Wage: $${salary}/day</div>
-            <div style="font-size:10px; color:var(--accent); font-weight:700; margin-top:2px;">Trait: ${trait?.name || 'Standard'}</div>
+    <article class="rounded-2xl bg-[#11192b] border border-slate-800 p-3.5 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0 flex-1">
+        <div class="w-11 h-11 rounded-xl bg-amber-400/10 border border-amber-400/35 text-amber-300 grid place-items-center shrink-0 font-extrabold text-[13.5px]">
+          ${initials}
+        </div>
+        <div class="min-w-0 flex-1">
+          <h3 class="m-0 text-[14px] font-extrabold text-slate-100 truncate">${d.name}</h3>
+          <div class="mt-0.5 text-[11.5px] text-slate-400 font-medium truncate tabular-nums">
+            ${regionStr} · CDL ${d.skill}★ · $${salary}/d
+          </div>
+          <div class="mt-0.5 text-[11px] font-semibold text-sky-400 truncate">
+            Trait: ${trait?.name || 'Standard'}
           </div>
         </div>
-        <div style="text-align:right;">
-          <div style="font-size:12px; font-weight:900; color:var(--gold); margin-bottom:4px;">$${cost.toLocaleString()}</div>
-          <button class="btn gold" style="padding:6px 14px; font-size:10px; font-weight:900;" data-act="hire-driver" data-id="${d.id}">
-            HIRE
-          </button>
-        </div>
       </div>
-    </div>
+
+      <div class="flex flex-col items-end gap-1.5 shrink-0">
+        <div class="font-mono tabular-nums text-[12.5px] font-extrabold text-amber-300">
+          $${cost.toLocaleString()}
+        </div>
+        <button
+          type="button"
+          data-act="hire-driver"
+          data-id="${d.id}"
+          class="min-h-[40px] px-4 rounded-xl bg-amber-400 hover:bg-amber-300 active:scale-[0.98] text-slate-950 text-[12px] font-extrabold cursor-pointer transition-all"
+        >
+          Hire
+        </button>
+      </div>
+    </article>
   `;
 }

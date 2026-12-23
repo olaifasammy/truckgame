@@ -1,3 +1,4 @@
+import { ic } from '../../core/icons';
 import { getDriverRecordSummary, ensureDriverRecord } from '../../domain/drivers/drivers.record';
 import { DriverIncidentEntry, DriverTripSummary } from '../../domain/drivers/drivers.types';
 
@@ -13,10 +14,14 @@ export function renderDriverRecordModal(driver: any, S: any): string {
     ? (S?.fleet || []).find((t: any) => t.id === driver.assignedTruckId)
     : null;
 
-  const tierColor =
-    summary.tier === 'ELITE' ? '#10b981' :
-    summary.tier === 'RELIABLE' ? 'var(--blu)' :
-    summary.tier === 'WATCH' ? '#f59e0b' : '#ef4444';
+  const tierStyle =
+    summary.tier === 'ELITE'
+      ? { text: 'text-emerald-400', border: 'border-emerald-500/35', badgeBg: 'bg-emerald-500/15 text-emerald-300' }
+      : summary.tier === 'RELIABLE'
+      ? { text: 'text-sky-400', border: 'border-sky-500/35', badgeBg: 'bg-sky-500/15 text-sky-300' }
+      : summary.tier === 'WATCH'
+      ? { text: 'text-amber-300', border: 'border-amber-400/35', badgeBg: 'bg-amber-400/15 text-amber-300' }
+      : { text: 'text-red-400', border: 'border-red-500/35', badgeBg: 'bg-red-500/15 text-red-300' };
 
   const formatTime = (ts: number) => {
     try {
@@ -27,119 +32,143 @@ export function renderDriverRecordModal(driver: any, S: any): string {
   };
 
   return `
-    <div style="position:fixed; inset:0; background:var(--bg); backdrop-filter:blur(4px); z-index:999; display:flex; align-items:center; justify-content:center; padding:14px;">
-      <div class="card" style="width:100%; max-width:440px; max-height:86vh; overflow-y:auto; padding:16px; border:1px solid var(--gold); background:var(--bg); border-radius:12px;">
+    <div class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-[1200] flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="w-full max-w-[460px] max-h-[88vh] flex flex-col bg-[#0f172a] border border-slate-700/80 rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden">
+        <!-- Drag Handle (Mobile) -->
+        <div class="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0">
+          <div class="w-10 h-1 rounded-full bg-slate-700"></div>
+        </div>
+
         <!-- Header -->
-        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:12px; border-bottom:1px solid var(--line); padding-bottom:10px;">
-          <div>
-            <div style="font-size:10px; font-weight:800; color:var(--gold); text-transform:uppercase; letter-spacing:0.8px;">DRIVER PERSONNEL &amp; SAFETY DOSSIER</div>
-            <div style="font-size:16px; font-weight:900; color:var(--tx); margin-top:2px;">${driver.name}</div>
-            <div style="font-size:10px; color:var(--mu); margin-top:2px;">
-              ${driver.region} · CDL ${driver.skill}★ · ${assignedTruck ? `Assigned: ${assignedTruck.name}` : 'Unassigned'}
+        <div class="px-4 py-3.5 border-b border-slate-800 flex items-start justify-between gap-3 shrink-0">
+          <div class="min-w-0">
+            <div class="text-[10.5px] font-bold text-amber-300 tracking-wide">Personnel &amp; Safety Dossier</div>
+            <h3 class="m-0 text-[16px] font-extrabold text-slate-100 mt-0.5 truncate">${driver.name}</h3>
+            <div class="text-[11.5px] text-slate-400 mt-0.5 truncate">
+              ${driver.region} · CDL ${driver.skill}★ · ${assignedTruck ? assignedTruck.name : 'Unassigned'}
             </div>
           </div>
-          <button class="btn alt" style="padding:4px 9px; font-size:11px;" data-act="close-driver-record">✕</button>
+          <button
+            type="button"
+            data-act="close-driver-record"
+            aria-label="Close safety record"
+            class="w-10 h-10 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300 grid place-items-center text-[15px] cursor-pointer shrink-0"
+          >✕</button>
         </div>
 
-        <!-- Safety & Performance Score Banner -->
-        <div style="display:flex; justify-content:space-between; align-items:center; background:var(--s1); border:1px solid ${tierColor}55; border-radius:10px; padding:12px; margin-bottom:12px;">
-          <div>
-            <div style="font-size:9px; color:var(--mu); font-weight:800; text-transform:uppercase;">SAFETY &amp; PERFORMANCE SCORE</div>
-            <div style="display:flex; align-items:baseline; gap:8px; margin-top:2px;">
-              <span style="font-size:24px; font-weight:900; color:${tierColor}; font-family:var(--font-mono);">${summary.score}</span>
-              <span style="font-size:11px; color:var(--mu);">/ 100</span>
-            </div>
-          </div>
-          <div style="text-align:right;">
-            <span style="display:inline-block; font-size:10px; font-weight:900; color:#0a0f1d; background:${tierColor}; padding:3px 9px; border-radius:5px; letter-spacing:0.5px;">${summary.tier}</span>
-            <div style="font-size:9px; color:var(--mu); margin-top:4px;">Clean Streak: <b style="color:var(--tx);">${summary.cleanStreak}</b> (Best: ${summary.bestStreak})</div>
-          </div>
-        </div>
-
-        <!-- Key Telemetry Metrics -->
-        <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-bottom:14px;">
-          <div style="background:var(--s1); border:1px solid var(--line); border-radius:8px; padding:8px; text-align:center;">
-            <div style="font-size:8px; color:var(--mu); text-transform:uppercase;">PUNCTUALITY</div>
-            <div style="font-size:13px; font-weight:900; color:${summary.onTimeRatePct >= 85 ? '#10b981' : '#f59e0b'}; margin-top:2px;">${summary.onTimeRatePct}%</div>
-            <div style="font-size:8px; color:var(--mu); margin-top:1px;">${summary.earlyTrips} early · ${summary.lateTrips} late</div>
-          </div>
-          <div style="background:var(--s1); border:1px solid var(--line); border-radius:8px; padding:8px; text-align:center;">
-            <div style="font-size:8px; color:var(--mu); text-transform:uppercase;">TRUCK CARE</div>
-            <div style="font-size:13px; font-weight:900; color:${summary.avgTruckCarePct >= 80 ? 'var(--blu)' : '#f59e0b'}; margin-top:2px;">${summary.avgTruckCarePct}%</div>
-          </div>
-          <div style="background:var(--s1); border:1px solid var(--line); border-radius:8px; padding:8px; text-align:center;">
-            <div style="font-size:8px; color:var(--mu); text-transform:uppercase;">FUEL AVG</div>
-            <div style="font-size:13px; font-weight:900; color:var(--tx); margin-top:2px;">${summary.avgFuelLPer100km > 0 ? `${summary.avgFuelLPer100km}L` : '—'}</div>
-          </div>
-          <div style="background:var(--s1); border:1px solid var(--line); border-radius:8px; padding:8px; text-align:center;">
-            <div style="font-size:8px; color:var(--mu); text-transform:uppercase;">ACCIDENTS</div>
-            <div style="font-size:13px; font-weight:900; color:${summary.accidentsCount > 0 ? '#ef4444' : '#10b981'}; margin-top:2px;">${summary.accidentsCount}</div>
-          </div>
-          <div style="background:var(--s1); border:1px solid var(--line); border-radius:8px; padding:8px; text-align:center;">
-            <div style="font-size:8px; color:var(--mu); text-transform:uppercase;">VIOLATIONS</div>
-            <div style="font-size:13px; font-weight:900; color:${summary.incidentsCount > 0 ? '#f59e0b' : '#10b981'}; margin-top:2px;">${summary.incidentsCount}</div>
-          </div>
-          <div style="background:var(--s1); border:1px solid var(--line); border-radius:8px; padding:8px; text-align:center;">
-            <div style="font-size:8px; color:var(--mu); text-transform:uppercase;">TOTAL DIST.</div>
-            <div style="font-size:13px; font-weight:900; color:var(--tx); margin-top:2px;">${Math.round(stats.kmDriven || 0).toLocaleString()} km</div>
-          </div>
-        </div>
-
-        <!-- Accidents & Violations Log -->
-        <div style="font-size:10px; font-weight:800; color:var(--gold); text-transform:uppercase; letter-spacing:0.6px; margin-bottom:6px;">
-          ACCIDENTS, OVERSPEEDING &amp; VIOLATIONS (${incidents.length})
-        </div>
-        ${incidents.length === 0 ? `
-          <div style="background:var(--s1); border:1px solid rgba(16,185,129,0.25); border-radius:8px; padding:10px; font-size:11px; color:#10b981; margin-bottom:14px;">
-            ✓ Clean driving record — zero accidents, speeding tickets, or HOS violations.
-          </div>
-        ` : `
-          <div style="display:flex; flex-direction:column; gap:6px; margin-bottom:14px; max-height:170px; overflow-y:auto;">
-            ${incidents.map(inc => {
-              const sevColor = inc.severity === 'critical' ? '#ef4444' : inc.severity === 'major' ? '#f59e0b' : '#94a3b8';
-              return `
-                <div style="background:var(--s1); border:1px solid ${sevColor}44; border-left:3px solid ${sevColor}; border-radius:6px; padding:8px 10px;">
-                  <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-                    <span style="font-size:11px; font-weight:800; color:${sevColor};">${inc.title}</span>
-                    <span style="font-size:8.5px; font-family:var(--font-mono); color:var(--mu);">${formatTime(inc.ts)}</span>
-                  </div>
-                  <div style="font-size:10px; color:var(--tx); margin-top:3px;">${inc.detail}</div>
-                  <div style="font-size:9px; color:var(--mu); margin-top:3px; display:flex; justify-content:space-between;">
-                    <span>${inc.truckName}${inc.route ? ` · ${inc.route}` : ''}</span>
-                    ${inc.costUsd ? `<span style="color:#ef4444; font-weight:700;">-$${inc.costUsd.toLocaleString()}</span>` : ''}
-                  </div>
-                </div>
-              `;
-            }).join('')}
-          </div>
-        `}
-
-        <!-- Recent Trip Telemetry -->
-        <div style="font-size:10px; font-weight:800; color:var(--gold); text-transform:uppercase; letter-spacing:0.6px; margin-bottom:6px;">
-          RECENT TRIP TELEMETRY (${trips.length})
-        </div>
-        ${trips.length === 0 ? `
-          <div style="background:var(--s1); border:1px solid var(--line); border-radius:8px; padding:10px; font-size:11px; color:var(--mu);">
-            No completed trips logged yet. Dispatch this driver to build their telemetry history.
-          </div>
-        ` : `
-          <div style="display:flex; flex-direction:column; gap:6px; max-height:170px; overflow-y:auto;">
-            ${trips.slice(0, 10).map(tr => `
-              <div style="background:var(--s1); border:1px solid var(--line); border-radius:6px; padding:8px 10px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-                  <span style="font-size:11px; font-weight:800; color:var(--tx);">${tr.route}</span>
-                  <span style="font-size:8.5px; font-weight:800; padding:1px 6px; border-radius:4px; background:${tr.hadIncident ? 'rgba(239,68,68,0.15)' : tr.onTime ? 'rgba(16,185,129,0.15)' : 'rgba(245,158,11,0.15)'}; color:${tr.hadIncident ? '#ef4444' : tr.onTime ? '#10b981' : '#f59e0b'};">
-                    ${tr.hadIncident ? 'VIOLATION' : tr.early ? 'EARLY' : tr.onTime ? 'ON TIME' : 'LATE'}
-                  </span>
-                </div>
-                <div style="font-size:9.5px; color:var(--mu); margin-top:3px; display:flex; justify-content:space-between;">
-                  <span>${tr.truckName} · ${tr.km.toLocaleString()} km</span>
-                  <span>Fuel: ${tr.avgFuelLPer100km}L/100km · Rig: ${tr.truckHealthAfter}%</span>
-                </div>
+        <!-- Scrollable Content -->
+        <div class="flex-1 overflow-y-auto p-4 space-y-4">
+          <!-- Safety Score Summary -->
+          <div class="rounded-xl bg-[#11192b] border ${tierStyle.border} p-3.5 flex items-center justify-between gap-3">
+            <div>
+              <div class="text-[10.5px] font-semibold text-slate-400">Safety &amp; Performance Score</div>
+              <div class="flex items-baseline gap-1.5 mt-0.5">
+                <span class="font-mono tabular-nums text-[26px] font-extrabold ${tierStyle.text}">${summary.score}</span>
+                <span class="text-[12px] text-slate-400">/ 100</span>
               </div>
-            `).join('')}
+            </div>
+            <div class="text-right">
+              <span class="inline-block px-2.5 py-1 rounded-lg text-[11px] font-extrabold ${tierStyle.badgeBg}">
+                ${summary.tier}
+              </span>
+              <div class="text-[11px] text-slate-400 mt-1.5 tabular-nums">
+                Streak: <strong class="text-slate-100">${summary.cleanStreak}</strong> (Best: ${summary.bestStreak})
+              </div>
+            </div>
           </div>
-        `}
+
+          <!-- Key Metrics Grid -->
+          <div class="grid grid-cols-3 gap-2">
+            <div class="rounded-xl bg-[#11192b] border border-slate-800 p-2.5 text-center">
+              <div class="text-[10px] text-slate-400">Punctuality</div>
+              <div class="font-mono tabular-nums text-[14px] font-bold ${summary.onTimeRatePct >= 85 ? 'text-emerald-400' : 'text-amber-300'} mt-0.5">${summary.onTimeRatePct}%</div>
+              <div class="text-[9.5px] text-slate-500 mt-0.5 tabular-nums">${summary.earlyTrips}E · ${summary.lateTrips}L</div>
+            </div>
+            <div class="rounded-xl bg-[#11192b] border border-slate-800 p-2.5 text-center">
+              <div class="text-[10px] text-slate-400">Truck Care</div>
+              <div class="font-mono tabular-nums text-[14px] font-bold ${summary.avgTruckCarePct >= 80 ? 'text-sky-400' : 'text-amber-300'} mt-0.5">${summary.avgTruckCarePct}%</div>
+            </div>
+            <div class="rounded-xl bg-[#11192b] border border-slate-800 p-2.5 text-center">
+              <div class="text-[10px] text-slate-400">Fuel Avg</div>
+              <div class="font-mono tabular-nums text-[14px] font-bold text-slate-100 mt-0.5">${summary.avgFuelLPer100km > 0 ? `${summary.avgFuelLPer100km}L` : '—'}</div>
+            </div>
+            <div class="rounded-xl bg-[#11192b] border border-slate-800 p-2.5 text-center">
+              <div class="text-[10px] text-slate-400">Accidents</div>
+              <div class="font-mono tabular-nums text-[14px] font-bold ${summary.accidentsCount > 0 ? 'text-red-400' : 'text-emerald-400'} mt-0.5">${summary.accidentsCount}</div>
+            </div>
+            <div class="rounded-xl bg-[#11192b] border border-slate-800 p-2.5 text-center">
+              <div class="text-[10px] text-slate-400">Violations</div>
+              <div class="font-mono tabular-nums text-[14px] font-bold ${summary.incidentsCount > 0 ? 'text-amber-300' : 'text-emerald-400'} mt-0.5">${summary.incidentsCount}</div>
+            </div>
+            <div class="rounded-xl bg-[#11192b] border border-slate-800 p-2.5 text-center">
+              <div class="text-[10px] text-slate-400">Total Dist.</div>
+              <div class="font-mono tabular-nums text-[14px] font-bold text-slate-100 mt-0.5">${Math.round(stats.kmDriven || 0).toLocaleString()} km</div>
+            </div>
+          </div>
+
+          <!-- Incidents Log -->
+          <div class="space-y-2">
+            <div class="text-[11.5px] font-bold text-slate-200">
+              Incidents &amp; Violations (${incidents.length})
+            </div>
+            ${incidents.length === 0 ? `
+              <div class="rounded-xl bg-emerald-500/8 border border-emerald-500/25 p-3 flex items-center gap-2 text-[12px] text-emerald-300">
+                <span class="shrink-0">${ic('check')}</span>
+                <span>Clean record — zero accidents, speeding tickets, or HOS violations.</span>
+              </div>
+            ` : `
+              <div class="divide-y divide-slate-800 rounded-xl border border-slate-800 bg-[#11192b] overflow-hidden max-h-[180px] overflow-y-auto">
+                ${incidents.map(item => {
+                  const sevCls = item.severity === 'critical' ? 'text-red-400' : item.severity === 'major' ? 'text-amber-300' : 'text-slate-300';
+                  return `
+                    <div class="p-3 space-y-1">
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="text-[12px] font-bold ${sevCls}">${item.title}</span>
+                        <span class="font-mono tabular-nums text-[10.5px] text-slate-500">${formatTime(item.ts)}</span>
+                      </div>
+                      <div class="text-[11.5px] text-slate-300">${item.detail}</div>
+                      <div class="flex items-center justify-between text-[10.5px] text-slate-400">
+                        <span>${item.truckName}${item.route ? ` · ${item.route}` : ''}</span>
+                        ${item.costUsd ? `<span class="font-mono tabular-nums font-bold text-red-400">-$${item.costUsd.toLocaleString()}</span>` : ''}
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `}
+          </div>
+
+          <!-- Recent Trip Telemetry -->
+          <div class="space-y-2">
+            <div class="text-[11.5px] font-bold text-slate-200">
+              Recent Trip Telemetry (${trips.length})
+            </div>
+            ${trips.length === 0 ? `
+              <div class="rounded-xl bg-[#11192b] border border-slate-800 p-3 text-[12px] text-slate-400">
+                No completed trips logged yet. Dispatch this driver to build telemetry history.
+              </div>
+            ` : `
+              <div class="divide-y divide-slate-800 rounded-xl border border-slate-800 bg-[#11192b] overflow-hidden max-h-[190px] overflow-y-auto">
+                ${trips.slice(0, 10).map(tr => {
+                  const statusCls = tr.hadIncident ? 'text-red-400' : tr.onTime ? 'text-emerald-400' : 'text-amber-300';
+                  const statusLabel = tr.hadIncident ? 'Violation' : tr.early ? 'Early' : tr.onTime ? 'On Time' : 'Late';
+                  return `
+                    <div class="p-3 space-y-1">
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="text-[12px] font-bold text-slate-100 truncate">${tr.route}</span>
+                        <span class="text-[11px] font-bold ${statusCls} shrink-0">${statusLabel}</span>
+                      </div>
+                      <div class="flex items-center justify-between text-[11px] text-slate-400 tabular-nums">
+                        <span>${tr.truckName} · ${tr.km.toLocaleString()} km</span>
+                        <span>${tr.avgFuelLPer100km}L/100km · Rig ${tr.truckHealthAfter}%</span>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `}
+          </div>
+        </div>
       </div>
     </div>
   `;

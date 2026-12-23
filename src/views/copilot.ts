@@ -1,5 +1,5 @@
 import { ic } from '../core/icons';
-import { action } from '../core/ui';
+import { action, fmtCompact } from '../core/ui';
 import { get, refresh, set } from '../core/store';
 import { processCopilotMessage } from '../domain/ai/copilot.engine';
 import { CopilotMessage } from '../domain/ai/copilot.types';
@@ -8,7 +8,7 @@ let copilotMessages: CopilotMessage[] = [
   {
     id: 'msg-welcome',
     sender: 'assistant',
-    text: 'NexHaul AI Operations Console ready. Tap any quick command below or type naturally (e.g. "list hubs", "show jobs in lagos", "dispatch hub lagos", "staff idle trucks", "daily pnl").',
+    text: 'NexHaul Copilot ready. Tap a quick action below or enter any command such as "list hubs", "dispatch hub lagos", "staff idle trucks", or "daily pnl".',
     timestamp: Date.now(),
     actions: [
       { label: 'List Hubs', prompt: 'list hubs' },
@@ -18,6 +18,7 @@ let copilotMessages: CopilotMessage[] = [
     ]
   }
 ];
+
 const API_KEY_STORAGE = 'nexhaul.copilot.apiKey';
 
 let userInputText = '';
@@ -43,7 +44,7 @@ const QUICK_COMMANDS: Record<QuickCat, { label: string; prompt: string }[]> = {
   fleet: [
     { label: 'Suggest Trucks', prompt: 'suggest trucks to buy' },
     { label: 'Fleet Status', prompt: 'fleet status' },
-    { label: 'Service & Refuel Idle', prompt: 'service idle fleet' },
+    { label: 'Service Idle Fleet', prompt: 'service idle fleet' },
     { label: 'Buy Box Trailer', prompt: 'buy trailer box' }
   ],
   drivers: [
@@ -94,7 +95,7 @@ async function runPrompt(prompt: string) {
     copilotMessages.push({
       id: `msg-${Date.now()}-err`,
       sender: 'assistant',
-      text: `Error processing copilot request: ${e?.message || e}`,
+      text: `Error processing command: ${e?.message || e}`,
       timestamp: Date.now()
     });
   } finally {
@@ -143,11 +144,8 @@ if (typeof window !== 'undefined') {
     apiKeyInput = val;
     try {
       const trimmed = val.trim();
-      if (trimmed) {
-        localStorage.setItem(API_KEY_STORAGE, trimmed);
-      } else {
-        localStorage.removeItem(API_KEY_STORAGE);
-      }
+      if (trimmed) localStorage.setItem(API_KEY_STORAGE, trimmed);
+      else localStorage.removeItem(API_KEY_STORAGE);
     } catch {}
   };
 }
@@ -168,77 +166,145 @@ export default {
   render(S: any) {
     const ownedHubs = (S.depots || []).length;
     const cmds = QUICK_COMMANDS[activeQuickCat] || QUICK_COMMANDS.hubs;
+    const hasKey = !!apiKeyInput.trim();
+    const cats: { id: QuickCat; label: string }[] = [
+      { id: 'hubs', label: 'Hubs' },
+      { id: 'dispatch', label: 'Dispatch' },
+      { id: 'fleet', label: 'Fleet' },
+      { id: 'drivers', label: 'Drivers' },
+      { id: 'finance', label: 'Finance' }
+    ];
 
     return `
-      <div style="padding:14px; max-width:900px; margin:0 auto; display:flex; flex-direction:column; height:calc(100vh - 80px); gap:10px;">
-        
-        <!-- Header -->
-        <div style="background:var(--s1); border:1px solid var(--gold); border-radius:12px; padding:12px 16px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-          <div style="display:flex; align-items:center; gap:10px;">
-            <div style="color:var(--gold); font-size:22px; display:flex; align-items:center;">${ic('cpu')}</div>
-            <div>
-              <h2 style="margin:0; font-size:15px; font-weight:900; color:var(--tx);">NexHaul AI Operations Console</h2>
-              <div style="font-size:10px; color:var(--mu);">Full-Empire Control · Hubs, Dispatch, Fleet, HR & Treasury</div>
+      <div class="py-2 max-w-[780px] mx-auto flex flex-col gap-2.5 h-[calc(100vh-94px)] min-h-[480px]">
+        <!-- Top Assistant Header -->
+        <header class="rounded-2xl bg-[#11192b] border border-slate-800 px-3.5 py-3 flex items-center justify-between gap-3 shrink-0">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-10 h-10 rounded-xl bg-amber-400/12 border border-amber-400/30 text-amber-300 grid place-items-center shrink-0 text-[18px]">
+              ${ic('cpu')}
+            </div>
+            <div class="min-w-0">
+              <h2 class="m-0 text-[15px] font-extrabold text-slate-100 truncate">NexHaul Copilot</h2>
+              <div class="text-[11px] font-mono tabular-nums text-slate-400 truncate mt-0.5">
+                ${ownedHubs} hubs · ${S.fleet?.length || 0} trucks · ${fmtCompact(S.money || 0)}
+              </div>
             </div>
           </div>
-          <div style="display:flex; align-items:center; gap:8px;">
-            <div style="font-size:9.5px; font-family:var(--font-mono); background:var(--bg); border:1px solid var(--line); padding:5px 10px; border-radius:6px; color:var(--gold);">
-              HUBS: ${ownedHubs} · FLEET: ${S.fleet?.length || 0} · $${Math.round(S.money || 0).toLocaleString()}
-            </div>
-            <button class="btn alt" style="padding:5px 9px; font-size:9.5px; font-weight:800; ${apiKeyInput.trim() ? 'border-color:rgba(34,197,94,0.45); color:var(--grn);' : ''}" data-act="copilot-toggle-key" title="Configure Optional Gemini API Key">
-              ⚙️ AI Key ${apiKeyInput.trim() ? '✓' : ''}
+
+          <div class="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              data-act="tab"
+              data-id="dispatch"
+              class="min-h-[36px] px-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-semibold text-slate-200 cursor-pointer whitespace-nowrap"
+            >
+              AI Dispatch
+            </button>
+            <button
+              type="button"
+              data-act="copilot-toggle-key"
+              title="Configure Optional Gemini API Key"
+              class="min-h-[36px] px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${hasKey ? 'bg-emerald-500/12 border-emerald-500/35 text-emerald-300' : 'bg-slate-900 border-slate-700 text-slate-300'}"
+            >
+              <span class="text-[12px]">${ic('key')}</span>
+              <span>${hasKey ? 'Key Set' : 'API Key'}</span>
             </button>
           </div>
-        </div>
+        </header>
 
         ${showApiKeyBar ? `
-          <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 12px; display:flex; gap:8px; align-items:center; font-size:10px;">
-            <span style="color:var(--mu); font-weight:700; white-space:nowrap;">Gemini API Key (Saved Locally):</span>
-            <input type="password" placeholder="AIza..." value="${apiKeyInput.replace(/"/g, '&quot;')}" style="background:var(--bg); border:1px solid var(--line); color:var(--tx); padding:5px 8px; border-radius:6px; font-size:10px; flex:1; outline:none;" oninput="window.__copilotApiKey?.(this.value)" />
-            ${apiKeyInput.trim() ? `<button type="button" class="btn alt" style="padding:4px 8px; font-size:9px; color:#ef4444; border-color:rgba(239,68,68,0.4);" data-act="copilot-clear-key">Clear</button>` : ''}
+          <div class="rounded-xl bg-[#11192b] border border-slate-800 p-2.5 flex items-center gap-2 shrink-0">
+            <input
+              type="password"
+              placeholder="Optional Gemini API Key (AIza...)"
+              value="${apiKeyInput.replace(/"/g, '&quot;')}"
+              class="flex-1 min-w-0 h-[38px] px-3 rounded-lg bg-slate-950 border border-slate-700 focus:border-amber-400 text-[12.5px] text-slate-100 outline-none"
+              oninput="window.__copilotApiKey?.(this.value)"
+            />
+            ${hasKey ? `
+              <button
+                type="button"
+                data-act="copilot-clear-key"
+                class="min-h-[38px] px-3 rounded-lg bg-rose-500/15 border border-rose-500/35 text-rose-400 text-[11.5px] font-semibold cursor-pointer"
+              >
+                Clear
+              </button>
+            ` : ''}
           </div>
         ` : ''}
 
-        <!-- Quick-Command Category Bar -->
-        <div style="background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:8px 10px; display:flex; flex-direction:column; gap:7px;">
-          <div style="display:flex; gap:5px; flex-wrap:wrap;">
-            ${(['hubs', 'dispatch', 'fleet', 'drivers', 'finance'] as const).map(cat => `
-              <button class="btn ${activeQuickCat === cat ? 'gold' : 'alt'}" style="padding:4px 10px; font-size:9px; font-weight:800; text-transform:uppercase;" data-act="copilot-cat" data-cat="${cat}">
-                ${cat}
+        <!-- Quick Command Dock -->
+        <section class="rounded-2xl bg-[#11192b] border border-slate-800 p-2.5 space-y-2 shrink-0">
+          <div class="flex items-center gap-1 p-1 rounded-xl bg-slate-950/80 border border-slate-800 overflow-x-auto">
+            ${cats.map(cat => `
+              <button
+                type="button"
+                data-act="copilot-cat"
+                data-cat="${cat.id}"
+                class="flex-1 min-w-[60px] min-h-[32px] px-2 rounded-lg text-[11.5px] font-semibold cursor-pointer transition-colors whitespace-nowrap ${activeQuickCat === cat.id ? 'bg-amber-400 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}"
+              >
+                ${cat.label}
               </button>
             `).join('')}
           </div>
-          <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            ${cmds.map(c => `
-              <button class="btn alt" style="padding:5px 10px; font-size:9.5px; font-weight:700; border-color:rgba(13, 148, 136,0.35); color:var(--tx);" data-act="copilot-quick" data-prompt="${c.prompt}">
-                ⚡ ${c.label}
-              </button>
-            `).join('')}
-          </div>
-        </div>
 
-        <!-- Chat Messages Container -->
-        <div id="copilot-messages-box" style="flex:1; overflow-y:auto; padding:14px; display:flex; flex-direction:column; gap:12px; background:var(--bg); border:1px solid var(--line); border-radius:10px;">
+          <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            ${cmds.map(c => `
+              <button
+                type="button"
+                data-act="copilot-quick"
+                data-prompt="${c.prompt}"
+                class="shrink-0 min-h-[34px] px-3 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/90 text-[11.5px] font-medium text-slate-200 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap active:scale-95 transition-transform"
+              >
+                <span class="text-amber-300 text-[12px]">${ic('bolt')}</span>
+                <span>${c.label}</span>
+              </button>
+            `).join('')}
+          </div>
+        </section>
+
+        <!-- Conversation Thread -->
+        <div id="copilot-messages-box" class="flex-1 min-h-0 overflow-y-auto rounded-2xl bg-[#0e1627] border border-slate-800 p-3.5 space-y-3">
           ${copilotMessages.map(msg => {
             const isUser = msg.sender === 'user';
-            return `
-              <div style="display:flex; flex-direction:column; align-items:${isUser ? 'flex-end' : 'flex-start'};">
-                <div style="font-size:7.5px; color:var(--mu); margin-bottom:2px; font-family:var(--font-mono);">
-                  ${isUser ? 'CHIEF OPERATOR' : 'AI COPILOT'} · ${new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+            const time = new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            if (isUser) {
+              return `
+                <div class="flex flex-col items-end gap-1">
+                  <div class="max-w-[85%] rounded-2xl rounded-tr-sm bg-amber-400/14 border border-amber-400/35 px-3.5 py-2.5 text-[13px] text-slate-100 leading-relaxed whitespace-pre-wrap">${msg.text}</div>
+                  <span class="text-[10px] font-mono tabular-nums text-slate-500 pr-1">${time}</span>
                 </div>
-                <div style="color:${isUser ? 'var(--blu)' : 'var(--tx)'}; max-width:90%; font-size:10.5px; line-height:1.45; white-space:pre-wrap; font-family:var(--font-mono); padding:2px 0;">
+              `;
+            }
+
+            return `
+              <div class="flex flex-col items-start gap-1.5">
+                <div class="flex items-center gap-1.5 text-[10.5px] text-slate-400 pl-1">
+                  <span class="text-amber-300 font-semibold">Copilot</span>
+                  <span aria-hidden="true">·</span>
+                  <span class="font-mono tabular-nums">${time}</span>
+                </div>
+
+                <div class="max-w-[94%] rounded-2xl rounded-tl-sm bg-[#141f35] border border-slate-800 px-3.5 py-3 text-[13px] text-slate-100 leading-relaxed whitespace-pre-wrap">
                   ${msg.text}
                   ${msg.toolCall ? `
-                    <div style="margin-top:4px; padding:2px 6px; background:var(--bg); border-left:2px solid var(--gold); font-size:8.5px; color:var(--gold);">
-                      ⚙️ Executed: <b>${msg.toolCall.name}</b>
+                    <div class="mt-2.5 pt-2 border-t border-slate-800/80 flex items-center gap-1.5 text-[11px] font-mono text-emerald-400">
+                      <span>${ic('check')}</span>
+                      <span>Executed ${msg.toolCall.name}</span>
                     </div>
                   ` : ''}
                 </div>
-                ${!isUser && msg.actions && msg.actions.length > 0 ? `
-                  <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;">
+
+                ${msg.actions && msg.actions.length > 0 ? `
+                  <div class="flex flex-wrap gap-1.5 pt-0.5">
                     ${msg.actions.map(a => `
-                      <button class="btn alt" style="padding:3px 9px; font-size:9px; font-weight:800; border-color:rgba(13, 148, 136,0.45); color:var(--gold);" data-act="copilot-quick" data-prompt="${a.prompt}">
-                        ▸ ${a.label}
+                      <button
+                        type="button"
+                        data-act="copilot-quick"
+                        data-prompt="${a.prompt}"
+                        class="min-h-[34px] px-3 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11.5px] font-semibold text-amber-300 cursor-pointer active:scale-95 transition-transform"
+                      >
+                        ${a.label}
                       </button>
                     `).join('')}
                   </div>
@@ -246,21 +312,34 @@ export default {
               </div>
             `;
           }).join('')}
+
           ${isThinking ? `
-            <div style="display:flex; align-items:center; gap:6px; color:var(--gold); font-size:10px; font-family:var(--font-mono); font-weight:700; padding:4px;">
-              <span>🤖 Executing operations...</span>
+            <div class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-[12px] text-amber-300">
+              <span class="spinner" style="width:14px; height:14px;"></span>
+              <span>Processing command...</span>
             </div>
           ` : ''}
         </div>
 
-        <!-- Input Bar -->
-        <div style="background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:8px 12px; display:flex; gap:8px;">
-          <input type="text" placeholder="Command anything (e.g. 'list hubs', 'dispatch hub lagos', 'staff idle trucks', 'daily pnl')..." value="${userInputText}" style="background:var(--bg); border:1px solid var(--line); color:var(--tx); padding:9px 12px; border-radius:8px; font-size:11px; flex:1; outline:none; font-family:var(--font-mono);" oninput="window.__copilotInput?.(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault(); document.querySelector('[data-act=copilot-send]').click();}" />
-          <button class="btn gold" style="padding:9px 16px; font-size:11px; font-weight:900;" data-act="copilot-send">
-            SEND ➔
+        <!-- Bottom Composer -->
+        <div class="rounded-2xl bg-[#11192b] border border-slate-800 p-2 flex items-center gap-2 shrink-0">
+          <input
+            type="text"
+            placeholder="Command fleet, hubs, dispatch, or finances..."
+            value="${userInputText.replace(/"/g, '&quot;')}"
+            class="flex-1 min-w-0 h-[44px] px-3 rounded-xl bg-slate-950 border border-slate-800 focus:border-amber-400 text-[14px] text-slate-100 placeholder:text-slate-500 outline-none"
+            oninput="window.__copilotInput?.(this.value)"
+            onkeydown="if(event.key==='Enter'){event.preventDefault(); document.querySelector('[data-act=copilot-send]').click();}"
+          />
+          <button
+            type="button"
+            data-act="copilot-send"
+            aria-label="Send command"
+            class="w-[44px] h-[44px] rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 grid place-items-center shrink-0 cursor-pointer active:scale-95 transition-transform"
+          >
+            <span class="text-[17px]">${ic('send')}</span>
           </button>
         </div>
-
       </div>
     `;
   }
