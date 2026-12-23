@@ -1,7 +1,8 @@
-import { fmt, action, toast } from '../../../core/ui';
+import { ic } from '../../../core/icons';
+import { action, toast } from '../../../core/ui';
 import { refresh, set } from '../../../core/store';
 import { getGoldMarketData } from '../../../domain/finance/banking';
-import { CRYPTO_ASSETS, getCryptoMarketData, getTotalCryptoValue, setActiveCryptoStoreRef, resolveCryptoAsset } from '../../../domain/finance/markets/crypto';
+import { getCryptoMarketData, setActiveCryptoStoreRef, resolveCryptoAsset } from '../../../domain/finance/markets/crypto';
 import {
   applyWhaleMarketImpact,
   setCryptoProtection,
@@ -11,9 +12,18 @@ import {
   removeCryptoPriceAlert
 } from '../../../domain/finance/markets/crypto-automation';
 import { recordCryptoPurchase, recordCryptoSale } from '../../../domain/finance/markets/cost-basis';
-import { MINING_RIG_TYPES, MINING_ADDITIONS, MINING_DURATIONS, getSubscriptionCost, getSubstationUpgradeCost, getSubstationPowerKw, calculateMiningStats, getVipLevel, MiningSubscription, formatCryptoQty } from '../../../domain/finance/markets/mining';
+import {
+  MINING_RIG_TYPES,
+  MINING_ADDITIONS,
+  getSubscriptionCost,
+  getSubstationUpgradeCost,
+  getSubstationPowerKw,
+  calculateMiningStats,
+  getVipLevel,
+  MiningSubscription,
+  formatCryptoQty
+} from '../../../domain/finance/markets/mining';
 
-// Initialize global state for selected crypto asset & mining configuration
 if (!(window as any).selectedCryptoAsset) (window as any).selectedCryptoAsset = 'btc';
 if (!(window as any).miningTargetCoin) (window as any).miningTargetCoin = 'btc';
 if (!(window as any).miningSelectedDuration) (window as any).miningSelectedDuration = 7;
@@ -38,7 +48,7 @@ action('crypto-buy-usd', d => {
   let usdAmount = +(d as any).amount || 0;
 
   if (!usdAmount || usdAmount <= 0) {
-    const inputEl = document.getElementById('crypto-buy-amount-input') as HTMLInputElement;
+    const inputEl = document.getElementById('crypto-buy-amount-input') as HTMLInputElement | null;
     if (inputEl && inputEl.value) {
       usdAmount = parseFloat(inputEl.value);
     }
@@ -57,7 +67,7 @@ action('crypto-buy-usd', d => {
 
     const cryptoQty = usdAmount / marketData.buyPrice;
     S.money -= usdAmount;
-    
+
     recordCryptoPurchase(S, assetId, cryptoQty, marketData.buyPrice);
     applyWhaleMarketImpact(S, assetId, usdAmount, 'buy');
     setActiveCryptoStoreRef(S);
@@ -73,7 +83,7 @@ action('crypto-sell-custom', d => {
   let usdAmount = +(d as any).amount || 0;
 
   if (!usdAmount || usdAmount <= 0) {
-    const inputEl = document.getElementById('crypto-sell-amount-input') as HTMLInputElement;
+    const inputEl = document.getElementById('crypto-sell-amount-input') as HTMLInputElement | null;
     if (inputEl && inputEl.value) {
       usdAmount = parseFloat(inputEl.value);
     }
@@ -137,7 +147,6 @@ action('crypto-sell-pct', d => {
   });
 });
 
-// Mining Subscription Purchase Action
 action('subscribe-mining-contract', d => {
   const typeId = (d as any).typeId;
   const targetAssetId = (d as any).coin || (window as any).miningTargetCoin || 'btc';
@@ -187,12 +196,10 @@ action('subscribe-mining-contract', d => {
     };
 
     S.mining.subscriptions.push(newSub);
-
     toast(`Started ${durationDays}-Day Hosting for ${targetAssetId.toUpperCase()}! (-$${costs.cashCost.toLocaleString()} & -${costs.bondsCost} FLB)`, 'success');
   });
 });
 
-// System Addition Booster Purchase Action
 action('buy-mining-addition', d => {
   const additionId = (d as any).id;
   const additionDef = MINING_ADDITIONS.find(a => a.id === additionId);
@@ -261,7 +268,11 @@ action('withdraw-flb-to-bonds', d => {
   let rawQty = +(d as any)?.qty || 0;
 
   if (!rawQty || rawQty <= 0) {
-    const inputEl = document.getElementById('flb-withdraw-input') as HTMLInputElement;
+    const inputId = (d as any)?.inputId || 'flb-withdraw-input';
+    const inputEl =
+      (document.getElementById(inputId) as HTMLInputElement | null) ||
+      (document.getElementById('flb-withdraw-input') as HTMLInputElement | null) ||
+      (document.getElementById('flb-withdraw-input-term') as HTMLInputElement | null);
     if (inputEl && inputEl.value) {
       rawQty = parseFloat(inputEl.value);
     }
@@ -287,7 +298,7 @@ action('deposit-bonds-to-crypto', d => {
   let rawQty = +(d as any)?.qty || 0;
 
   if (!rawQty || rawQty <= 0) {
-    const inputEl = document.getElementById('flb-deposit-input') as HTMLInputElement;
+    const inputEl = document.getElementById('flb-deposit-input') as HTMLInputElement | null;
     if (inputEl && inputEl.value) {
       rawQty = parseFloat(inputEl.value);
     }
@@ -315,13 +326,11 @@ action('claim-mining-rewards', () => {
 
     let claimedCount = 0;
     if (!S.cryptoHoldings) S.cryptoHoldings = {};
-
     const claimedList: string[] = [];
 
     for (const [assetId, qty] of Object.entries(S.mining.pendingYield)) {
       const amount = qty as number;
       if (amount > 0) {
-        // Claim directly into crypto holdings in Crypto Wallet for ALL mined assets
         S.cryptoHoldings[assetId] = (S.cryptoHoldings[assetId] || 0) + amount;
         S.mining.pendingYield[assetId] = 0;
 
@@ -345,18 +354,19 @@ action('stake-flb', d => {
     if (userCoins < qty) return toast(`Insufficient Fleet Bonds (${qty} FLB required to stake)`, 'err');
     S.coins = userCoins - qty;
     S.stakedBonds = (S.stakedBonds || 0) + qty;
-    toast(`Staked ${qty} FLB into Corporate Treasury Pool! (18.5% APY active)`, 'success');
+    toast(`Staked ${qty} FLB into Corporate Treasury Pool!`, 'success');
   });
 });
 
 action('unstake-flb', d => {
-  const qty = Math.max(1, +(d as any).qty || 1);
+  const qty = Math.max(0.0001, +(d as any).qty || 1);
   set(S => {
     const staked = S.stakedBonds || 0;
-    if (staked < qty) return toast(`Insufficient staked bonds (${qty} FLB requested, ${staked} staked)`, 'err');
-    S.stakedBonds = staked - qty;
-    S.coins = (S.coins || 0) + qty;
-    toast(`Unstaked ${qty} FLB back to available liquid treasury reserves`, 'info');
+    const actualQty = Math.min(staked, qty);
+    if (staked <= 0 || actualQty <= 0) return toast('No staked FLB available to unstake', 'err');
+    S.stakedBonds = Math.max(0, staked - actualQty);
+    S.coins = (S.coins || 0) + actualQty;
+    toast(`Unstaked ${formatCryptoQty(actualQty)} FLB back to available liquid reserves`, 'info');
   });
 });
 
@@ -412,7 +422,7 @@ action('set-mining-tuning', d => {
 });
 
 action('crypto-sub-tab', d => {
-  (window as any).cryptoSubTab = (d as any).tab || 'exchange';
+  (window as any).cryptoSubTab = (d as any).tab || 'spot';
   refresh();
 });
 
@@ -491,19 +501,25 @@ action('remove-crypto-alert', d => {
 export function renderFinanceNav(activeTab: string) {
   const isLoansActive = activeTab === 'loans' || activeTab === 'banking';
   const tabs = [
-    { id: 'treasury', label: 'P&L', active: activeTab === 'treasury' },
-    { id: 'loans', label: 'Loans', active: isLoansActive },
-    { id: 'exchange', label: 'FX & Crypto', active: activeTab === 'exchange' },
-    { id: 'insurance', label: 'Risk', active: activeTab === 'insurance' }
+    { id: 'treasury', label: 'Treasury', icon: 'activity', active: activeTab === 'treasury' },
+    { id: 'loans', label: 'Credit', icon: 'shield', active: isLoansActive },
+    { id: 'exchange', label: 'Markets', icon: 'up', active: activeTab === 'exchange' },
+    { id: 'insurance', label: 'Risk', icon: 'award', active: activeTab === 'insurance' }
   ];
 
   return `
-    <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:4px; margin-bottom:16px;">
+    <nav aria-label="Account Office sections" class="grid grid-cols-4 gap-1 p-1 rounded-xl bg-[#0e1627] border border-slate-800">
       ${tabs.map(t => `
-        <button class="btn ${t.active ? 'gold' : 'alt'}" style="padding:8px 4px; font-size:10px; font-weight:800;" data-act="finance-tab" data-tab="${t.id}">
-          ${t.label}
+        <button
+          type="button"
+          data-act="finance-tab"
+          data-tab="${t.id}"
+          class="min-h-[42px] px-2 rounded-lg flex items-center justify-center gap-1.5 text-[12px] font-bold whitespace-nowrap cursor-pointer transition-all ${t.active ? 'bg-amber-400 text-slate-950 shadow-sm' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'}"
+        >
+          <span class="text-[13px] shrink-0">${ic(t.icon)}</span>
+          <span>${t.label}</span>
         </button>
       `).join('')}
-    </div>
+    </nav>
   `;
 }

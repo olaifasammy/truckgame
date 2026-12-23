@@ -13,6 +13,7 @@ import { getTruckTelematics, getDrivingStateBadge } from '../domain/trucks/truck
 import { REGIONAL_HUBS, REGION_AUTHORITIES, RegionName, isRegionUnlocked, getOwnedHubs } from '../domain/logistics/network';
 import { ensureHubFacilities } from '../domain/hubs/hub-facility';
 import { LOCATIONS } from '../data/world';
+import { renderCentralOpsLog } from '../components/shared/centralOpsLog';
 import { GameState } from '../types/state';
 
 let transitPage = 1;
@@ -463,59 +464,7 @@ export default {
 
       <!-- Priority Operations & Dispatch Telemetry Console -->
       <div style="padding:0 14px 14px;">
-        <div class="sec" style="margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
-          <span style="font-size:11px; font-weight:800; color:var(--gold); letter-spacing:1px; text-transform:uppercase;">OPERATIONS & DISPATCH LOG</span>
-          <span class="mu-tx" style="font-size:9px; font-family:var(--font-mono);">${(S.logs || []).length} ENTRIES REGISTERED</span>
-        </div>
-
-        <div style="background:var(--s1); border:1px solid var(--line); border-radius:10px; overflow:hidden; box-shadow:var(--shadow-md); font-family:var(--font-mono);">
-          <!-- Console Title Bar -->
-          <div style="background:var(--s2); border-bottom:1px solid var(--line); padding:8px 12px; display:flex; justify-content:space-between; align-items:center;">
-            <div style="display:flex; align-items:center; gap:6px;">
-              <span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:#ef4444; opacity:0.85;"></span>
-              <span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:#f59e0b; opacity:0.85;"></span>
-              <span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:#10b981; opacity:0.85;"></span>
-              <span style="font-size:9px; font-weight:800; color:var(--tx); margin-left:6px; letter-spacing:0.5px;">CENTRAL OPS LOG · LIVE TELEMETRY</span>
-            </div>
-            <div style="display:flex; align-items:center; gap:5px; font-size:9px;">
-              <span style="display:inline-block; width:5px; height:5px; border-radius:50%; background:var(--grn); box-shadow:0 0 5px var(--grn);"></span>
-              <span style="color:var(--grn); font-weight:800;">SYNCED</span>
-            </div>
-          </div>
-
-          <!-- Console Feed Window (Using S.logs for full history) -->
-          <div style="padding:10px 12px; max-height:240px; overflow-y:auto; display:flex; flex-direction:column; gap:5px; font-size:10px; line-height:1.5;">
-            ${(S.logs && S.logs.length > 0) ? S.logs.map((n: any, idx: number) => {
-              const text = n.msg || n.title || '';
-              const type = n.type || 'ops';
-              const logNum = String(S.logs.length - idx).padStart(3, '0');
-              
-              let color = 'var(--grn)';
-              if (type === 'finance') color = 'var(--gold)';
-              if (type === 'compliance' || type === 'alert') color = '#ef4444';
-              if (type === 'tender') color = 'var(--blu)';
-
-              return `
-                <div style="display:flex; align-items:flex-start; gap:8px; padding:2px 4px;">
-                  <span style="color:var(--mu); font-size:8px; width:30px; flex-shrink:0;">[${logNum}]</span>
-                  <span style="color:${color}; opacity:0.8; flex-shrink:0;">&gt;</span>
-                  <span style="color:var(--tx); flex:1; word-break:break-word; opacity:0.9;">
-                    <span style="color:var(--mu); font-size:8px;">${fmt.time(n.at)}</span> ${text}
-                  </span>
-                </div>
-              `;
-            }).join('') : `
-              <div style="color:var(--mu); padding:12px; text-align:center; font-size:10px;">
-                &gt; NO LOG DATA RECORDED. LISTENING FOR CARRIER SIGNALS...
-              </div>
-            `}
-            <div style="display:flex; align-items:center; gap:6px; padding:2px 6px; color:var(--mu); font-size:9px; margin-top:2px;">
-              <span style="color:var(--grn);">&gt;</span>
-              <span style="color:var(--mu);">carrier-dispatch-bus connected</span>
-              <span style="display:inline-block; width:5px; height:10px; background:var(--grn); opacity:0.8;"></span>
-            </div>
-          </div>
-        </div>
+        ${renderCentralOpsLog(S)}
       </div>
 
       <!-- System Footer & Reset Option -->

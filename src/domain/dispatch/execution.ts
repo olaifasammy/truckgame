@@ -22,9 +22,11 @@ import { InsuranceEngine } from '../finance/insurance';
 import { getDriverPerKmRate, evaluateDriverProgression } from '../drivers/drivers.engine';
 import { recordDriverIncident, recordDriverTripCompletion, isFaultIncidentType } from '../drivers/drivers.record';
 import { GOV_FEES, getTruckCode, recordViolation } from '../trucks/registration';
+import { CustomsEngine } from './customs';
 
 import { getDispatchNeuralNetwork } from '../ai/neuralNetwork';
 import { initJourney, SIM_HOUR_MS } from '../trucks/trucks.journey';
+import { settleTripIncidents } from './incidentSettlement';
 import {
   getCityChargingAccess,
   getEvBatteryCapacityKwh,
@@ -160,7 +162,30 @@ export const DispatchExecution = {
     // Record origin hub daily job count & payload tonnage usage
     recordHubJobDispatched(S, j.from, (j as any).weightTonnes || (j as any).weight || 20);
 
-    const activeEntry = { 
+    // 4.1 Cross-Border Customs & Operating Authority Enforcement
+    const hadCashForFine = (S.money || 0) >= 650;
+    const customsCheck = CustomsEngine.checkBorderCustoms(S, j.from, j.to);
+    const borderHoldHours = customsCheck.cleared ? 0 : (customsCheck.borderDelayHours || 4);
+
+    if (!customsCheck.cleared) {
+      const drv = (S.drivers || []).find((d: any) => d.id === t.driverId);
+      recordViolation(S, {
+        type: 'customs',
+        truckId: t.id,
+        truckCode: getTruckCode(t),
+        driverName: drv?.name,
+        fine: customsCheck.customsFineUsd,
+        reason: customsCheck.message,
+        paid: hadCashForFine
+      });
+      pushNote(
+        S,
+        `🛂 ${customsCheck.message}${!hadCashForFine ? ' (Unpaid citation logged in Ministry of Transport)' : ''}`,
+        { title: 'BORDER CUSTOMS HOLD', type: 'compliance', priority: 1 }
+      );
+    }
+
+    const activeEntry: any = { 
       ...j, 
       cargo: cargo?.name || j.cargo || 'Freight', 
       truck: t.id, 
@@ -176,8 +201,15 @@ export const DispatchExecution = {
       pay: j.isRoundTrip ? (j.leg1Pay || Math.round(j.pay / 2.2)) : j.pay
     };
 
+    if (borderHoldHours > 0) {
+      activeEntry.borderHoldHours = borderHoldHours;
+      activeEntry.borderHoldReason = customsCheck.message;
+      activeEntry.borderFromCountry = customsCheck.fromCountry;
+      activeEntry.borderToCountry = customsCheck.toCountry;
+    }
+
     if (j.isRoundTrip) {
-      (activeEntry as any).currentLeg = 1;
+      activeEntry.currentLeg = 1;
     }
 
     // Boots the stage machine: deadhead -> loading -> driving -> unloading, with live fuel/ETA.
@@ -188,7 +220,13 @@ export const DispatchExecution = {
     
     t.status = 'busy';
     pushNote(S, `Consignment Dispatched: ${cargo?.name || 'Cargo'} · ${j.from} → ${j.to}${quotaNote}`, { title: 'DISPATCH CONFIRMATION', type: 'ops' });
-    if (!silent) toast('Dispatched: ' + (cargo?.name || 'Load'), 'success');
+    if (!silent) {
+      if (!customsCheck.cleared) {
+        toast(`Dispatched with Customs Border Hold (+${borderHoldHours}h, -$${customsCheck.customsFineUsd}): Missing Border Pass`, 'err');
+      } else {
+        toast('Dispatched: ' + (cargo?.name || 'Load'), 'success');
+      }
+    }
     return { success: true };
   },
 
@@ -381,7 +419,8 @@ export const DispatchExecution = {
             pushNote(S, `${t.name} refueled ${refuelL}L en-route @ $${avgRetailPrice.toFixed(2)}/L (-$${stationCost.toLocaleString()}).`, { title: 'EN-ROUTE FUEL', type: 'ops' });
           }
         }
-        const defL = Math.round(a.defAddedL || 0);
+        const isEvJob = isElectricTruckModel(TRUCK_MODELS[t.modelId]);
+        const defL = isEvJob ? 0 : Math.round(a.defAddedL || 0);
         if (defL > 0) {
           const defCost = Math.round(defL * 1.5);
           recordTransaction(S, 'expense_fuel', -defCost, `En-route DEF/AdBlue top-up (${defL}L @ $1.50/L)`);
@@ -406,9 +445,14 @@ export const DispatchExecution = {
           drv.stats.earned = (drv.stats.earned || 0) + driverTripWage;
         }
 
-        const hadIncidents = Array.isArray(a.incidents) && a.incidents.some((i: any) => i.severity === 'major' || i.severity === 'critical');
+        const tripRouteLabel = `${a.from} → ${a.to}`;
+        const tripIncidents: any[] = Array.isArray(a.incidents) ? a.incidents : [];
+        const faultIncidents = tripIncidents.filter(
+          inc => inc.isPreventable !== false && isFaultIncidentType(inc.kind || inc.type || '')
+        );
+        const hadFaultIncidents = faultIncidents.some((i: any) => i.severity === 'major' || i.severity === 'critical');
         const wasLate = Boolean(a.deadline && now > a.deadline);
-        if (!hadIncidents && !wasLate) {
+        if (!hadFaultIncidents && !wasLate) {
           drv.morale = Math.min(100, (drv.morale ?? 80) + 4);
           drv.stress = Math.max(0, (drv.stress ?? 10) - 5);
         } else {
@@ -418,10 +462,7 @@ export const DispatchExecution = {
         evaluateDriverProgression(drv, S);
         
         // Log real fault-based road incidents / accidents from this trip onto the driver's permanent record
-        // (External events like construction zones, weather hazards, and routine audits are excluded.)
-        const tripRouteLabel = `${a.from} → ${a.to}`;
-        const tripIncidents: any[] = Array.isArray(a.incidents) ? a.incidents : [];
-        const faultIncidents = tripIncidents.filter(inc => isFaultIncidentType(inc.kind || inc.type || ''));
+        // (Non-preventable events like third-party collisions, wildlife, punctures, construction, and weather are excluded.)
         for (const inc of faultIncidents) {
           recordDriverIncident(drv, {
             ts: inc.at || now,
@@ -431,7 +472,8 @@ export const DispatchExecution = {
             detail: inc.detail || inc.message || `Occurred on ${tripRouteLabel}`,
             truckName: t.name || `Unit #${t.id}`,
             route: tripRouteLabel,
-            costUsd: inc.costUsd || inc.fineUsd || 0
+            costUsd: inc.costUsd || inc.fineUsd || 0,
+            isPreventable: inc.isPreventable
           });
         }
 
@@ -630,66 +672,9 @@ export const DispatchExecution = {
 
     // Settle en-route road events, citations, breakdowns & accidents
     if (Array.isArray(a.incidents) && a.incidents.length > 0) {
-      let incidentFees = 0;
       const unitCode = getTruckCode(t);
-      for (const inc of a.incidents) {
-        if (inc.fine && inc.fine > 0) {
-          const liabClaim = InsuranceEngine.processClaim(
-            S,
-            'liability',
-            inc.fine,
-            `${inc.title || inc.type} at ${inc.km} km (${a.from} → ${a.to})`,
-            false
-          );
-          incidentFees += liabClaim.outOfPocketUsd;
-          if (liabClaim.payoutUsd > 0) {
-            pushNote(S, `🛡️ Liability Insurance covered $${liabClaim.payoutUsd.toLocaleString()} of ${inc.title || 'DOT'} citation on ${unitCode} ($${liabClaim.deductiblePaidUsd.toLocaleString()} deductible).`, {
-              title: 'LIABILITY CLAIM COVERED',
-              type: 'finance'
-            });
-          }
-          const vType =
-            inc.type === 'speeding_ticket' ? 'speeding' :
-            inc.type === 'hos_audit' ? 'hos' :
-            inc.type === 'weighbridge_inspection' ? 'inspection_expired' : 'speeding';
-          const incidentDriver = t.driverId ? (S.drivers || []).find((d: any) => d.id === t.driverId) : null;
-          recordViolation(S, {
-            type: vType,
-            truckId: t.id,
-            truckCode: unitCode,
-            driverName: incidentDriver?.name,
-            fine: inc.fine,
-            reason: `${inc.title || inc.type} at ${inc.km} km (${a.from} → ${a.to})`,
-            paid: true
-          });
-        }
-        if (inc.cost && inc.cost > 0) {
-          const isCollision = inc.category === 'accident' || inc.type === 'accident';
-          if (isCollision && S.insurance?.collision) {
-            const colClaim = InsuranceEngine.processClaim(
-              S,
-              'collision',
-              inc.cost,
-              `Accident recovery & damage on ${unitCode} (${a.from} → ${a.to})`,
-              false
-            );
-            incidentFees += colClaim.outOfPocketUsd;
-            if (colClaim.payoutUsd > 0) {
-              pushNote(S, `🛡️ Collision Insurance covered $${colClaim.payoutUsd.toLocaleString()} recovery/tow costs on ${unitCode} ($${colClaim.deductiblePaidUsd.toLocaleString()} deductible paid).`, {
-                title: 'COLLISION CLAIM COVERED',
-                type: 'finance'
-              });
-            }
-          } else {
-            incidentFees += inc.cost;
-          }
-        }
-      }
-      if (incidentFees > 0) {
-        recordTransaction(S, 'expense_other', -incidentFees, `En-route citations, roadside repairs & recovery (${a.from} to ${a.to})`);
-        if (!S.stats) S.stats = { earned: 0, spent: 0, km: 0, jobs: 0 };
-        S.stats.spent = (S.stats.spent || 0) + incidentFees;
-      }
+      const incidentDriver = t.driverId ? (S.drivers || []).find((d: any) => d.id === t.driverId) : null;
+      settleTripIncidents(S, a, t, unitCode, incidentDriver?.name);
     }
 
     // Delivery SLA / Deadline Enforcement
@@ -751,7 +736,7 @@ export const DispatchExecution = {
       S.licenses?.includes('ez_pass') ||
       (t as any).upgrades?.ezPass
     );
-    const tollResult = calculateTripToll(a.km, cargoWeight, a.from, a.to, hasActiveEzPass);
+    const tollResult = calculateTripToll(a.km, cargoWeight, a.from, a.to, hasActiveEzPass, Boolean(S.customsBond));
     if (tollResult.totalTollCost > 0) {
       recordTransaction(S, 'expense_toll', -tollResult.totalTollCost, `Highway tolls & border tariffs: ${a.from} to ${a.to}`);
       if (!S.stats) S.stats = { earned: 0, spent: 0, km: 0, jobs: 0 };

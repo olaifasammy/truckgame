@@ -9,6 +9,8 @@ import { renderGlobeGpsCard } from './globe/globeGpsCard';
 import { createCity2DController, City2DController, YardSnapshot } from './map2d-city';
 import { YardTruckPhase, YardTruckRecord } from './map2d-yard-draw';
 import { resolveTruckCabColor } from './map2d-vehicles';
+import { renderCentralOpsLog } from '../../components/shared/centralOpsLog';
+import { computeDaylightState, computeGameSimClock } from '../../domain/simulation/solar';
 
 let renderer: THREE.WebGLRenderer | null = null;
 let scene: THREE.Scene | null = null;
@@ -19,6 +21,9 @@ let lastContainerEl: HTMLElement | null = null;
 let lastRenderedMapMode: '2d' | 'globe' | 'city' | null = null;
 let globeCtrl: GlobeController | null = null;
 let city2dCtrl: City2DController | null = null;
+let cityHemiLight: THREE.HemisphereLight | null = null;
+let citySunLight: THREE.DirectionalLight | null = null;
+let lastCityLightSyncMs = 0;
 
 // Interactive Camera Orbit / Pan / Zoom State
 const camState = {
@@ -32,6 +37,7 @@ const camState = {
 let selectedBuildingId: string | null = null;
 let selectedGlobeHub: { id: string; name: string; region: string; owned: boolean } | null = null;
 let selectedGlobeTruckId: number | null = null;
+let selectedGlobeTruckCluster: number[] = [];
 let latestCompanyName = 'NexHaul HQ';
 
 function syncBuildingPinStyles() {
@@ -62,6 +68,8 @@ export function resetMapUiSelection() {
   selectedBuildingId = null;
   selectedGlobeHub = null;
   selectedGlobeTruckId = null;
+  selectedGlobeTruckCluster = [];
+  homeState.showCentralLog = false;
   globeCtrl?.setSelectedTruck(null);
   syncBuildingPinStyles();
   if (city2dCtrl) {
@@ -78,8 +86,31 @@ if (typeof window !== 'undefined') {
   window.__selectGlobeTruck = (truckId) => {
     if (truckId === null) {
       selectedGlobeTruckId = null;
+      selectedGlobeTruckCluster = [];
     } else {
       selectedGlobeTruckId = selectedGlobeTruckId === truckId ? null : truckId;
+      selectedGlobeTruckCluster = [];
+      selectedGlobeHub = null;
+    }
+    globeCtrl?.setSelectedTruck(selectedGlobeTruckId);
+    refresh();
+  };
+  window.__selectGlobeTruckCluster = (truckIds) => {
+    const uniqueIds = Array.from(new Set(truckIds.filter((id) => typeof id === 'number' && Number.isFinite(id))));
+    if (uniqueIds.length === 0) {
+      selectedGlobeTruckId = null;
+      selectedGlobeTruckCluster = [];
+    } else if (uniqueIds.length === 1) {
+      const only = uniqueIds[0];
+      selectedGlobeTruckId = selectedGlobeTruckId === only ? null : only;
+      selectedGlobeTruckCluster = [];
+      selectedGlobeHub = null;
+    } else {
+      // Keep stable sorted cluster order so repeated taps cycle smoothly through every overlapping truck
+      const sorted = [...uniqueIds].sort((a, b) => a - b);
+      const curIdx = selectedGlobeTruckId !== null ? sorted.indexOf(selectedGlobeTruckId) : -1;
+      selectedGlobeTruckId = curIdx >= 0 ? sorted[(curIdx + 1) % sorted.length] : sorted[0];
+      selectedGlobeTruckCluster = sorted;
       selectedGlobeHub = null;
     }
     globeCtrl?.setSelectedTruck(selectedGlobeTruckId);
@@ -167,11 +198,35 @@ function startLoop() {
     const pulse = 0.8 + 0.25 * Math.sin(now * 0.004);
     sceneHandle.beacons.forEach((b) => b.scale.setScalar(pulse));
 
+    // Sync 3D City daylight rig with game simulation clock (every ~1s)
+    if (now - lastCityLightSyncMs >= 1000) {
+      lastCityLightSyncMs = now;
+      applyCity3DDaylight(get());
+    }
+
     renderer.render(scene, camera);
     updateBuildingMarkers();
   };
 
   animFrameId = requestAnimationFrame(tick);
+}
+
+function applyCity3DDaylight(S: any) {
+  if (!scene || !cityHemiLight || !citySunLight) return;
+  const clock = computeGameSimClock(S, Date.now());
+  const d = computeDaylightState(clock.simHour);
+  citySunLight.color.setHex(d.sunColorHex);
+  citySunLight.intensity = d.sunIntensity;
+  citySunLight.position.set(d.sunVec[0] * 92, d.sunVec[1] * 92, d.sunVec[2] * 92);
+  cityHemiLight.color.setHex(d.hemiSkyHex);
+  cityHemiLight.groundColor.setHex(d.hemiGroundHex);
+  cityHemiLight.intensity = d.hemiIntensity;
+  if (scene.background instanceof THREE.Color) {
+    scene.background.setHex(d.skyBgHex);
+  }
+  if (scene.fog instanceof THREE.FogExp2) {
+    scene.fog.color.setHex(d.fogHex);
+  }
 }
 
 function attachPointerControls(canvas: HTMLCanvasElement) {
@@ -303,8 +358,8 @@ function createPinsOverlay(container: HTMLElement) {
     const isSelected = selectedBuildingId === b.id;
     btn.style.cssText = `
       position:absolute; left:0; top:0; pointer-events:auto; cursor:pointer;
-      display:flex; align-items:center; gap:0; padding:0;
-      background:transparent; border:none;
+      display:flex; align-items:center; justify-content:center; gap:0; padding:0;
+      min-width:44px; min-height:44px; background:transparent; border:none;
     `;
     const circleStyle = `
       width:${isSelected ? 36 : 32}px; height:${isSelected ? 36 : 32}px; border-radius:999px;
@@ -419,11 +474,31 @@ function computeYardSnapshot(S: any): YardSnapshot {
     trailerTypes,
     fuelRatio: Math.max(0, Math.min(1, curL / maxL)),
     trucks,
+    simulationDay: S?.simulationDay,
+    lastAccountingDayTimestamp: S?.lastAccountingDayTimestamp,
   };
 }
 
 export function syncLeafletMap(S: any) {
   latestCompanyName = S?.company ? `${S.company} HQ` : 'NexHaul HQ';
+  if (homeState.showCentralLog) {
+    if (animFrameId !== null) {
+      cancelAnimationFrame(animFrameId);
+      animFrameId = null;
+    }
+    if (renderer) {
+      renderer.dispose();
+      renderer = null;
+    }
+    scene = null;
+    camera = null;
+    sceneHandle = null;
+    if (globeCtrl) globeCtrl.dispose();
+    if (city2dCtrl) city2dCtrl.dispose();
+    lastContainerEl = null;
+    lastRenderedMapMode = null;
+    return;
+  }
   const container = document.getElementById('leaflet-map-container');
   if (!container) return;
 
@@ -443,6 +518,8 @@ export function syncLeafletMap(S: any) {
     scene = null;
     camera = null;
     sceneHandle = null;
+    cityHemiLight = null;
+    citySunLight = null;
   };
 
   // Tear down previous renderer if container or mode changed
@@ -519,13 +596,15 @@ export function syncLeafletMap(S: any) {
     camera = new THREE.PerspectiveCamera(42, w / h, 0.5, 300);
     updateCameraPosition();
 
-    // Lighting (Sun + Sky Hemisphere)
-    const hemi = new THREE.HemisphereLight(0xe2e8f0, 0x1e293b, 0.95);
-    scene.add(hemi);
+    // Lighting (Dynamic game-simulation Sun + Sky Hemisphere)
+    cityHemiLight = new THREE.HemisphereLight(0xe2e8f0, 0x1e293b, 0.95);
+    scene.add(cityHemiLight);
 
-    const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.35);
-    dirLight.position.set(42, 65, 34);
-    scene.add(dirLight);
+    citySunLight = new THREE.DirectionalLight(0xfffbeb, 1.35);
+    citySunLight.position.set(42, 65, 34);
+    scene.add(citySunLight);
+    applyCity3DDaylight(S);
+    lastCityLightSyncMs = performance.now();
 
     sceneHandle = buildCity3DScene(scene);
     attachPointerControls(renderer.domElement);
@@ -579,6 +658,7 @@ action('setMapViewMode', (d) => {
   const preferredBase = S?.settings?.mapMode === 'city' ? 'city' : '2d';
   const nextMode = d.mode === 'globe' ? 'globe' : d.mode === 'city' ? 'city' : d.mode === '2d' ? '2d' : preferredBase;
   homeState.mapViewMode = nextMode;
+  homeState.showCentralLog = false;
   selectedGlobeHub = null;
   selectedGlobeTruckId = null;
   globeCtrl?.setSelectedTruck(null);
@@ -586,9 +666,28 @@ action('setMapViewMode', (d) => {
   refresh();
 });
 
+action('toggleCentralLog', () => {
+  homeState.showCentralLog = !homeState.showCentralLog;
+  if (!homeState.showCentralLog) {
+    lastContainerEl = null;
+    lastRenderedMapMode = null;
+  }
+  refresh();
+});
+
 action('closeGlobeTruckGps', () => {
   selectedGlobeTruckId = null;
+  selectedGlobeTruckCluster = [];
   globeCtrl?.setSelectedTruck(null);
+  refresh();
+});
+
+action('selectGlobeTruckFromCluster', (d) => {
+  const nextId = Number((d as any)?.id);
+  if (!Number.isFinite(nextId)) return;
+  selectedGlobeTruckId = nextId;
+  selectedGlobeHub = null;
+  globeCtrl?.setSelectedTruck(selectedGlobeTruckId);
   refresh();
 });
 
@@ -691,48 +790,71 @@ export function renderMap(S: any): string {
     : undefined;
 
   const activeArr = Array.isArray(S?.active) ? S.active : [];
+  if (selectedGlobeTruckCluster.length > 0) {
+    selectedGlobeTruckCluster = selectedGlobeTruckCluster.filter((id) =>
+      activeArr.some((a: any) => Number(a?.truck ?? a?.truckId) === id)
+    );
+  }
   if (
     selectedGlobeTruckId !== null &&
     !activeArr.some((a: any) => Number(a?.truck ?? a?.truckId) === selectedGlobeTruckId)
   ) {
-    selectedGlobeTruckId = null;
-    globeCtrl?.setSelectedTruck(null);
+    selectedGlobeTruckId = selectedGlobeTruckCluster[0] ?? null;
+    globeCtrl?.setSelectedTruck(selectedGlobeTruckId);
   }
-  const activeCount = activeArr.length;
   const globeGpsHtml =
-    mode === 'globe' && selectedGlobeTruckId !== null ? renderGlobeGpsCard(S, selectedGlobeTruckId) : '';
+    mode === 'globe' && selectedGlobeTruckId !== null
+      ? renderGlobeGpsCard(S, selectedGlobeTruckId, selectedGlobeTruckCluster)
+      : '';
 
+  const showLog = Boolean(homeState.showCentralLog);
   setTimeout(() => syncLeafletMap(S), 30);
 
   return `
-    <div style="position:relative; width:100%; height:calc(100dvh - 104px); min-height:460px; background:${mode === 'globe' ? '#020b1f' : '#0e3346'}; border-radius:14px; overflow:hidden; border:1px solid var(--line); box-shadow:var(--shadow-md);">
-      <!-- Full-bleed Interactive Map Viewport (2D City / 3D City / 3D Globe) -->
-      <div id="leaflet-map-container" style="width:100%; height:100%; position:relative; overflow:hidden;"></div>
+    <div style="position:relative; width:100%; height:calc(100dvh - 104px); min-height:460px; background:${showLog ? 'var(--bg)' : mode === 'globe' ? '#020b1f' : '#0e3346'}; border-radius:14px; overflow:hidden; border:1px solid var(--line); box-shadow:var(--shadow-md);">
+      ${showLog ? `
+        <!-- Central Operations Log Board (replaces map while toggled open) -->
+        <div style="position:absolute; inset:0; z-index:10; padding:56px 12px 12px; display:flex; flex-direction:column; min-height:0; background:var(--bg);">
+          ${renderCentralOpsLog(S, { fillHeight: true, closeAction: 'toggleCentralLog' })}
+        </div>
+      ` : `
+        <!-- Full-bleed Interactive Map Viewport (2D City / 3D City / 3D Globe) -->
+        <div id="leaflet-map-container" style="width:100%; height:100%; position:relative; overflow:hidden;"></div>
+      `}
 
       <!-- Floating Top Command Strip (Solid translucent surfaces for fast WebGL compositing) -->
       <div style="position:absolute; top:10px; left:10px; right:10px; z-index:12; display:flex; flex-direction:column; gap:7px; pointer-events:none;">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:7px; pointer-events:auto;">
-          <!-- Switch City Map <-> 3D Globe -->
+          <!-- Switch City Map <-> 3D Globe (icon-only) -->
           <button
             data-act="setMapViewMode"
             data-mode="${toggleTarget}"
-            style="display:inline-flex; align-items:center; gap:6px; min-height:38px; padding:7px 13px; border-radius:999px; background:rgba(8,17,36,0.92); border:1px solid rgba(56,189,248,0.55); color:#f8fafc; font-size:11.5px; font-weight:800; cursor:pointer; box-shadow:0 4px 14px rgba(0,0,0,0.45);"
+            title="${toggleLabel}"
+            aria-label="${toggleLabel}"
+            style="display:inline-flex; align-items:center; justify-content:center; width:38px; height:38px; padding:0; border-radius:999px; background:rgba(8,17,36,0.92); border:1px solid rgba(56,189,248,0.55); color:#38bdf8; cursor:pointer; box-shadow:0 4px 14px rgba(0,0,0,0.45);"
           >
-            <span style="color:#38bdf8; display:inline-flex;">${ic('online')}</span>
-            <span>${toggleLabel}</span>
+            <span style="display:inline-flex;">${ic(toggleTarget === 'globe' ? 'online' : 'map')}</span>
           </button>
 
           <div style="display:flex; align-items:center; gap:6px;">
-            ${mode === 'globe' ? `
+            ${!showLog && mode === 'globe' ? `
               <button class="btn alt" style="width:36px; height:36px; padding:0; font-size:14px; font-weight:900; border-radius:999px; background:rgba(8,17,36,0.92); border:1px solid rgba(148,163,184,0.3); box-shadow:0 4px 12px rgba(0,0,0,0.4);" data-act="map3dZoomIn" title="Zoom In">+</button>
               <button class="btn alt" style="width:36px; height:36px; padding:0; font-size:14px; font-weight:900; border-radius:999px; background:rgba(8,17,36,0.92); border:1px solid rgba(148,163,184,0.3); box-shadow:0 4px 12px rgba(0,0,0,0.4);" data-act="map3dZoomOut" title="Zoom Out">&minus;</button>
             ` : ''}
+            <button
+              class="btn ${showLog ? 'gold' : 'alt'}"
+              style="width:36px; height:36px; padding:0; font-size:11px; font-weight:900; border-radius:999px; ${showLog ? '' : 'background:rgba(8,17,36,0.92); border:1px solid rgba(148,163,184,0.35);'} box-shadow:0 4px 12px rgba(0,0,0,0.4);"
+              data-act="toggleCentralLog"
+              title="${showLog ? 'Close Central Log' : 'Central Operations Log'}"
+              aria-label="${showLog ? 'Close Central Operations Log' : 'Open Central Operations Log'}"
+              aria-pressed="${showLog}"
+            >${ic('activity')}</button>
             <button class="btn alt" style="width:36px; height:36px; padding:0; font-size:11px; font-weight:900; border-radius:999px; background:rgba(8,17,36,0.92); box-shadow:0 4px 12px rgba(0,0,0,0.4);" data-act="tab" data-id="settings" title="Map & App Settings">${ic('settings')}</button>
             <button class="btn gold" style="width:36px; height:36px; padding:0; font-size:11px; font-weight:900; border-radius:999px; box-shadow:0 4px 12px rgba(0,0,0,0.4);" data-act="openWelcomeHome" title="Home">${ic('home')}</button>
           </div>
         </div>
 
-        ${mode === 'globe' ? `
+        ${!showLog && mode === 'globe' ? `
           <div style="display:flex; gap:6px; overflow-x:auto; pointer-events:auto; padding-bottom:2px;">
             ${['All', 'Africa', 'Europe', 'America', 'Asia'].map((r) => `
               <button class="btn ${homeState.selectedRegion === r ? 'gold' : 'alt'}" style="min-height:34px; padding:5px 12px; font-size:10.5px; font-weight:800; flex-shrink:0; border-radius:999px; background:${homeState.selectedRegion === r ? 'var(--gold)' : 'rgba(8,17,36,0.90)'}; color:${homeState.selectedRegion === r ? '#090d16' : '#e2e8f0'};" data-act="globeFocusRegion" data-region="${r}">
@@ -744,7 +866,7 @@ export function renderMap(S: any): string {
       </div>
 
       <!-- Fixed Bottom Building / Globe Hub Inspector Card -->
-      ${mode !== 'globe' && selected ? `
+      ${showLog ? '' : mode !== 'globe' && selected ? `
         <div style="position:fixed; left:50%; transform:translateX(-50%); bottom:calc(10px + env(safe-area-inset-bottom)); width:calc(100% - 20px); max-width:700px; z-index:45; padding:11px 13px; background:rgba(15,23,42,0.96); border:1px solid var(--line); border-radius:14px; display:flex; justify-content:space-between; align-items:center; gap:10px; box-shadow:0 10px 28px rgba(0,0,0,0.6);">
           <div style="min-width:0; flex:1;">
             <div style="display:flex; align-items:center; gap:6px;">
@@ -778,11 +900,7 @@ export function renderMap(S: any): string {
             <button class="btn alt" style="width:36px; height:36px; padding:0; font-size:12px; border-radius:10px;" data-act="closeGlobeHubCard" aria-label="Dismiss">&times;</button>
           </div>
         </div>
-      ` : `
-        <div style="position:fixed; left:14px; bottom:calc(12px + env(safe-area-inset-bottom)); z-index:45; background:rgba(8,17,36,0.90); border:1px solid rgba(56,189,248,0.28); border-radius:10px; padding:6px 11px; font-size:10.5px; color:#cbd5e1; font-family:var(--font-mono); pointer-events:none; font-variant-numeric:tabular-nums;">
-          ${mode === 'globe' ? `${activeCount} In Transit &middot; Tap Truck for GPS` : `${activeCount} In Transit &middot; Tap Building Pin`}
-        </div>
-      `}
+      ` : ''}
     </div>
     <div style="height:68px;"></div>
   `;

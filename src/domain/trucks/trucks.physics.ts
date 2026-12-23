@@ -158,30 +158,43 @@ export function calculatePerformance(
   const drivetrainEff = 0.92 * transHealth;
   const shaftPowerKw = wheelPowerKw / drivetrainEff;
 
-  // Internal Engine Friction & Parasitics
-  const displacement = model.engine.displacement || 13.0; // Liters
+  const isEv = isElectricTruckModel(model);
+
+  // Internal Engine Friction & Parasitics (0 for electric motors — no pistons/crankcase)
+  const displacement = isEv ? 0 : (model.engine.displacement ?? 13.0); // Liters
   const axleRatioMult = truck.upgrades?.axleRatio === 'highway_eco' ? 0.92 : 1.0;
   const engineRpm = 1350 * axleRatioMult * (speedKmH / 85);
-  const frictionPowerKw = 0.85 * displacement * Math.pow(engineRpm / 1000, 1.3);
+  const frictionPowerKw = isEv ? 0 : 0.85 * displacement * Math.pow(engineRpm / 1000, 1.3);
 
-  // Auxiliary loads (AC, cooling fan, alternator, reefer trailer compressor)
-  let auxPowerKw = 12.0; // Base auxiliaries
+  // Auxiliary loads (AC, cooling fan, alternator/e-PTO, reefer trailer compressor)
+  let auxPowerKw = isEv ? 6.5 : 12.0; // Base auxiliaries (BEV has no alternator/air-intake parasitic drag)
   if (weather === 'heatwave') auxPowerKw += 8.0; // Extra AC & cooling fan load
-  if (truck.trailer === 'reefer') auxPowerKw += 18.0; // Refrigerated trailer diesel compressor
+  if (truck.trailer === 'reefer') auxPowerKw += isEv ? 12.0 : 18.0; // Refrigerated trailer e-PTO vs diesel compressor
 
   const totalEnginePowerKw = shaftPowerKw + frictionPowerKw + auxPowerKw;
 
   // 8. Brake Specific Fuel Consumption (BSFC) (g/kWh)
   let baseBsfc = 192; // Modern Euro 6 Common Rail baseline (44% thermal efficiency)
-  if (isElectricTruckModel(model)) {
-    // Electric powertrain battery drain (kWh / 100 km)
-    const elecKwhPer100Km = Math.max(95, parseFloat((((totalEnginePowerKw / 0.92) / speedKmH) * 100).toFixed(1)));
+  if (isEv) {
+    // Electric powertrain battery drain (kWh / 100 km) with driver skill eco modifier
+    let driverEcoMod = 1.0;
+    if (driver) {
+      driverEcoMod -= ((driver.skill || 1) - 1) * 0.025;
+      if (driver.trait) {
+        const fuelMod = TRAIT_REGISTRY[driver.trait]?.effect?.fuelMod;
+        if (typeof fuelMod === 'number') {
+          driverEcoMod += fuelMod;
+        }
+      }
+    }
+    const evBase = (((totalEnginePowerKw / 0.92) / speedKmH) * 100) * driverEcoMod;
+    const elecKwhPer100Km = Math.max(85, parseFloat(evBase.toFixed(1)));
 
     return {
       topSpeed: Math.round(speedKmH),
       acceleration: 0.92,
       fuelConsumption: elecKwhPer100Km,
-      oilConsumption: (model.oilCapacity || 0) > 0 ? 0.01 : 0,
+      oilConsumption: 0,
       brakingDistance: 30,
       tractionFactor: 0.96,
       environmentalLoad: 1.0
@@ -268,17 +281,25 @@ export function applyTripWear(
     }
   }
 
-  const oilCap = TRUCK_MODELS[truck.modelId]?.oilCapacity || 40;
-  const oilStarved = (truck.fluids?.oil ?? oilCap) < (oilCap * 0.40);
+  const model = TRUCK_MODELS[truck.modelId];
+  const isEv = isElectricTruckModel(model);
+  const oilCap = isEv ? (model?.oilCapacity ?? 0) : (model?.oilCapacity ?? 40);
+  const oilStarved = !isEv && oilCap > 0 && (truck.fluids?.oil ?? oilCap) < (oilCap * 0.40);
 
   Object.keys(truck.components).forEach(key => {
     const component = (truck.components as any)[key];
+    // Respect EV component wear rates (0 for non-existent diesel air/fuel/oil filters)
+    if (isEv && (key === 'fuelFilter' || key === 'airFilter' || (key === 'oilFilter' && oilCap === 0))) {
+      return;
+    }
+    const wearMult = typeof component.wearRate === 'number' ? component.wearRate : 1;
+    if (wearMult <= 0) return;
+
     const coefficient = PART_WEAR_COEFFICIENTS[key] || 0.0001;
-    
-    // Calculate wear amount (oil starvation accelerates engine & transmission wear by 50%)
+    // Calculate wear amount (oil starvation accelerates ICE engine & transmission wear by 50%)
     const oilMod = (oilStarved && (key === 'engine' || key === 'transmission')) ? 1.5 : 1.0;
-    let wear = distanceKm * coefficient * loadFactor * envFactor * gradeFactor * driverWearMod * oilMod;
-    
+    const wear = distanceKm * coefficient * wearMult * loadFactor * envFactor * gradeFactor * driverWearMod * oilMod;
+
     // Apply health reduction
     component.health = Math.max(0, parseFloat((component.health - wear).toFixed(2)));
   });

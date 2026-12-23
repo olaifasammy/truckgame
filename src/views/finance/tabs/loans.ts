@@ -2,15 +2,13 @@
  * Commercial Loans & Enterprise Credit Facilities View
  */
 
-import { fmt, action, toast } from '../../../core/ui';
+import { fmt, fmtCompact, action } from '../../../core/ui';
 import { refresh, set } from '../../../core/store';
 import {
   calculateEnterpriseCreditProfile,
   checkLoanEligibility,
   executeTakeLoan,
-  executePayoffLoan,
-  getCustomLoanApr,
-  calculateLoanAmortization
+  executePayoffLoan
 } from '../../../domain/finance/commercialLoans';
 
 let customLoanPrincipal = 50000;
@@ -26,7 +24,42 @@ action('update-loan-request', d => {
   refresh();
 });
 
+action('loan-set-principal', d => {
+  const raw = (d as any).value ?? (d as any).amount;
+  if (raw === undefined) return;
+  const principal = parseInt(String(raw), 10);
+  if (!isNaN(principal) && principal > 0) {
+    customLoanPrincipal = Math.min(500000, Math.max(5000, principal));
+    eligibilityResult = null;
+    if ((d as any).amount !== undefined) {
+      refresh();
+    }
+  }
+});
+
+action('loan-set-term', d => {
+  const raw = (d as any).value;
+  if (raw === undefined) return;
+  const term = parseInt(String(raw), 10);
+  if (!isNaN(term)) {
+    customLoanTerm = Math.min(30, Math.max(7, term));
+    eligibilityResult = null;
+    const label = document.getElementById('loan-term-readout');
+    if (label) label.textContent = `${customLoanTerm} Days`;
+  }
+});
+
 action('check-loan-eligibility', () => {
+  const input = document.getElementById('loan-principal-input') as HTMLInputElement | null;
+  if (input && input.value) {
+    const parsed = parseInt(input.value, 10);
+    if (!isNaN(parsed) && parsed > 0) customLoanPrincipal = parsed;
+  }
+  const termInput = document.getElementById('loan-term-input') as HTMLInputElement | null;
+  if (termInput && termInput.value) {
+    const parsedTerm = parseInt(termInput.value, 10);
+    if (!isNaN(parsedTerm) && parsedTerm >= 7) customLoanTerm = parsedTerm;
+  }
   set(S => {
     eligibilityResult = checkLoanEligibility(S, customLoanPrincipal, customLoanTerm);
   });
@@ -71,134 +104,232 @@ export function renderLoansTab(S: any): string {
     B: 'Speculative / Startup Venture'
   };
 
-  const eligibleBox = eligibilityResult ? `
-    <div style="background:${eligibilityResult.eligible ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.1)'}; border:1px solid ${eligibilityResult.eligible ? 'var(--grn)' : 'var(--err)'}; border-radius:8px; padding:12px; margin-bottom:16px;">
-      ${eligibilityResult.eligible ? `
-        <div style="font-size:10px; font-weight:800; color:var(--grn); text-transform:uppercase; margin-bottom:6px;">LOGISTICS CREDIT COMMITTEE: APPROVED</div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-family:var(--font-mono); font-size:12px; margin-bottom:12px;">
-          <div><span style="color:var(--mu);">INTEREST RATE:</span> <b style="color:var(--tx);">${eligibilityResult.apr}% APR</b></div>
-          <div><span style="color:var(--mu);">DAILY PAYMENT:</span> <b style="color:var(--tx);">${fmt(eligibilityResult.dailyRate)}</b></div>
-          <div><span style="color:var(--mu);">TERM LENGTH:</span> <b style="color:var(--tx);">${customLoanTerm} DAYS</b></div>
-          <div><span style="color:var(--mu);">TOTAL INTEREST:</span> <b style="color:var(--gold);">${fmt(eligibilityResult.totalInterest)}</b></div>
-        </div>
-        <button class="btn gold" style="width:100%; padding:10px; font-weight:900;" data-act="finalize-loan-application">FINAL DISBURSEMENT (${fmt(customLoanPrincipal)})</button>
-      ` : `
-        <div style="font-size:10px; font-weight:800; color:var(--err); text-transform:uppercase; margin-bottom:4px;">LOGISTICS CREDIT COMMITTEE: DENIED</div>
-        <div style="font-size:12px; color:var(--tx); line-height:1.4;">${eligibilityResult.error}</div>
-      `}
-    </div>
-  ` : '';
+  const debtRatioPct = ((profile.activeDebtUsd / (profile.totalAssetsUsd || 1)) * 100).toFixed(1);
 
   return `
-    <div style="display:flex; flex-direction:column; gap:16px;">
-      
-      <!-- TOP: CREDIT STATUS (FULL WIDTH ON MOBILE) -->
-      <div style="background:var(--s1); border:1px solid var(--line); border-radius:12px; padding:16px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-            <h3 style="margin:0; font-size:16px; font-weight:900; color:var(--tx);">Corporate Debt Profile Total</h3>
-            <span style="font-size:15px; font-weight:900; color:var(--err); font-family:var(--font-mono);">${fmt(totalOutstandingBalance)}</span>
-          </div>
-
-          <div style="display:flex; align-items:center; gap:16px; margin-bottom:16px;">
-            <div style="width:50px; height:50px; border-radius:50%; border:3px solid var(--gold); flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:18px; font-weight:900; color:var(--gold); background:rgba(13, 148, 136,0.05);">
+    <div class="space-y-3">
+      <!-- Corporate Debt & Credit Capacity Overview -->
+      <section class="rounded-2xl bg-[#11192b] border border-slate-800 p-4 space-y-4">
+        <div class="flex items-center justify-between gap-3 pb-3 border-b border-slate-800">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-12 h-12 rounded-xl bg-amber-400/12 border border-amber-400/35 text-amber-300 font-mono tabular-nums font-extrabold text-[17px] grid place-items-center shrink-0">
               ${profile.creditRating}
             </div>
-            <div>
-              <div style="font-size:11px; font-weight:800; color:var(--tx); text-transform:uppercase;">${RATING_TIER_NAMES[profile.creditRating] || 'Established Operator'}</div>
-              <div style="font-size:10px; color:var(--mu);">Rating reflects your asset-to-debt ratio ${fmt(profile.totalAssetsUsd)} assets.</div>
+            <div class="min-w-0">
+              <h3 class="m-0 text-[14.5px] font-extrabold text-slate-100 truncate">
+                ${RATING_TIER_NAMES[profile.creditRating] || 'Established Operator'}
+              </h3>
+              <p class="m-0 text-[11.5px] text-slate-400 mt-0.5 truncate">
+                Asset base ${fmtCompact(profile.totalAssetsUsd)} · Corporate credit capacity
+              </p>
             </div>
           </div>
 
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-             <div style="background:var(--bg); padding:8px; border-radius:6px; border:1px solid var(--line);">
-               <div style="font-size:8px; color:var(--mu); text-transform:uppercase;">DEBT RATIO</div>
-               <div style="font-size:14px; font-weight:900; color:${profile.activeDebtUsd > 0 ? 'var(--err)' : 'var(--grn)'};">${(profile.activeDebtUsd / (profile.totalAssetsUsd || 1) * 100).toFixed(1)}%</div>
-             </div>
-             <div style="background:var(--bg); padding:8px; border-radius:6px; border:1px solid var(--line);">
-               <div style="font-size:8px; color:var(--mu); text-transform:uppercase;">CREDIT LINE</div>
-               <div style="font-size:14px; font-weight:900; color:var(--tx);">${fmt(profile.availableCreditUsd)}</div>
-             </div>
-          </div>
-      </div>
-
-      <div style="display:flex; flex-wrap:wrap; gap:16px; align-items:start;">
-        
-        <!-- LEFT: CUSTOM LOAN REQUEST -->
-        <div style="flex:1; min-width:300px;">
-          <div style="background:var(--s1); border:1px solid var(--line); border-radius:12px; padding:16px; box-shadow:0 8px 32px rgba(0,0,0,0.5);">
-            <div style="font-size:10px; font-weight:800; color:var(--gold); text-transform:uppercase; margin-bottom:4px;">COMMERCIAL CREDIT TERMINAL</div>
-            <h3 style="margin:0 0 12px; font-size:18px; font-weight:900; color:var(--tx);">Request Operational Capital</h3>
-
-            <div style="margin-bottom:12px;">
-              <label style="font-size:10px; font-weight:800; color:var(--mu); display:block; margin-bottom:6px;">PRINCIPAL AMOUNT ($)</label>
-              <input type="number" id="loan-principal-input" value="${customLoanPrincipal}" step="5000" min="5000" max="500000"
-                style="width:100%; padding:10px; background:var(--bg); border:1px solid var(--gold); border-radius:8px; color:var(--tx); font-family:var(--font-mono); font-size:16px; font-weight:900;"
-                onchange="document.getElementById('loan-proxy-btn').click();"
-              />
-            </div>
-
-            <div style="margin-bottom:16px;">
-              <label style="font-size:10px; font-weight:800; color:var(--mu); display:block; margin-bottom:6px;">REPAYMENT TERM (MAX 30 DAYS)</label>
-              <div style="display:flex; align-items:center; gap:8px;">
-                <input type="range" id="loan-term-input" min="7" max="30" value="${customLoanTerm}" 
-                  style="flex:1; accent-color:var(--gold);"
-                  oninput="this.nextElementSibling.innerText = this.value + ' DAYS'; document.getElementById('loan-proxy-btn').click();"
-                />
-                <span style="font-size:12px; font-weight:900; color:var(--gold); min-width:60px;">${customLoanTerm} DAYS</span>
-              </div>
-            </div>
-
-            <button id="loan-proxy-btn" style="display:none;" data-act="update-loan-request" 
-              onclick="this.dataset.principal = document.getElementById('loan-principal-input').value; this.dataset.term = document.getElementById('loan-term-input').value;"
-            ></button>
-
-            ${eligibleBox}
-
-            <button class="btn alt" style="width:100%; padding:10px; font-weight:800;" data-act="check-loan-eligibility">ANALYZE ELIGIBILITY</button>
-            
-            <div style="margin-top:16px; font-size:10px; color:var(--mu); line-height:1.5;">
-              <b style="color:var(--err);">NOTICE:</b> Failure to meet daily debt service will result in an immediate APR hike. Loans exceeding 30 days are subject to mandatory asset seizure.
+          <div class="text-right shrink-0">
+            <div class="text-[10.5px] text-slate-400 uppercase">Total Debt</div>
+            <div class="font-mono tabular-nums text-[16px] font-extrabold ${totalOutstandingBalance > 0 ? 'text-rose-400' : 'text-emerald-400'}">
+              ${fmt(totalOutstandingBalance)}
             </div>
           </div>
         </div>
 
-        <!-- RIGHT: ACTIVE LOANS -->
-        <div style="flex:1; min-width:300px;">
-          <div style="display:flex; flex-direction:column; gap:12px;">
-            <div style="font-size:10px; font-weight:800; color:var(--mu); text-transform:uppercase;">Current Facilities</div>
-            ${activeLoans.length === 0 ? `
-              <div style="text-align:center; padding:32px; color:var(--mu); font-size:12px; background:var(--s2); border:1px dashed var(--line); border-radius:12px;">
-                No active commercial credit facilities detected.
-              </div>
-            ` : activeLoans.map((loan: any) => `
-              <div style="background:var(--s1); border:1px solid ${loan.missedPayments > 0 ? 'var(--err)' : 'var(--line)'}; border-radius:10px; padding:12px;">
-                <div style="display:flex; justify-content:space-between; align-items:start; margin-bottom:8px;">
+        <div class="grid grid-cols-2 gap-3">
+          <div class="rounded-xl bg-[#0b1220] border border-slate-800 p-3">
+            <div class="text-[10.5px] text-slate-400 uppercase">Debt-to-Asset Ratio</div>
+            <div class="mt-1 font-mono tabular-nums text-[16px] font-extrabold ${profile.activeDebtUsd > 0 ? 'text-rose-400' : 'text-emerald-400'}">
+              ${debtRatioPct}%
+            </div>
+          </div>
+          <div class="rounded-xl bg-[#0b1220] border border-slate-800 p-3">
+            <div class="text-[10.5px] text-slate-400 uppercase">Available Credit Line</div>
+            <div class="mt-1 font-mono tabular-nums text-[16px] font-extrabold text-slate-100">
+              ${fmt(profile.availableCreditUsd)}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Dual Column: Origination Desk & Active Facilities -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
+        <!-- Left: Commercial Credit Origination -->
+        <section class="rounded-2xl bg-[#11192b] border border-slate-800 p-4 space-y-4">
+          <div>
+            <div class="text-[11px] font-bold uppercase tracking-wide text-amber-300">Commercial Credit Desk</div>
+            <h3 class="m-0 text-[15px] font-extrabold text-slate-100 mt-0.5">Request Working Capital</h3>
+          </div>
+
+          <div class="space-y-2">
+            <label for="loan-principal-input" class="block text-[11.5px] font-semibold text-slate-300">
+              Principal Amount ($ USD)
+            </label>
+            <input
+              type="number"
+              id="loan-principal-input"
+              data-act="loan-set-principal"
+              value="${customLoanPrincipal}"
+              step="5000"
+              min="5000"
+              max="500000"
+              class="w-full h-[44px] px-3.5 rounded-xl bg-[#0b1220] border border-slate-700 focus:border-amber-400 text-slate-100 font-mono tabular-nums text-[15px] font-bold outline-none"
+            />
+            <div class="grid grid-cols-4 gap-1.5">
+              ${[25000, 50000, 100000, 250000].map(amt => `
+                <button
+                  type="button"
+                  data-act="loan-set-principal"
+                  data-amount="${amt}"
+                  class="min-h-[36px] rounded-lg text-[11.5px] font-mono tabular-nums font-bold cursor-pointer transition-all ${customLoanPrincipal === amt ? 'bg-amber-400/20 border border-amber-400/50 text-amber-300' : 'bg-[#0b1220] border border-slate-800 text-slate-300 hover:border-slate-700'}"
+                >
+                  $${amt / 1000}k
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center justify-between text-[11.5px]">
+              <label for="loan-term-input" class="font-semibold text-slate-300">Repayment Term (Max 30d)</label>
+              <span id="loan-term-readout" class="font-mono tabular-nums font-bold text-amber-300">${customLoanTerm} Days</span>
+            </div>
+            <input
+              type="range"
+              id="loan-term-input"
+              data-act="loan-set-term"
+              min="7"
+              max="30"
+              value="${customLoanTerm}"
+              class="w-full cursor-pointer"
+            />
+          </div>
+
+          ${eligibilityResult ? `
+            <div class="rounded-xl p-3.5 space-y-3 border ${eligibilityResult.eligible ? 'bg-emerald-500/10 border-emerald-500/35' : 'bg-rose-500/10 border-rose-500/35'}">
+              ${eligibilityResult.eligible ? `
+                <div class="text-[11px] font-extrabold uppercase tracking-wide text-emerald-400">
+                  Credit Committee: Approved
+                </div>
+                <div class="grid grid-cols-2 gap-2.5 text-[12px] font-mono tabular-nums">
                   <div>
-                    <div style="font-size:9px; font-weight:800; color:var(--mu); text-transform:uppercase;">${loan.lender}</div>
-                    <div style="font-size:14px; font-weight:900; color:var(--tx);">${loan.name}</div>
+                    <div class="text-[10px] text-slate-400 uppercase">Rate</div>
+                    <div class="font-bold text-slate-100">${eligibilityResult.apr}% APR</div>
                   </div>
-                  <div style="text-align:right;">
-                    <div style="font-size:14px; font-weight:900; color:var(--err); font-family:var(--font-mono);">${fmt(loan.balance || loan.remainingBalance)}</div>
-                    <div style="font-size:9px; color:var(--mu);">Balance</div>
+                  <div>
+                    <div class="text-[10px] text-slate-400 uppercase">Daily Service</div>
+                    <div class="font-bold text-slate-100">${fmt(eligibilityResult.dailyRate)}/d</div>
+                  </div>
+                  <div>
+                    <div class="text-[10px] text-slate-400 uppercase">Term</div>
+                    <div class="font-bold text-slate-100">${customLoanTerm} Days</div>
+                  </div>
+                  <div>
+                    <div class="text-[10px] text-slate-400 uppercase">Total Interest</div>
+                    <div class="font-bold text-amber-300">${fmt(eligibilityResult.totalInterest)}</div>
                   </div>
                 </div>
-
-                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; font-family:var(--font-mono); font-size:10px;">
-                  <div><span style="color:var(--mu);">LEFT:</span> <b style="color:var(--tx);">${Math.round(loan.daysRemaining)}D</b></div>
-                  <div><span style="color:var(--mu);">DAILY:</span> <b style="color:var(--tx);">${fmt(loan.dailyRate)}</b></div>
-                  <div><span style="color:var(--mu);">APR:</span> <b style="color:${loan.missedPayments > 0 ? 'var(--err)' : 'var(--tx)'};">${loan.apr.toFixed(1)}%</b></div>
-                  <div><span style="color:var(--mu);">PENALTY:</span> <b style="color:var(--err);">${loan.missedPayments}D</b></div>
+                <button
+                  type="button"
+                  data-act="finalize-loan-application"
+                  class="w-full min-h-[44px] px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-[12.5px] cursor-pointer transition-all"
+                >
+                  Sign &amp; Disburse ${fmt(customLoanPrincipal)}
+                </button>
+              ` : `
+                <div class="text-[11px] font-extrabold uppercase tracking-wide text-rose-400">
+                  Credit Committee: Denied
                 </div>
+                <div class="text-[12px] text-slate-200 leading-relaxed">${eligibilityResult.error}</div>
+              `}
+            </div>
+          ` : ''}
 
-                <div style="display:flex; gap:8px;">
-                  <button class="btn alt" style="flex:1; padding:6px; font-size:10px;" data-act="payoff-commercial-loan" data-loan-id="${loan.id}" data-amount="5000">PAY $5K</button>
-                  <button class="btn gold" style="flex:1; padding:6px; font-size:10px;" data-act="payoff-commercial-loan" data-loan-id="${loan.id}" data-amount="${loan.balance || loan.remainingBalance}">SETTLE</button>
-                </div>
-              </div>
-            `).join('')}
+          <button
+            type="button"
+            data-act="check-loan-eligibility"
+            class="w-full min-h-[44px] px-4 rounded-xl bg-[#0b1220] border border-slate-700 hover:border-amber-400/60 text-slate-100 font-bold text-[12.5px] cursor-pointer transition-all"
+          >
+            Check Eligibility &amp; Quote Terms
+          </button>
+
+          <p class="m-0 text-[11px] text-slate-400 leading-relaxed">
+            Missed daily loan payments increase penalty APR. Maturities past 30 days trigger collateral recovery.
+          </p>
+        </section>
+
+        <!-- Right: Active Commercial Facilities -->
+        <section class="rounded-2xl bg-[#11192b] border border-slate-800 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="m-0 text-[14px] font-extrabold text-slate-100">Active Credit Facilities</h3>
+            <span class="font-mono tabular-nums text-[12px] font-bold text-slate-400">${activeLoans.length} Active</span>
           </div>
-        </div>
 
+          ${activeLoans.length === 0 ? `
+            <div class="rounded-xl bg-[#0b1220] border border-dashed border-slate-800 py-8 px-4 text-center space-y-1.5">
+              <div class="text-[13px] font-bold text-slate-200">Debt-Free Balance Sheet</div>
+              <div class="text-[11.5px] text-slate-400">No active commercial credit facilities on file.</div>
+            </div>
+          ` : `
+            <div class="space-y-2.5">
+              ${activeLoans.map((loan: any) => {
+                const bal = loan.balance || loan.remainingBalance || 0;
+                const delinquent = loan.missedPayments > 0;
+                return `
+                  <div class="rounded-xl bg-[#0b1220] border ${delinquent ? 'border-rose-500/50' : 'border-slate-800'} p-3.5 space-y-3">
+                    <div class="flex items-start justify-between gap-2">
+                      <div class="min-w-0">
+                        <div class="text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">${loan.lender}</div>
+                        <div class="text-[14px] font-extrabold text-slate-100 truncate">${loan.name}</div>
+                      </div>
+                      <div class="text-right shrink-0">
+                        <div class="font-mono tabular-nums text-[14.5px] font-extrabold text-rose-400">${fmt(bal)}</div>
+                        <div class="text-[10.5px] text-slate-400">Balance</div>
+                      </div>
+                    </div>
+
+                    <div class="grid grid-cols-4 gap-2 pt-2 border-t border-slate-800/80 font-mono tabular-nums text-[11.5px]">
+                      <div>
+                        <div class="text-[10px] text-slate-400">Left</div>
+                        <div class="font-bold text-slate-100">${Math.round(loan.daysRemaining)}d</div>
+                      </div>
+                      <div>
+                        <div class="text-[10px] text-slate-400">Daily</div>
+                        <div class="font-bold text-slate-100">${fmt(loan.dailyRate)}</div>
+                      </div>
+                      <div>
+                        <div class="text-[10px] text-slate-400">APR</div>
+                        <div class="font-bold ${delinquent ? 'text-rose-400' : 'text-slate-100'}">${loan.apr.toFixed(1)}%</div>
+                      </div>
+                      <div>
+                        <div class="text-[10px] text-slate-400">Missed</div>
+                        <div class="font-bold ${delinquent ? 'text-rose-400' : 'text-slate-300'}">${loan.missedPayments}d</div>
+                      </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        data-act="payoff-commercial-loan"
+                        data-loan-id="${loan.id}"
+                        data-amount="5000"
+                        class="min-h-[40px] px-3 rounded-lg bg-[#141d31] border border-slate-700 hover:border-slate-600 text-slate-100 text-[12px] font-bold cursor-pointer transition-all"
+                      >
+                        Pay $5,000
+                      </button>
+                      <button
+                        type="button"
+                        data-act="payoff-commercial-loan"
+                        data-loan-id="${loan.id}"
+                        data-amount="${bal}"
+                        class="min-h-[40px] px-3 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[12px] font-extrabold cursor-pointer transition-all"
+                      >
+                        Settle Full
+                      </button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </section>
       </div>
     </div>
   `;

@@ -211,8 +211,8 @@ export const TRUCK_MODELS: Record<string, TruckModel> = {
   },
   'merc_eactros_600': {
     id: 'merc_eactros_600', brand: 'Mercedes-Benz', name: 'eActros 600 Electric', region: 'Europe', axle: '4x2',
-    engine: { name: 'Dual Electric Motors', cylinders: 0, displacement: 1.0, hp: 540, torque: 2400, fuelType: 'Electric' },
-    trans: '4-speed eGearbox', tankSize: 600, oilCapacity: 6, baseWeight: 11.8, maxGVW: 44, price: 245000,
+    engine: { name: 'Dual Electric Motors', cylinders: 0, displacement: 0, hp: 540, torque: 2400, fuelType: 'Electric' },
+    trans: '4-speed eGearbox', tankSize: 600, oilCapacity: 0, baseWeight: 11.8, maxGVW: 44, price: 245000,
     haul: ['curtain', 'box', 'container']
   },
   'merc_arocs_slt': {
@@ -287,8 +287,8 @@ export const TRUCK_MODELS: Record<string, TruckModel> = {
   },
   'man_etgx': {
     id: 'man_etgx', brand: 'MAN', name: 'eTGX Electric Long-Haul', region: 'Europe', axle: '4x2',
-    engine: { name: 'Central eMotor', cylinders: 0, displacement: 1.0, hp: 450, torque: 2500, fuelType: 'Electric' },
-    trans: '4-speed eGearbox', tankSize: 480, oilCapacity: 5, baseWeight: 11.2, maxGVW: 44, price: 235000,
+    engine: { name: 'Central eMotor', cylinders: 0, displacement: 0, hp: 450, torque: 2500, fuelType: 'Electric' },
+    trans: '4-speed eGearbox', tankSize: 480, oilCapacity: 0, baseWeight: 11.2, maxGVW: 44, price: 235000,
     haul: ['curtain', 'box', 'reefer', 'container']
   },
   'man_tgx_2024': {
@@ -409,8 +409,8 @@ export const TRUCK_MODELS: Record<string, TruckModel> = {
   },
   'kenworth_t680e': {
     id: 'kenworth_t680e', brand: 'Kenworth', name: 'T680E Electric Class 8', region: 'America', axle: '6x4',
-    engine: { name: 'Electric Powertrain', cylinders: 0, displacement: 1.0, hp: 536, torque: 2200, fuelType: 'Electric' },
-    trans: '2-speed eGearbox', tankSize: 400, oilCapacity: 4, baseWeight: 12.5, maxGVW: 44, price: 255000,
+    engine: { name: 'Electric Powertrain', cylinders: 0, displacement: 0, hp: 536, torque: 2200, fuelType: 'Electric' },
+    trans: '2-speed eGearbox', tankSize: 400, oilCapacity: 0, baseWeight: 12.5, maxGVW: 44, price: 255000,
     haul: ['box', 'reefer', 'container']
   },
   'kenworth_w990_sleeper': {
@@ -473,8 +473,8 @@ export const TRUCK_MODELS: Record<string, TruckModel> = {
   },
   'peterbilt_579_ev': {
     id: 'peterbilt_579_ev', brand: 'Peterbilt', name: '579EV Electric Tractor', region: 'America', axle: '6x4',
-    engine: { name: 'Electric Motor', cylinders: 0, displacement: 1.0, hp: 536, torque: 2200, fuelType: 'Electric' },
-    trans: 'Direct Drive', tankSize: 400, oilCapacity: 4, baseWeight: 12.8, maxGVW: 44, price: 248000,
+    engine: { name: 'Electric Motor', cylinders: 0, displacement: 0, hp: 536, torque: 2200, fuelType: 'Electric' },
+    trans: 'Direct Drive', tankSize: 400, oilCapacity: 0, baseWeight: 12.8, maxGVW: 44, price: 248000,
     haul: ['box', 'reefer', 'container']
   },
   'peterbilt_359': {
@@ -537,8 +537,8 @@ export const TRUCK_MODELS: Record<string, TruckModel> = {
   },
   'fl_ecascadia': {
     id: 'fl_ecascadia', brand: 'Freightliner', name: 'eCascadia Electric', region: 'America', axle: '6x4',
-    engine: { name: 'Detroit ePowertrain', cylinders: 0, displacement: 1.0, hp: 470, torque: 3000, fuelType: 'Electric' },
-    trans: 'Direct Drive eAxle', tankSize: 438, oilCapacity: 4, baseWeight: 12.5, maxGVW: 44, price: 238000,
+    engine: { name: 'Detroit ePowertrain', cylinders: 0, displacement: 0, hp: 470, torque: 3000, fuelType: 'Electric' },
+    trans: 'Direct Drive eAxle', tankSize: 438, oilCapacity: 0, baseWeight: 12.5, maxGVW: 44, price: 238000,
     haul: ['box', 'reefer', 'container']
   },
   'fl_cascadia_day': {

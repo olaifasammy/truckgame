@@ -26,16 +26,6 @@ export function getCityBuildings(companyName: string): CityBuilding3D[] {
       hasNotification: true,
     },
     {
-      id: 'CITY_HALL',
-      name: 'Town Hall',
-      district: 'Civic Square · VIP Bids',
-      description: 'VIP freight auctions, municipal operating permits, and driver licensing.',
-      nx: 0.343,
-      nz: 0.342,
-      pinColor: '#3b82f6',
-      targetTab: 'townhall',
-    },
-    {
       id: 'GOVERNMENT',
       name: 'Gov. Transport Dept',
       district: 'North Civic Block',
@@ -47,8 +37,8 @@ export function getCityBuildings(companyName: string): CityBuilding3D[] {
     },
     {
       id: 'BANK',
-      name: 'Metro Bank',
-      district: 'Financial Plaza',
+      name: 'Account Office',
+      district: 'Accounting & Treasury',
       description: 'Fleet expansion loans, credit lines, insurance, and commercial accounts.',
       nx: 0.644,
       nz: 0.500,

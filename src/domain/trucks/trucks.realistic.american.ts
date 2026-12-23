@@ -123,10 +123,21 @@ ${svgHead(vbW, moving)}
   ${groundShadow(u, 16, vbW - 18, wheelList)}
   ${hasTrailer ? renderRealisticTrailer(trailerType!, u, P, 414, moving, !!opts.hasCargo, kingpinX, R) : ''}
 
-  <rect x="64" y="196" width="${hasTrailer ? 456 : 466}" height="10" fill="#12161c"/>
-  <!-- Under-floor Megawatt Battery Pack & Flush Aero Side Skirts -->
-  <rect x="150" y="180" width="218" height="34" rx="6" fill="url(#${u}cab)" stroke="${P.cabEdge}" stroke-opacity="0.45"/>
-  <path d="M188,187 L176,200 L184,200 L179,210 L195,195 L186,195 Z" fill="#3ddc97"/>
+  <rect x="64" y="196" width="${hasTrailer ? 456 : 466}" height="14" fill="#12161c"/>
+  <!-- Enclosed under-floor belly pan & rear axle housing apron -->
+  <rect x="138" y="186" width="${d0 - 172}" height="35" rx="2" fill="#0c1016"/>
+  <rect x="${d0 - 20}" y="192" width="${dn - d0 + 58}" height="18" fill="#0c1016"/>
+  <!-- Front steer arch rear lower mudguard -->
+  <rect x="140" y="196" width="8" height="29" rx="1.5" fill="#0f1318" stroke="#333b45" stroke-width="0.9"/>
+  <!-- Under-floor Megawatt Battery Pack & Continuous Flush Aero Side Skirts -->
+  <rect x="142" y="176" width="${d0 - 178}" height="47" rx="5" fill="url(#${u}cab)" stroke="${P.cabEdge}" stroke-opacity="0.52" stroke-width="1.1"/>
+  <rect x="146" y="179" width="${d0 - 186}" height="3.5" fill="#fff" opacity="0.2"/>
+  <line x1="256" y1="180" x2="256" y2="215" stroke="#090d12" stroke-opacity="0.55" stroke-width="1.2"/>
+  <rect x="143" y="214" width="${d0 - 180}" height="2.4" rx="1" fill="url(#${u}chrome)"/>
+  <rect x="142" y="217" width="${d0 - 178}" height="7.5" rx="2" fill="#0c0f14" stroke="#262d36" stroke-width="0.8"/>
+  <circle cx="164" cy="221" r="1.8" fill="#ffa21a"/>
+  <circle cx="${d0 - 54}" cy="221" r="1.8" fill="#ffa21a"/>
+  <path d="M196,191 L184,203 L192,203 L187,212 L203,197 L194,197 Z" fill="#3ddc97"/>
   <rect x="${d0 - 30}" y="172" width="${dn - d0 + 60}" height="8" rx="2" fill="#272d35"/>
   <path d="M${kingpinX - 18},173 L${kingpinX - 10},166 L${kingpinX + 10},166 L${kingpinX + 18},173 Z" fill="#161b22" stroke="#64748b"/>
   ${axleGroup(u, driveX, moving, { color: P.cabDark, kind: 'drive' })}
@@ -148,9 +159,10 @@ ${svgHead(vbW, moving)}
   </g>
   <use href="#${u}tswin" fill="none" stroke="#0a0f14" stroke-width="2.2"/>
 
-  <!-- Flush LED Headlight Blade + Aero Camera Arm -->
+  <!-- Flush LED Headlight Blade + Deep Aero Nose Chin Spoiler + Camera Arm -->
   <path d="M21,158 L46,144 L48,150 L22,163 Z" fill="#f8fafc" stroke="#38bdf8" stroke-width="0.9"/>
-  <rect x="24" y="192" width="28" height="14" rx="5" fill="url(#${u}cab)" stroke="${P.cabEdge}" stroke-opacity="0.5"/>
+  <path d="M20,192 L67,192 L67,221 Q67,223 62,223 L26,223 Q20,223 20,217 Z" fill="url(#${u}cab)" stroke="${P.cabEdge}" stroke-opacity="0.55"/>
+  <rect x="21" y="216" width="46" height="6.5" rx="2" fill="#0c0f14" stroke="#262d36" stroke-width="0.8"/>
   <rect x="132" y="106" width="16" height="4" rx="2" fill="#0f172a" stroke="#475569"/>
   <text x="262" y="180" font-family="Arial, sans-serif" font-weight="800" font-size="9" fill="${bc}" letter-spacing="1.2">SEMI EV</text>
   ${spinWheel(u, 105, moving, 219, 'steer')}
@@ -224,11 +236,15 @@ export function getRealisticAmericanSvg(
 
   const bumper =
     s.bumper === 'steel'
-      ? `<rect x="${fx - 14}" y="186" width="36" height="24" rx="3" fill="#1f242b" stroke="#5b636d" stroke-width="1"/>
-         <rect x="${fx - 14}" y="186" width="36" height="3.5" fill="#7c8791"/><circle cx="${fx - 4}" cy="203" r="2.4" fill="#9aa3ad"/>`
+      ? `<rect x="${fx - 14}" y="186" width="${Math.max(40, 67 - (fx - 14))}" height="28" rx="3" fill="#1f242b" stroke="#5b636d" stroke-width="1"/>
+         <rect x="${fx - 14}" y="186" width="${Math.max(40, 67 - (fx - 14))}" height="3.5" fill="#7c8791"/>
+         <rect x="${fx - 12}" y="211" width="${Math.max(36, 65 - (fx - 12))}" height="7" rx="2" fill="#101419" stroke="#3f4752" stroke-width="0.8"/>
+         <circle cx="${fx - 4}" cy="203" r="2.4" fill="#9aa3ad"/>`
       : s.bumper === 'aero'
-        ? `<rect x="${fx - 10}" y="194" width="30" height="14" rx="6" fill="url(#${u}cab)" stroke="${P.cabEdge}" stroke-opacity=".55"/>`
-        : `<rect x="${fx - 12}" y="195" width="29" height="14" rx="3" fill="url(#${u}chrome)" stroke="#334155" stroke-width="0.7"/>`;
+        ? `<path d="M${fx - 10},192 L67,192 L67,221 L${fx - 4},221 Q${fx - 10},221 ${fx - 10},215 Z" fill="url(#${u}cab)" stroke="${P.cabEdge}" stroke-opacity=".58"/>
+           <rect x="${fx - 9}" y="215" width="${Math.max(30, 76 - fx)}" height="6.5" rx="2" fill="#0c0f14" stroke="#262d36" stroke-width="0.8"/>`
+        : `<rect x="${fx - 12}" y="195" width="${Math.max(34, 67 - (fx - 12))}" height="17" rx="3" fill="url(#${u}chrome)" stroke="#334155" stroke-width="0.7"/>
+           <rect x="${fx - 11}" y="210" width="${Math.max(32, 65 - (fx - 11))}" height="8" rx="2" fill="#101419" stroke="#363e49" stroke-width="0.8"/>`;
 
   const louvres =
     s.hood === 'aero'
@@ -288,23 +304,44 @@ ${svgHead(vbW, moving)}
   ${groundShadow(u, 16, vbW - 18, wheelList)}
   ${hasTrailer ? renderRealisticTrailer(trailerType!, u, P, 414, moving, !!opts.hasCargo, kingpinX, R) : ''}
 
-  <!-- CHASSIS & FIFTH WHEEL -->
-  <rect x="60" y="196" width="${hasTrailer ? 470 : 476}" height="10" fill="#12161c"/>
+  <!-- CHASSIS, UNDERBODY BELLY PAN & FIFTH WHEEL -->
+  <rect x="60" y="196" width="${hasTrailer ? 470 : 476}" height="14" fill="#12161c"/>
   <rect x="60" y="196" width="${hasTrailer ? 470 : 476}" height="2" fill="#3a414b"/>
-  ${tank}
+  <!-- Continuous dark structural belly pan eliminating exposed skeleton gaps between steer and drive wheels -->
+  <rect x="138" y="188" width="${d0 - 170}" height="32" rx="2" fill="#0c1016"/>
+  <rect x="${d0 - 20}" y="192" width="${dn - d0 + 58}" height="18" fill="#0c1016"/>
+  <!-- Rear steer mudguard apron sealing wheel well to side skirt -->
+  <rect x="140" y="196" width="8" height="29" rx="1.5" fill="#0f1318" stroke="#333b45" stroke-width="0.9"/>
 
-  <!-- Aero Side Fairing Panel -->
-  <rect x="194" y="190" width="78" height="23" rx="4" fill="url(#${u}cab)" stroke="${P.cabEdge}" stroke-opacity="0.7" stroke-width="1.1"/>
-  <rect x="198" y="193" width="70" height="3" fill="#fff" opacity="0.28"/>
-  <rect x="198" y="210" width="70" height="2" fill="url(#${u}chrome)"/>
-
-  ${s.electric ? '' : `<rect x="154" y="198" width="38" height="22" rx="3" fill="#1c2026" stroke="#3a4049"/><rect x="154" y="198" width="38" height="3" fill="#fff" opacity=".12"/><path d="M166 198V220M180 198V220" stroke="#0b0c0e" stroke-width="3"/>`}
-  <rect x="280" y="188" width="46" height="26" rx="3" fill="#232830" stroke="#4b525a"/>
-  <rect x="280" y="188" width="46" height="3" fill="#fff" opacity=".14"/><rect x="296" y="198" width="14" height="4" rx="2" fill="url(#${u}chrome)"/>
-
-  <!-- DEF / Air reservoirs (shortened for 8x4 tridem clearance at d0=402) -->
-  <rect x="334" y="196" width="${is8x4 ? 26 : 44}" height="11" rx="5.5" fill="url(#${u}chromeH)"/>
-  <rect x="334" y="209" width="${is8x4 ? 26 : 44}" height="9" rx="4.5" fill="url(#${u}chromeH)" opacity=".85"/>
+  ${s.fairing || s.electric || s.hood === 'aero'
+    ? `
+    <!-- Continuous Full-Depth Aero Side Chassis Fairing Skirt -->
+    <rect x="142" y="186" width="${d0 - 178}" height="37" rx="4" fill="url(#${u}cab)" stroke="${P.cabEdge}" stroke-opacity="0.68" stroke-width="1.1"/>
+    <rect x="146" y="189" width="${d0 - 186}" height="3" fill="#fff" opacity="0.22"/>
+    <line x1="196" y1="189" x2="196" y2="215" stroke="#090d12" stroke-opacity="0.58" stroke-width="1.2"/>
+    <line x1="274" y1="189" x2="274" y2="215" stroke="#090d12" stroke-opacity="0.58" stroke-width="1.2"/>
+    <rect x="144" y="213" width="${d0 - 182}" height="2.4" rx="1" fill="url(#${u}chrome)"/>
+    <rect x="143" y="216" width="${d0 - 180}" height="7.5" rx="2" fill="#0c0f14" stroke="#262d36" stroke-width="0.8"/>
+    <circle cx="168" cy="220" r="1.7" fill="#ffa21a"/>
+    <circle cx="242" cy="220" r="1.7" fill="#ffa21a"/>
+    <circle cx="${d0 - 52}" cy="220" r="1.7" fill="#ffa21a"/>
+    ${s.electric
+      ? `<rect x="214" y="194" width="42" height="17" rx="3" fill="#0f172a" stroke="#3ddc97" stroke-width="0.85"/>
+         <path d="M237,196 L229,203 L235,203 L232,209 L242,200 L236,200 Z" fill="#3ddc97"/>`
+      : `<rect x="156" y="195" width="32" height="4" rx="1" fill="#181e26" stroke="#3f4752" stroke-width="0.6"/>
+         <rect x="156" y="203" width="32" height="4" rx="1" fill="#181e26" stroke="#3f4752" stroke-width="0.6"/>`}`
+    : `
+    <!-- Classic Enclosed Under-Cab Step Box, Skirted Tank Cradle & Side Locker -->
+    <rect x="144" y="192" width="50" height="29" rx="3" fill="#1a1f26" stroke="#3e4652" stroke-width="1"/>
+    <rect x="148" y="196" width="42" height="4" rx="1" fill="url(#${u}chrome)"/>
+    <rect x="148" y="205" width="42" height="4" rx="1" fill="url(#${u}chrome)"/>
+    <rect x="195" y="213" width="76" height="9" rx="2" fill="#0d1117" stroke="#2c333d" stroke-width="0.8"/>
+    ${tank}
+    <rect x="272" y="188" width="${d0 - 308}" height="32" rx="3" fill="#1b2027" stroke="#47515e" stroke-width="0.9"/>
+    <rect x="276" y="191" width="${Math.max(20, d0 - 316)}" height="3" fill="#fff" opacity=".12"/>
+    <rect x="274" y="214" width="${Math.max(24, d0 - 312)}" height="7" rx="2" fill="#0c0f14" stroke="#262d36" stroke-width="0.8"/>
+    <rect x="296" y="198" width="14" height="4" rx="2" fill="url(#${u}chrome)"/>
+    <circle cx="${d0 - 52}" cy="218" r="1.6" fill="#ffa21a"/>`}
 
   <!-- Fifth-wheel slide plate + locking saddle jaws centered at kingpinX -->
   <rect x="${d0 - 30}" y="172" width="${dn - d0 + 60}" height="8" rx="2" fill="#272d35"/>

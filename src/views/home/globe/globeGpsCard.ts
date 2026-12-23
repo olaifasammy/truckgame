@@ -73,6 +73,12 @@ export function getGpsStateMeta(
         color: isEv ? '#38bdf8' : '#facc15',
         shortNote: isEv ? 'MCS fast charging stop' : 'Highway plaza fueling stop',
       };
+    case 'customs_hold':
+      return {
+        label: 'BORDER HOLD',
+        color: '#f97316',
+        shortNote: 'Detained at customs frontier (Missing Border Pass)',
+      };
     default:
       return {
         label: isDh ? 'DEADHEAD' : 'IN TRANSIT',
@@ -82,10 +88,11 @@ export function getGpsStateMeta(
   }
 }
 
-export function renderGlobeGpsCard(S: any, truckId: number): string {
+export function renderGlobeGpsCard(S: any, truckId: number, overlapTruckIds: number[] = []): string {
   const activeArr = Array.isArray(S?.active) ? S.active : [];
+  const fleetArr = Array.isArray(S?.fleet) ? S.fleet : [];
   const job = activeArr.find((a: any) => Number(a?.truck ?? a?.truckId) === truckId);
-  const truck = (Array.isArray(S?.fleet) ? S.fleet : []).find((t: any) => Number(t?.id) === truckId);
+  const truck = fleetArr.find((t: any) => Number(t?.id) === truckId);
   if (!job || !truck) return '';
 
   const driver = (Array.isArray(S?.drivers) ? S.drivers : []).find(
@@ -109,12 +116,58 @@ export function renderGlobeGpsCard(S: any, truckId: number): string {
   const etaText = dur(Math.max(0, (job.end || now) - now));
   const pct = Math.max(0, Math.min(100, telem.pctCompleted));
 
+  const validOverlap = overlapTruckIds.filter((id) =>
+    activeArr.some((a: any) => Number(a?.truck ?? a?.truckId) === id)
+  );
+  const hasOverlap = validOverlap.length > 1;
+  const curIdx = Math.max(0, validOverlap.indexOf(truckId));
+  const prevId = hasOverlap ? validOverlap[(curIdx - 1 + validOverlap.length) % validOverlap.length] : null;
+  const nextId = hasOverlap ? validOverlap[(curIdx + 1) % validOverlap.length] : null;
+
+  const overlapBarHtml = hasOverlap
+    ? `
+      <div style="display:flex; align-items:center; gap:6px; padding:6px 10px; background:rgba(15,23,42,0.92); border-bottom:1px solid rgba(56,189,248,0.22);">
+        <span style="font-size:9px; font-weight:800; color:#38bdf8; font-family:var(--font-mono); white-space:nowrap; flex-shrink:0;">
+          ${curIdx + 1}/${validOverlap.length}
+        </span>
+        <div style="display:flex; align-items:center; gap:4px; overflow-x:auto; flex:1; min-width:0; scrollbar-width:none;">
+          ${validOverlap
+            .map((oid) => {
+              const oTruck = fleetArr.find((t: any) => Number(t?.id) === oid);
+              const oJob = activeArr.find((a: any) => Number(a?.truck ?? a?.truckId) === oid);
+              const oModel = oTruck ? TRUCK_MODELS[oTruck.modelId] : null;
+              const oIsEv = oModel ? isElectricTruckModel(oModel) : false;
+              const oIsDh = Boolean(oJob?.isDeadhead);
+              const oDotColor = oIsDh ? '#93c5fd' : oIsEv ? '#10b981' : '#f97316';
+              const oCode = oTruck ? getTruckCode(oTruck) : `#${oid}`;
+              const isCur = oid === truckId;
+              return `
+                <button
+                  type="button"
+                  data-act="selectGlobeTruckFromCluster"
+                  data-id="${oid}"
+                  style="display:inline-flex; align-items:center; gap:4px; padding:3px 7px; border-radius:6px; font-size:9.5px; font-weight:800; font-family:var(--font-mono); white-space:nowrap; flex-shrink:0; cursor:pointer; border:1px solid ${isCur ? '#38bdf8' : 'rgba(71,85,105,0.45)'}; background:${isCur ? 'rgba(56,189,248,0.22)' : 'rgba(30,41,59,0.75)'}; color:${isCur ? '#f8fafc' : '#cbd5e1'};"
+                >
+                  <span style="width:6px; height:6px; border-radius:50%; background:${oDotColor}; flex-shrink:0;"></span>
+                  ${esc(oCode)}
+                </button>`;
+            })
+            .join('')}
+        </div>
+        <div style="display:flex; align-items:center; gap:3px; flex-shrink:0;">
+          <button type="button" data-act="selectGlobeTruckFromCluster" data-id="${prevId}" aria-label="Previous overlapping truck" style="width:24px; height:24px; border-radius:6px; border:1px solid rgba(71,85,105,0.5); background:rgba(30,41,59,0.9); color:#e2e8f0; font-size:13px; line-height:1; display:grid; place-items:center; cursor:pointer;">&lsaquo;</button>
+          <button type="button" data-act="selectGlobeTruckFromCluster" data-id="${nextId}" aria-label="Next overlapping truck" style="width:24px; height:24px; border-radius:6px; border:1px solid rgba(71,85,105,0.5); background:rgba(30,41,59,0.9); color:#e2e8f0; font-size:13px; line-height:1; display:grid; place-items:center; cursor:pointer;">&rsaquo;</button>
+        </div>
+      </div>`
+    : '';
+
   return `
     <div
       role="dialog"
       aria-label="Live Truck GPS"
       style="position:fixed; left:50%; transform:translateX(-50%); bottom:calc(10px + env(safe-area-inset-bottom)); width:calc(100% - 20px); max-width:420px; z-index:48; background:rgba(8,15,29,0.96); border:1px solid rgba(56,189,248,0.36); border-radius:14px; box-shadow:0 12px 32px rgba(0,0,0,0.68); overflow:hidden;"
     >
+      ${overlapBarHtml}
       <!-- Top Row: Live Status + Truck ID / Name + Dismiss -->
       <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:9px 10px 7px 12px; border-bottom:1px solid rgba(30,41,59,0.9);">
         <div style="min-width:0; flex:1;">

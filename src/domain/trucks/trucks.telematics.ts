@@ -23,6 +23,7 @@ export type DrivingState =
   | 'braking'        // Service brakes & engine retarder active
   | 'resting'        // Driver mandatory HOS rest
   | 'refueling'      // Highway diesel travel plaza refueling
+  | 'customs_hold'   // Customs checkpoint border hold (missing operating authority)
   | 'unloading';     // Docked at consignee warehouse, unloading pallets
 
 export interface TelematicsSnapshot {
@@ -260,6 +261,13 @@ export function getTruckTelematics(
       stateBadgeColor = '#eab308';
       stateIcon = '⛽';
     }
+  } else if (stage === 'customs_hold') {
+    state = 'customs_hold';
+    phase = 'Border Customs Checkpoint';
+    stateLabel = 'CUSTOMS BORDER HOLD';
+    stateDescription = a.borderHoldReason || 'Detained at international border checkpoint due to missing cross-border operating authority.';
+    stateBadgeColor = '#f97316';
+    stateIcon = '🛂';
   } else {
     const m = moveLabel[a.mode] || moveLabel.cruising;
     state = m[0];
@@ -279,7 +287,7 @@ export function getTruckTelematics(
   // Cruise throttle breathes a little (display only)
   if (state === 'cruising') throttlePct = clamp(throttlePct + Math.round(Math.sin(nowMs / 900) * 2), 0, 100);
 
-  const engineOn = stage !== 'resting' && stage !== 'refueling';
+  const engineOn = stage !== 'resting' && stage !== 'refueling' && stage !== 'customs_hold';
   const dt = drivetrain(speedKmh, model.topSpeed || 120, totalGears, throttlePct, engineOn);
   const engineRpm = stage === 'loading' || stage === 'unloading' || stage === 'done' ? 650 : dt.rpm;
 
@@ -306,7 +314,7 @@ export function getTruckTelematics(
   const distDone = Math.min(distTotal, (a.dhTravelled || 0) + (a.kmTravelled || 0));
   const pctCompleted = parseFloat(clamp((distDone / distTotal) * 100, 0, 100).toFixed(1));
 
-  const roadSurface = (stage === 'loading' || stage === 'unloading' || stage === 'resting' || stage === 'refueling')
+  const roadSurface = (stage === 'loading' || stage === 'unloading' || stage === 'resting' || stage === 'refueling' || stage === 'customs_hold')
     ? 'Terminal / Plaza Concrete'
     : env.roadSurface
       ? env.roadSurface
@@ -375,6 +383,7 @@ export function getDrivingStateBadge(state: DrivingState, compact: boolean = fal
     refueling: isElectric
       ? { label: 'CHARGING', icon: '⚡', bg: 'rgba(56,189,248,0.15)', border: 'rgba(56,189,248,0.4)', text: '#38bdf8' }
       : { label: 'REFUELING', icon: '⛽', bg: 'rgba(234,179,8,0.15)', border: 'rgba(234,179,8,0.4)', text: '#fbbf24' },
+    customs_hold: { label: 'BORDER HOLD', icon: '🛂', bg: 'rgba(249,115,22,0.15)', border: 'rgba(249,115,22,0.4)', text: '#fb923c' },
     unloading: { label: 'UNLOADING', icon: '🏁', bg: 'rgba(56,189,248,0.15)', border: 'rgba(56,189,248,0.4)', text: '#38bdf8' }
   };
 

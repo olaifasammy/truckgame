@@ -5,12 +5,21 @@
 
 import {
   CAMPUS_RIGHT,
+  CITY_AVE_NORTH_Y,
+  CITY_AVE_SOUTH_Y,
+  CITY_FRONTAGE_X,
+  DOCK_APRON_RECT,
   DOCK_STOP_X,
+  DOCK_WAREHOUSE_RECT,
   GATE_IN_Y,
   GATE_OUT_Y,
   H_HAUL_LANES,
   HW_CENTER_X,
   HW_WIDTH,
+  ISLAND_BOTTOM,
+  ISLAND_LEFT,
+  ISLAND_RIGHT,
+  ISLAND_TOP,
   RING_RIGHT,
   V_HAUL_LANES,
   WORLD_H,
@@ -142,6 +151,15 @@ interface YardSpotterAgent {
   braking: boolean;
 }
 
+interface UrbanVehicleAgent {
+  road: 'north_ave' | 'south_ave' | 'frontage';
+  dir: 1 | -1;
+  pos: number; // x for horizontal avenues, y for vertical frontage street
+  speed: number;
+  kind: 'sedan' | 'pickup' | 'van';
+  color: string;
+}
+
 const HW_MIN_Y = -460;
 const HW_MAX_Y = WORLD_H + 460;
 const HW_SPAN = HW_MAX_Y - HW_MIN_Y;
@@ -180,12 +198,13 @@ function buildInboundToDockWaypoints(dockY: number): Waypoint[] {
   const spineSouthX = V_HAUL_LANES[1] - LANE_OFF;
   const eastSouthX = RING_RIGHT - LANE_OFF;
   const inboundWestY = H_HAUL_LANES[1] - LANE_OFF;
+  const pullOutX = DOCK_APRON_RECT.x + DOCK_APRON_RECT.w - 18;
   return [
     { x: eastSouthX, y: GATE_IN_Y, speed: 10.5, pauseSec: 2.0 }, // Stop briefly at Inbound Security Gate / Scale
     { x: eastSouthX, y: inboundWestY, speed: 13.0 },
     { x: spineSouthX, y: inboundWestY, speed: 12.5 },
     { x: spineSouthX, y: dockY, speed: 11.5 },
-    { x: 266, y: dockY, speed: 8.5 }, // Pull nose-east on apron to line up straight with dock door
+    { x: pullOutX, y: dockY, speed: 8.5 }, // Pull nose-east on apron to line up straight with dock door
     { x: DOCK_STOP_X, y: dockY, speed: 5.2, reverse: true, pauseSec: 6.5, isDockLoad: true },
   ];
 }
@@ -219,8 +238,9 @@ export interface CityTrafficController {
     dockBays: ReadonlyArray<YardStall>,
     reservedPlayerDockIndices: ReadonlySet<number>
   ) => void;
-  drawInternal: (c: CanvasRenderingContext2D, now: number) => void;
-  drawHighway: (c: CanvasRenderingContext2D, now: number) => void;
+  drawInternal: (c: CanvasRenderingContext2D, now: number, headlightBeam?: number) => void;
+  drawHighway: (c: CanvasRenderingContext2D, now: number, headlightBeam?: number) => void;
+  drawUrban: (c: CanvasRenderingContext2D, now: number, headlightBeam?: number) => void;
   launchPlayerDeparture: (req: PlayerDepartureRequest, dockBays: ReadonlyArray<YardStall>) => void;
   isPlayerDeparting: (truckId: number) => boolean;
   getOccupiedAmbientDockIndices: () => Set<number>;
@@ -259,6 +279,24 @@ export function createCityTrafficController(): CityTrafficController {
   const spotters: YardSpotterAgent[] = [
     { x: V_HAUL_LANES[0] + LANE_OFF, y: 820, dir: 'N', speed: 10.5, baseSpeed: 10.5, cabColor: '#f97316', braking: false },
     { x: V_HAUL_LANES[0] - LANE_OFF, y: 520, dir: 'S', speed: 10.0, baseSpeed: 10.0, cabColor: '#f97316', braking: false },
+  ];
+
+  // Surrounding urban city sedans, pickups, & delivery vans along avenues & overpass bridges
+  const urbanAgents: UrbanVehicleAgent[] = [
+    { road: 'north_ave', dir: 1, pos: 180, speed: 24, kind: 'sedan', color: '#e2e8f0' },
+    { road: 'north_ave', dir: 1, pos: 540, speed: 22, kind: 'van', color: '#f8fafc' },
+    { road: 'north_ave', dir: -1, pos: 880, speed: 25, kind: 'pickup', color: '#0284c7' },
+    { road: 'north_ave', dir: -1, pos: 380, speed: 23, kind: 'sedan', color: '#334155' },
+    { road: 'south_ave', dir: 1, pos: 240, speed: 24, kind: 'pickup', color: '#f59e0b' },
+    { road: 'south_ave', dir: 1, pos: 710, speed: 21, kind: 'van', color: '#cbd5e1' },
+    { road: 'south_ave', dir: -1, pos: 900, speed: 25, kind: 'sedan', color: '#f1f5f9' },
+    { road: 'south_ave', dir: -1, pos: 460, speed: 23, kind: 'sedan', color: '#38bdf8' },
+    { road: 'frontage', dir: 1, pos: 180, speed: 22, kind: 'van', color: '#f8fafc' },
+    { road: 'frontage', dir: 1, pos: 640, speed: 24, kind: 'sedan', color: '#0f172a' },
+    { road: 'frontage', dir: 1, pos: 1080, speed: 23, kind: 'pickup', color: '#10b981' },
+    { road: 'frontage', dir: -1, pos: 1320, speed: 25, kind: 'sedan', color: '#e2e8f0' },
+    { road: 'frontage', dir: -1, pos: 860, speed: 22, kind: 'van', color: '#38bdf8' },
+    { road: 'frontage', dir: -1, pos: 400, speed: 24, kind: 'pickup', color: '#ef4444' },
   ];
 
   const yardTrips: YardTripAgent[] = [];
@@ -518,7 +556,7 @@ export function createCityTrafficController(): CityTrafficController {
 
   function tickSpotters(dt: number) {
     for (const sp of spotters) {
-      const targetY = sp.dir === 'N' ? 320 : 1200;
+      const targetY = sp.dir === 'N' ? 310 : 1180;
       let blocked = false;
       for (const tr of yardTrips) {
         if (Math.abs(tr.x - sp.x) < 16) {
@@ -538,6 +576,24 @@ export function createCityTrafficController(): CityTrafficController {
     }
   }
 
+  function tickUrban(dt: number) {
+    const hMin = ISLAND_LEFT + 40;
+    const hMax = ISLAND_RIGHT - 24;
+    const vMin = ISLAND_TOP + 32;
+    const vMax = ISLAND_BOTTOM - 32;
+
+    for (const ua of urbanAgents) {
+      ua.pos += ua.dir * ua.speed * dt;
+      if (ua.road === 'frontage') {
+        if (ua.dir > 0 && ua.pos > vMax) ua.pos = vMin;
+        if (ua.dir < 0 && ua.pos < vMin) ua.pos = vMax;
+      } else {
+        if (ua.dir > 0 && ua.pos > hMax) ua.pos = hMin;
+        if (ua.dir < 0 && ua.pos < hMin) ua.pos = hMax;
+      }
+    }
+  }
+
   function tick(
     dt: number,
     _now: number,
@@ -549,9 +605,10 @@ export function createCityTrafficController(): CityTrafficController {
     tickHighway(dt);
     tickYardTrips(dt);
     tickSpotters(dt);
+    tickUrban(dt);
   }
 
-  function drawInternal(c: CanvasRenderingContext2D, now: number) {
+  function drawInternal(c: CanvasRenderingContext2D, now: number, headlightBeam = 0) {
     const blink = Math.floor(now / 260) % 2 === 0;
 
     for (const sp of spotters) {
@@ -559,6 +616,7 @@ export function createCityTrafficController(): CityTrafficController {
       drawArticulatedVehicle(c, sp.x, sp.y, ang, ang, 'spotter', sp.cabColor, {
         braking: sp.braking,
         showHeadlights: true,
+        headlightBeam,
       });
     }
 
@@ -569,23 +627,25 @@ export function createCityTrafficController(): CityTrafficController {
         braking: t.braking,
         blink,
         showHeadlights: true,
+        headlightBeam,
       });
 
       // Live dock door loading progress bar for ambient trucks loading at a dock door
       const wp = t.waypoints[t.wpIdx];
       if (wp && wp.isDockLoad && t.pauseTimer > 0 && t.loadTotalSec > 0) {
         const prog = Math.max(0, Math.min(1, 1 - t.pauseTimer / t.loadTotalSec));
+        const barX = DOCK_WAREHOUSE_RECT.x + DOCK_WAREHOUSE_RECT.w - 6;
         c.save();
         c.fillStyle = 'rgba(15, 23, 42, 0.88)';
-        c.fillRect(194, t.y - 7, 4, 14);
+        c.fillRect(barX, t.y - 7, 4, 14);
         c.fillStyle = prog > 0.8 ? '#22c55e' : '#f59e0b';
-        c.fillRect(194.5, t.y - 6 + 12 * (1 - prog), 3, 12 * prog);
+        c.fillRect(barX + 0.5, t.y - 6 + 12 * (1 - prog), 3, 12 * prog);
         c.restore();
       }
     }
   }
 
-  function drawHighway(c: CanvasRenderingContext2D, _now: number) {
+  function drawHighway(c: CanvasRenderingContext2D, _now: number, headlightBeam = 0) {
     for (const ag of highwayAgents) {
       const x = highwayLaneX(ag.dir, ag.lane);
       const ang = ag.dir === 'N' ? -Math.PI / 2 : Math.PI / 2;
@@ -593,6 +653,29 @@ export function createCityTrafficController(): CityTrafficController {
         trailerColor: ag.trailerColor,
         braking: ag.braking,
         showHeadlights: true,
+        headlightBeam,
+      });
+    }
+  }
+
+  function drawUrban(c: CanvasRenderingContext2D, _now: number, headlightBeam = 0) {
+    for (const ua of urbanAgents) {
+      let x = 0;
+      let y = 0;
+      let ang = 0;
+      if (ua.road === 'frontage') {
+        x = ua.dir > 0 ? CITY_FRONTAGE_X - 5.2 : CITY_FRONTAGE_X + 5.2;
+        y = ua.pos;
+        ang = ua.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+      } else {
+        const baseY = ua.road === 'north_ave' ? CITY_AVE_NORTH_Y : CITY_AVE_SOUTH_Y;
+        x = ua.pos;
+        y = ua.dir > 0 ? baseY + 5.5 : baseY - 5.5;
+        ang = ua.dir > 0 ? 0 : Math.PI;
+      }
+      drawArticulatedVehicle(c, x, y, ang, ang, ua.kind, ua.color, {
+        showHeadlights: true,
+        headlightBeam: headlightBeam * 0.7,
       });
     }
   }
@@ -613,6 +696,7 @@ export function createCityTrafficController(): CityTrafficController {
     tick,
     drawInternal,
     drawHighway,
+    drawUrban,
     launchPlayerDeparture,
     isPlayerDeparting,
     getOccupiedAmbientDockIndices,

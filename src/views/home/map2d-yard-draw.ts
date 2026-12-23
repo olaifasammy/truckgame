@@ -2,7 +2,7 @@
 // maintenance bay staging, drop-and-hook trailer yard, and overflow annex signage
 // for the 2D Logistics Headquarters Compound.
 
-import { FLEET_LOT_RECT, YardStall } from './map2d-city-data';
+import { DOCK_WAREHOUSE_RECT, FLEET_LOT_RECT, YardStall } from './map2d-city-data';
 import {
   drawArticulatedVehicle,
   drawTopDownTractor,
@@ -32,6 +32,8 @@ export interface YardSnapshot {
   trailerTypes: string[];
   fuelRatio: number; // 0..1
   trucks: YardTruckRecord[];
+  simulationDay?: number;
+  lastAccountingDayTimestamp?: number;
 }
 
 export const DEFAULT_YARD_SNAPSHOT: YardSnapshot = {
@@ -154,7 +156,8 @@ export function drawLiveYardStaging(
   serviceBays: ReadonlyArray<YardStall>,
   showroomStalls: ReadonlyArray<YardStall>,
   playerDockMap: ReadonlyMap<number, number>,
-  now: number
+  now: number,
+  headlightBeam = 0
 ) {
   const idleList = yard.trucks.filter((t) => t.phase === 'idle');
   const repairList = yard.trucks.filter((t) => t.phase === 'repair');
@@ -226,15 +229,17 @@ export function drawLiveYardStaging(
       reversing: truck.phase === 'loading' && truck.loadingProgress < 0.08,
       blink,
       showHeadlights: true,
+      headlightBeam: headlightBeam * 0.65,
     });
 
     // Live loading/unloading telemetry progress bar beside the roll-up dock door
     const prog = Math.max(0, Math.min(1, truck.loadingProgress));
+    const barX = DOCK_WAREHOUSE_RECT.x + DOCK_WAREHOUSE_RECT.w - 6;
     c.save();
     c.fillStyle = 'rgba(15, 23, 42, 0.9)';
-    c.fillRect(194, bay.cy - 7, 4, 14);
+    c.fillRect(barX, bay.cy - 7, 4, 14);
     c.fillStyle = truck.phase === 'unloading' ? '#38bdf8' : prog > 0.8 ? '#22c55e' : '#f59e0b';
-    c.fillRect(194.5, bay.cy - 6 + 12 * (1 - prog), 3, 12 * prog);
+    c.fillRect(barX + 0.5, bay.cy - 6 + 12 * (1 - prog), 3, 12 * prog);
     c.restore();
   }
 }

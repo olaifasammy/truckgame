@@ -10,7 +10,8 @@ import {
 } from './ev-charging';
 import { TRUCK_MODELS } from './trucks.data';
 import { fuelPer100km } from '../simulation/physics';
-import { createTruck } from './trucks.physics';
+import { applyTripWear, createTruck } from './trucks.physics';
+import { VehicleMaintenance } from './maintenance';
 import { getDispatchEligibilityError } from '../dispatch/validation';
 import { transportInfo } from '../../systems/fleet';
 import {
@@ -194,5 +195,38 @@ describe('Electric Trucks & Hub EV Charging Stations', () => {
     // Put truck at KUMASI with low battery and no MCS in KUMASI or TAMALE
     const dispatchErr = getDispatchEligibilityError(S, evTruck as any, longNonMcsJob, S.drivers[0]);
     assert.ok(dispatchErr && dispatchErr.includes('EV Range Exceeded'), `Expected EV range error, got: ${dispatchErr}`);
+  });
+
+  it('keeps all EV catalog models free of diesel displacement, oil starvation, diesel filters, and DEF/AdBlue', () => {
+    const evModels = Object.values(TRUCK_MODELS).filter(m => isElectricTruckModel(m));
+    assert.ok(evModels.length >= 6, `Expected full EV lineup, got ${evModels.length}`);
+
+    for (const model of evModels) {
+      assert.equal(model.engine.displacement, 0, `${model.id} should have 0L diesel displacement`);
+      assert.equal(model.oilCapacity, 0, `${model.id} should have 0L engine oil capacity`);
+
+      const truck = createTruck(50, model.id, `EV-${model.id}`, 'ROTTERDAM', 'curtain');
+      assert.equal(truck.fluids.oil, 0, `${model.id} should start with 0 oil`);
+      assert.equal(truck.fluids.adBlue, 0, `${model.id} should start with 0 DEF/AdBlue`);
+
+      applyTripWear(truck, 500, 20);
+      assert.equal(truck.components.fuelFilter.health, 100, `${model.id} fuelFilter must not wear`);
+      assert.equal(truck.components.airFilter.health, 100, `${model.id} airFilter must not wear`);
+      assert.equal(truck.components.oilFilter.health, 100, `${model.id} oilFilter must not wear`);
+      assert.equal(truck.fluids.oil, 0, `${model.id} oil must stay 0 after trip`);
+      assert.equal(truck.fluids.adBlue, 0, `${model.id} adBlue must stay 0 after trip`);
+      assert.ok(truck.components.tires.health < 100, `${model.id} tires should still wear normally`);
+    }
+
+    const sampleEv = createTruck(99, 'merc_eactros_600', 'eActros-Maint', 'ROTTERDAM', 'curtain');
+    const S: any = { money: 100_000, fleet: [sampleEv], ledger: [], notifications: [] };
+    VehicleMaintenance.serviceConsumables(S, sampleEv.id);
+    assert.equal(sampleEv.fluids.oil, 0);
+    assert.equal(sampleEv.fluids.adBlue, 0);
+
+    const defErr = VehicleMaintenance.refillFluid(S, sampleEv.id, 'adBlue');
+    assert.ok(typeof defErr === 'string' && defErr.length > 0, 'EV should reject DEF/AdBlue refill');
+    const oilErr = VehicleMaintenance.refillFluid(S, sampleEv.id, 'oil');
+    assert.ok(typeof oilErr === 'string' && oilErr.length > 0, 'Zero-oil EV should reject engine oil refill');
   });
 });

@@ -1,6 +1,7 @@
 import { ic } from '../../core/icons';
 import { fmt } from '../../core/ui';
 import { TruckModel } from '../../domain/trucks/trucks.types';
+import { getEvBatteryCapacityKwh, isElectricTruckModel } from '../../domain/trucks/ev-charging';
 import { getTruckSilhouetteSvg } from '../../domain/trucks/trucks.visuals';
 import { getManufacturerLogoSvg } from '../../domain/trucks/trucks.logos';
 import { ManufacturerInfo, MANUFACTURERS } from '../../data/dealership.data';
@@ -103,7 +104,7 @@ export function renderShowroomTruckCard(S: any, k: string, m: TruckModel) {
           </div>
 
           <div style="font-size:11px; color:var(--mu); margin-top:4px; font-family:var(--font-mono); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-            ${m.engine.hp} HP · ${m.maxGVW}T · ${m.tankSize}L
+            ${m.engine.hp} HP · ${m.maxGVW}T · ${isElectricTruckModel(m) ? `${getEvBatteryCapacityKwh(m)} kWh` : `${m.tankSize}L`}
           </div>
           <div style="font-size:10px; color:var(--mu); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
             ${engineDesc} · ${m.trans}

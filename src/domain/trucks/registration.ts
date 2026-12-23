@@ -15,7 +15,7 @@ export interface VehicleRegistrationRecord {
 
 export interface DotViolationRecord {
   id: number;
-  type: 'unregistered' | 'tax_expired' | 'inspection_expired' | 'speeding' | 'hos' | 'overweight';
+  type: 'unregistered' | 'tax_expired' | 'inspection_expired' | 'speeding' | 'hos' | 'overweight' | 'customs';
   truckId?: number;
   truckCode?: string;
   driverName?: string;

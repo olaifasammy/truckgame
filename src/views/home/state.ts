@@ -8,6 +8,7 @@ export const homeState = {
   mapStyle: 'dark' as 'dark' | 'satellite',
   mapViewMode: '2d' as '2d' | 'city' | 'globe',
   mapExpanded: false as boolean,
+  showCentralLog: false as boolean,
   zoomLevel: 1 as number,
   panX: 0 as number,
   panY: 0 as number

@@ -101,37 +101,55 @@ export function createEarthSurfaceMaterial(
 
         vec3 dayAlbedo = mix(landColor, oceanColor, isOcean);
 
-        // Sun terminator calculations
+        // Physically calibrated solar elevation / twilight calculations (sin of elevation = ndotl)
+        // Civil twilight: 0°..-6° (-0.105), Nautical: -6°..-12° (-0.208), Astronomical: -12°..-18° (-0.309)
         float ndotl = dot(N, L);
-        float dayMask = smoothstep(-0.22, 0.26, ndotl);
-        float twilightBand = smoothstep(-0.32, -0.02, ndotl) * (1.0 - smoothstep(-0.02, 0.26, ndotl));
+        float dayMask = smoothstep(-0.14, 0.16, ndotl);
+        float civilTwilight = smoothstep(-0.12, 0.02, ndotl) * (1.0 - smoothstep(0.02, 0.18, ndotl));
+        float nauticalTwilight = smoothstep(-0.26, -0.09, ndotl) * (1.0 - smoothstep(-0.09, 0.04, ndotl));
+        float goldenRim = smoothstep(-0.03, 0.12, ndotl) * (1.0 - smoothstep(0.12, 0.36, ndotl));
+        float terminatorCusp = exp(-pow(ndotl / 0.13, 2.0));
         float diffuse = max(ndotl, 0.0);
 
-        // Ocean sun specular glint
+        // Ocean sun specular glint (crisp white-cyan at noon, warm amber-gold near sunset/sunrise)
         vec3 H = normalize(L + V_world);
-        float spec = pow(max(dot(N, H), 0.0), 38.0) * isOcean * smoothstep(0.0, 0.30, ndotl);
+        float specMask = isOcean * smoothstep(-0.02, 0.24, ndotl);
+        float specTight = pow(max(dot(N, H), 0.0), 48.0) * specMask;
+        float specBroad = pow(max(dot(N, H), 0.0), 12.0) * specMask * goldenRim;
+        vec3 specCol = mix(vec3(0.55, 0.86, 1.0), vec3(1.0, 0.68, 0.36), goldenRim * 0.85);
 
-        vec3 sunIrradiance = vec3(1.04, 1.02, 0.98) * (0.42 + 0.78 * pow(diffuse, 0.70));
-        vec3 dayLit = dayAlbedo * sunIrradiance + vec3(0.42, 0.78, 1.0) * spec * 0.32;
+        // Rayleigh-scattered sunlight shifts warm peach-amber as sun grazes the terminator
+        vec3 noonSun = vec3(1.06, 1.04, 1.00);
+        vec3 lowSun = vec3(1.18, 0.72, 0.42);
+        vec3 sunColor = mix(noonSun, lowSun, goldenRim * 0.62);
+        vec3 sunIrradiance = sunColor * (0.34 + 0.88 * pow(diffuse, 0.68));
+        vec3 dayLit = dayAlbedo * sunIrradiance + specCol * (specTight * 0.38 + specBroad * 0.22);
 
-        // Deep violet-indigo night hemisphere (matching reference screenshots)
-        vec3 nightOcean = vec3(0.032, 0.022, 0.105);
-        vec3 nightLand = max(texel * 0.12, vec3(0.038, 0.028, 0.095));
+        // Subtle sunlit horizon warmth directly across terminator edge
+        dayLit += vec3(0.24, 0.11, 0.03) * civilTwilight * (1.0 - isOcean * 0.35);
+
+        // Authentic deep sapphire-indigo moonlit night hemisphere (continents softly readable)
+        vec3 nightOcean = vec3(0.018, 0.020, 0.072);
+        vec3 nightLand = max(texel * 0.095, vec3(0.024, 0.024, 0.068));
         vec3 nightBase = mix(nightLand, nightOcean, isOcean);
-        vec3 twilightGlow = vec3(0.08, 0.10, 0.28) * twilightBand * 0.55;
+        // Smooth transition from warm rose-coral civil twilight -> cobalt nautical dusk
+        vec3 twilightGlow =
+          vec3(0.20, 0.08, 0.12) * civilTwilight * 0.58 +
+          vec3(0.04, 0.07, 0.24) * nauticalTwilight * 0.72;
 
-        // Delicate sparkling pinpoint city lights ONLY on the night / twilight side
-        float nightFactor = 1.0 - smoothstep(-0.26, 0.06, ndotl);
+        // Sparkling pinpoint city lights turn on naturally through civil twilight into full night
+        float nightFactor = 1.0 - smoothstep(-0.15, 0.03, ndotl);
         float cityMask = texture2D(uNightMap, vUv).r;
-        float citySparkle = smoothstep(0.18, 0.88, cityMask) * (1.0 - isOcean * 0.92) * nightFactor;
-        vec3 cityGlow = vec3(1.0, 0.90, 0.62) * citySparkle * 1.15;
+        float citySparkle = smoothstep(0.16, 0.86, cityMask) * (1.0 - isOcean * 0.92) * nightFactor;
+        vec3 cityGlow = vec3(1.0, 0.89, 0.58) * citySparkle * 1.28;
 
         vec3 surface = mix(nightBase + twilightGlow, dayLit, dayMask) + cityGlow;
 
-        // Crisp electric cyan-turquoise atmospheric inner limb glow
+        // Atmospheric inner limb scattering: bright cyan (day), warm coral-gold (terminator cusp), deep blue (night)
         float fresnel = pow(clamp(1.0 - max(dot(N_view, V_view), 0.0), 0.0, 1.0), 3.6);
-        vec3 rimCol = mix(vec3(0.14, 0.58, 0.96), vec3(0.26, 0.90, 1.0), dayMask);
-        surface += rimCol * fresnel * mix(0.48, 0.82, dayMask);
+        vec3 rimBase = mix(vec3(0.10, 0.42, 0.88), vec3(0.26, 0.90, 1.0), dayMask);
+        vec3 rimCol = mix(rimBase, vec3(1.0, 0.58, 0.30), terminatorCusp * 0.48);
+        surface += rimCol * fresnel * mix(0.42, 0.84, dayMask);
 
         gl_FragColor = vec4(surface, 1.0);
         #include <tonemapping_fragment>
@@ -142,7 +160,7 @@ export function createEarthSurfaceMaterial(
 }
 
 /**
- * Outer cyan-turquoise atmospheric halo rendered on BackSide with safe clamped GLSL.
+ * Outer atmospheric halo rendered on BackSide with real-time terminator scattering.
  */
 export function createOuterAtmosphereMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
@@ -173,12 +191,15 @@ export function createOuterAtmosphereMaterial(): THREE.ShaderMaterial {
         float edgeDot = clamp(-dot(normalize(vViewNormal), V), 0.0, 1.0);
         float rimGlow = pow(smoothstep(0.02, 0.36, edgeDot), 2.3);
 
-        float sunAlign = smoothstep(-0.5, 0.6, dot(normalize(vWorldNormal), normalize(uSunDir)));
-        vec3 dayGlow = vec3(0.22, 0.90, 1.0);
-        vec3 nightGlow = vec3(0.12, 0.68, 0.96);
-        vec3 col = mix(nightGlow, dayGlow, sunAlign);
+        float ndotl = dot(normalize(vWorldNormal), normalize(uSunDir));
+        float sunAlign = smoothstep(-0.35, 0.45, ndotl);
+        float cusp = exp(-pow(ndotl / 0.18, 2.0));
+        vec3 dayGlow = vec3(0.24, 0.90, 1.0);
+        vec3 nightGlow = vec3(0.08, 0.38, 0.84);
+        vec3 sunsetGlow = vec3(1.0, 0.56, 0.28);
+        vec3 col = mix(mix(nightGlow, dayGlow, sunAlign), sunsetGlow, cusp * 0.42);
 
-        gl_FragColor = vec4(col, rimGlow * mix(0.45, 0.72, sunAlign));
+        gl_FragColor = vec4(col, rimGlow * mix(0.36, 0.74, sunAlign));
       }
     `,
     blending: THREE.AdditiveBlending,

@@ -28,6 +28,7 @@ export function renderPoolCard(d: any): string {
           <div class="mt-0.5 text-[11px] font-semibold text-sky-400 truncate">
             Trait: ${trait?.name || 'Standard'}
           </div>
+          ${trait?.desc ? `<div class="mt-0.5 text-[10.5px] text-slate-400 leading-snug line-clamp-2">${trait.desc}</div>` : ''}
         </div>
       </div>
 

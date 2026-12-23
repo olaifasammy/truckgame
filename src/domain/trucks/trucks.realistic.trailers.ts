@@ -86,11 +86,25 @@ function chassisBack(
     <rect x="${x0 - 2}" y="131" width="6" height="15" rx="1.5" fill="#1e293b" stroke="#64748b" stroke-width="0.8"/>`
     : '';
 
-  return `
-  ${beam ? `<rect x="${x0}" y="176" width="${x1 - x0}" height="12" fill="#12161c"/><rect x="${x0}" y="176" width="${x1 - x0}" height="2" fill="#3a414b"/>` : ''}
-  ${skirt ? trailerSkirt(u, P, skirtStart, a0 - 46) : `<rect x="${guardX}" y="191" width="${Math.max(40, a0 - 54 - guardX)}" height="5" rx="2" fill="url(#${u}chrome)"/>`}
+  const guardW = Math.max(40, a0 - 50 - guardX);
+  const stanchions: string[] = [];
+  for (let x = guardX + 18; x < guardX + guardW - 10; x += 68) {
+    stanchions.push(`<rect x="${x}" y="182" width="3.5" height="32" fill="#2c3440"/>`);
+  }
+  const underrideGuard = `
+  <rect x="${guardX}" y="182" width="${guardW}" height="10" fill="#0d1117" opacity="0.88"/>
+  ${stanchions.join('')}
+  <rect x="${guardX}" y="191" width="${guardW}" height="4.5" rx="1.5" fill="url(#${u}chrome)" stroke="#334155" stroke-width="0.6"/>
+  <rect x="${guardX}" y="206" width="${guardW}" height="4.5" rx="1.5" fill="url(#${u}chrome)" stroke="#334155" stroke-width="0.6"/>
+  <circle cx="${guardX + 26}" cy="208" r="1.6" fill="#ffa21a"/>
+  <circle cx="${guardX + guardW - 26}" cy="208" r="1.6" fill="#ffa21a"/>`;
 
-  <!-- Retracted twin landing gear legs with sand-shoes & crank handle -->
+  return `
+  ${beam ? `<rect x="${x0}" y="176" width="${x1 - x0}" height="15" fill="#12161c"/><rect x="${x0}" y="176" width="${x1 - x0}" height="2" fill="#3a414b"/><rect x="${x0}" y="188" width="${x1 - x0}" height="6" fill="#0a0d12"/>` : ''}
+  ${skirt ? trailerSkirt(u, P, skirtStart, a0 - 46) : underrideGuard}
+
+  <!-- Landing-gear upper frame gusset + retracted twin legs with sand-shoes & crank handle -->
+  <rect x="${gearX - 8}" y="176" width="38" height="14" rx="1.5" fill="#14181f" stroke="#333c47" stroke-width="0.8"/>
   <rect x="${gearX}" y="182" width="7.5" height="22" rx="1.5" fill="#1e242c" stroke="#4b525a"/>
   <rect x="${gearX + 14}" y="182" width="7.5" height="22" rx="1.5" fill="#1e242c" stroke="#4b525a"/>
   <rect x="${gearX - 3}" y="203" width="13.5" height="3.5" rx="1" fill="#475569"/>
@@ -124,9 +138,11 @@ function lightsAndTail(x0: number, x1: number): string {
   for (let x = x0 + 38; x < x1 - 60; x += 100) lights.push(x);
   return `<g fill="#ffa21a">${lights.map(x => `<circle cx="${x}" cy="171" r="2.5"/>`).join('')}</g>
   <rect x="${x1 - 5}" y="150" width="6" height="18" rx="2" fill="#d6141b"/>
-  <!-- ICC Rear Underrun Bumper Bar -->
-  <rect x="${x1 - 14}" y="176" width="10" height="16" rx="1.5" fill="#1e242c" stroke="#64748b" stroke-width="0.8"/>
-  <rect x="${x1 - 12}" y="187" width="8" height="3" fill="#dc2626"/>`;
+  <!-- Deep Rear ICC Underrun Bumper Bar & Mounting Brackets -->
+  <rect x="${x1 - 16}" y="176" width="12" height="38" rx="1.5" fill="#161b22" stroke="#4b5563" stroke-width="0.8"/>
+  <rect x="${x1 - 24}" y="208" width="22" height="7" rx="1.5" fill="#1e242c" stroke="#64748b" stroke-width="0.8"/>
+  <rect x="${x1 - 22}" y="210" width="9" height="3" fill="#dc2626"/>
+  <rect x="${x1 - 13}" y="210" width="9" height="3" fill="#f1f5f9"/>`;
 }
 
 /* ---------- curtainside ---------- */

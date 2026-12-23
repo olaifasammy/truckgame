@@ -63,8 +63,15 @@ ${svgHead(vbW, moving)}
 
   ${groundShadow(u, 22, vbW - 16, [frontX, rearX])}
 
-  <!-- CHASSIS -->
-  <rect x="46" y="204" width="${vbW - 76}" height="10" fill="#12161c"/>
+  <!-- CHASSIS & LOWER UNDERBODY CLADDING -->
+  <rect x="44" y="204" width="${vbW - 68}" height="18" fill="#10141a"/>
+  <rect x="${frontX + 33}" y="204" width="${rearX - frontX - 66}" height="21" rx="2" fill="#13171e" stroke="#2d3540" stroke-width="0.8"/>
+  <rect x="${frontX + 33}" y="219" width="${rearX - frontX - 66}" height="6" rx="1.5" fill="#0b0e13"/>
+  <circle cx="${frontX + 52}" cy="221" r="1.4" fill="#ffa21a"/>
+  <circle cx="${rearX - 52}" cy="221" r="1.4" fill="#ffa21a"/>
+  ${s.boxBody
+    ? `<rect x="${rearX + 34}" y="202" width="${vbW - rearX - 52}" height="20" rx="2" fill="#13171e" stroke="#2d3540" stroke-width="0.8"/>`
+    : `<rect x="${rearX + 33}" y="204" width="22" height="19" rx="2" fill="#13171e" stroke="#2d3540" stroke-width="0.8"/>`}
 
   ${boxBody}
 
@@ -96,10 +103,12 @@ ${svgHead(vbW, moving)}
   <path d="M28,172 L42,166 L44,184 L30,192 Z" fill="#18202b" stroke="#9aa3ad" stroke-width="1"/>
   <ellipse cx="36" cy="178" rx="3.4" ry="3.2" fill="#fffbeb"/>
   <path d="M30,189 L42,184" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" fill="none"/>
-  <rect x="28" y="196" width="14" height="12" rx="2" fill="#0b0e12" stroke="#64748b" stroke-width=".8"/>
+  <rect x="28" y="196" width="16" height="14" rx="2" fill="#0b0e12" stroke="#64748b" stroke-width=".8"/>
+  <path d="M27,208 L45,208 L45,222 Q45,224 41,224 L30,224 Q27,224 27,220 Z" fill="#12161c" stroke="#363e49" stroke-width="0.8"/>
   <line x1="30" y1="200" x2="40" y2="200" stroke="#94a3b8"/>
   <line x1="30" y1="204" x2="40" y2="204" stroke="#94a3b8"/>
   <rect x="${vbW - 22}" y="196" width="7" height="13" rx="2" fill="#d6141b"/>
+  <rect x="${vbW - 24}" y="209" width="10" height="13" rx="2" fill="#12161c" stroke="#363e49" stroke-width="0.8"/>
 
   ${spinWheel(u, frontX, moving, wheelY, 'steer', wScale)}
   ${spinWheel(u, rearX, moving, wheelY, 'drive', wScale)}

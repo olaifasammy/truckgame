@@ -1,32 +1,24 @@
 import { ic } from '../core/icons';
-import { fmt, action, toast } from '../core/ui';
+import { fmtCompact, action, toast } from '../core/ui';
 import { refresh, set } from '../core/store';
-import { pushNote } from '../systems/notify';
 import { AVAILABLE_LOANS, calculateCreditRating, INSURANCE_POLICIES } from '../domain/finance/banking';
+import { calculateBalanceSheet, calculateIncomeStatement } from '../domain/finance/accounting';
 import { executeTakeLoan, executePayoffLoan } from '../domain/finance/commercialLoans';
 import { getCompanySafetyRating } from '../domain/trucks/registration';
 import { recordTransaction } from '../core/ledger';
 import { slots } from '../systems/offices';
 import { createTruck } from '../domain/trucks/trucks.physics';
 
-// Modular Tab Imports
 import { renderTreasuryTab } from './finance/tabs/treasury';
 import { renderExchangeTab } from './finance/tabs/exchange';
 import { renderLoansTab } from './finance/tabs/loans';
 import { renderInsuranceTab } from './finance/tabs/insurance';
 import { renderFinanceNav } from './finance/tabs/shared';
 
-// Initialize tab state if not present on window
 if (!(window as any).financeTab) (window as any).financeTab = 'treasury';
-let accountsReceivableOpen = false;
 
 action('finance-tab', d => {
   (window as any).financeTab = (d as any).tab;
-  refresh();
-});
-
-action('toggle-receivable', () => {
-  accountsReceivableOpen = !accountsReceivableOpen;
   refresh();
 });
 
@@ -93,36 +85,74 @@ action('set-insurance-tier', d => {
 export default {
   id: 'finance',
   icon: 'cash',
-  label: 'Finance',
+  label: 'Account Office',
   render: (S: any) => {
     let financeTab = (window as any).financeTab || 'treasury';
     if (financeTab === 'fuel') {
       financeTab = 'treasury';
       (window as any).financeTab = 'treasury';
     }
-    const { rating, score, maxCredit } = calculateCreditRating(S);
-    const ins = S.insurance || { liability: true, collision: true, cargo: false };
+
+    const { rating, score } = calculateCreditRating(S);
+    const bs = calculateBalanceSheet(S);
+    const pnl = calculateIncomeStatement(S);
+    const dailyNet = pnl.netDailyCashflowUsd || 0;
 
     return `
-      <div style="padding: 12px 2px 90px;">
-        <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:14px;">
-          <div>
-            <div style="font-size: 9px; color: var(--gold); font-weight: 900; letter-spacing: 1.5px; text-transform: uppercase;">TREASURY & BANKING</div>
-            <div style="font-size: 20px; font-weight: 900; color: var(--tx); margin-top:2px;">Enterprise Finance</div>
+      <div class="py-2.5 pb-24 space-y-3 max-w-[780px] mx-auto">
+        <!-- Account Office Executive Summary -->
+        <header class="rounded-2xl bg-gradient-to-br from-[#141d31] to-[#0e1627] border border-slate-800 p-4 space-y-3.5">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-11 h-11 rounded-xl bg-amber-400/12 border border-amber-400/30 text-amber-300 grid place-items-center shrink-0 text-[20px]">
+                ${ic('cash')}
+              </div>
+              <div class="min-w-0">
+                <h2 class="m-0 text-[16px] font-extrabold text-slate-100 truncate">Account Office</h2>
+                <div class="text-[11.5px] text-slate-400 mt-0.5 truncate">
+                  Treasury ledger, commercial credit, markets &amp; risk underwriting
+                </div>
+              </div>
+            </div>
+
+            <div class="text-right shrink-0">
+              <div class="text-[10.5px] text-slate-400">Credit Grade</div>
+              <div class="mt-0.5 font-mono tabular-nums text-[15px] font-extrabold text-amber-300">
+                ${rating} <span class="text-[11px] font-semibold text-slate-400">(${score})</span>
+              </div>
+            </div>
           </div>
-          <div style="text-align:right;">
-            <div style="font-size: 9px; color: var(--mu);">CREDIT GRADE</div>
-            <div style="font-size: 15px; font-weight: 900; color: var(--gold); font-family:var(--font-mono);">${rating} <span style="font-size:9px; color:var(--tx); opacity:0.6;">(${score})</span></div>
+
+          <div class="grid grid-cols-3 divide-x divide-slate-800 pt-3 border-t border-slate-800/90">
+            <div class="pr-3">
+              <div class="text-[10.5px] text-slate-400">Liquid Cash</div>
+              <div class="mt-0.5 font-mono tabular-nums text-[15px] font-bold ${(S.money || 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'}">
+                ${fmtCompact(S.money || 0)}
+              </div>
+            </div>
+            <div class="px-3">
+              <div class="text-[10.5px] text-slate-400">Net Equity</div>
+              <div class="mt-0.5 font-mono tabular-nums text-[15px] font-bold text-slate-100">
+                ${fmtCompact(bs.netEnterpriseValueUsd || 0)}
+              </div>
+            </div>
+            <div class="pl-3">
+              <div class="text-[10.5px] text-slate-400">Est. Daily Net</div>
+              <div class="mt-0.5 font-mono tabular-nums text-[15px] font-bold ${dailyNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}">
+                ${dailyNet >= 0 ? '+' : '-'}${fmtCompact(Math.abs(dailyNet))}
+              </div>
+            </div>
           </div>
-        </div>
+        </header>
 
         ${renderFinanceNav(financeTab)}
 
-        ${financeTab === 'treasury' ? renderTreasuryTab(S) : ''}
-        ${financeTab === 'exchange' ? renderExchangeTab(S) : ''}
-        ${(financeTab === 'banking' || financeTab === 'loans') ? renderLoansTab(S) : ''}
-
-        ${financeTab === 'insurance' ? renderInsuranceTab(S) : ''}
+        <main class="space-y-3">
+          ${financeTab === 'treasury' ? renderTreasuryTab(S) : ''}
+          ${(financeTab === 'banking' || financeTab === 'loans') ? renderLoansTab(S) : ''}
+          ${financeTab === 'exchange' ? renderExchangeTab(S) : ''}
+          ${financeTab === 'insurance' ? renderInsuranceTab(S) : ''}
+        </main>
       </div>
     `;
   }

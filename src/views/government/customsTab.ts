@@ -77,7 +77,7 @@ export function renderCustomsTab(S: any, now: number): string {
                 }
               </div>
               <p class="m-0 text-[11.5px] text-slate-400 leading-snug">
-                Standing customs surety bond authorizing bonded international freight movements.
+                Standing surety bond required for bonded international ADR/high-value/tender freight; waives $180 border clearance tariffs.
               </p>
             </div>
             <div class="shrink-0">

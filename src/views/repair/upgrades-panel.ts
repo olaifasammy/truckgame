@@ -12,6 +12,7 @@ import {
   TIRE_UPGRADES
 } from '../../domain/trucks/upgrades';
 import { AxleConfig } from '../../domain/trucks/trucks.types';
+import { isElectricTruckModel } from '../../domain/trucks/ev-charging';
 
 action('repair-refill-oil', d => FleetService.refillFluid(+(d as any).id, 'oil'));
 action('repair-refill-coolant', d => FleetService.refillFluid(+(d as any).id, 'coolant'));
@@ -43,12 +44,13 @@ export function renderUpgradesAndConsumablesPanel(S: any, truck: any, model: any
   const nextChipCost = PERFORMANCE_CHIP_COST_PER_LEVEL * (chipLvl + 1);
   const nextStageSpec = engineStage < limits.maxEngineStage ? ENGINE_STAGE_SPECS[engineStage] : null;
 
-  const oilCap = model?.engine?.oilCapacity || 35;
+  const isEv = isElectricTruckModel(model);
+  const oilCap = isEv ? (model?.oilCapacity ?? 0) : (model?.oilCapacity || model?.engine?.oilCapacity || 35);
   const coolCap = model?.engine?.coolantCapacity || 45;
   const adBlueCap = model?.engine?.adBlueCapacity || 60;
-  const oilPct = Math.round(((truck.fluids?.oil ?? oilCap) / oilCap) * 100);
-  const coolPct = Math.round(((truck.fluids?.coolant ?? coolCap) / coolCap) * 100);
-  const adBluePct = Math.round(((truck.fluids?.adBlue ?? adBlueCap) / adBlueCap) * 100);
+  const oilPct = oilCap > 0 ? Math.round(((truck.fluids?.oil ?? oilCap) / oilCap) * 100) : 0;
+  const coolPct = Math.round(((truck.fluids?.coolant ?? 100) / (coolCap > 100 ? coolCap : 100)) * 100);
+  const adBluePct = isEv ? 0 : Math.round(((truck.fluids?.adBlue ?? 100) / (adBlueCap > 100 ? adBlueCap : 100)) * 100);
 
   const stockHp = model?.engine?.hp || model?.hp || 450;
   const stockTorque = model?.engine?.torqueNm || 2200;
@@ -99,18 +101,24 @@ export function renderUpgradesAndConsumablesPanel(S: any, truck: any, model: any
       <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px;">
         <div style="background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:8px; text-align:center;">
           <div style="font-size:8px; color:var(--mu); font-family:var(--font-mono);">ENGINE OIL</div>
-          <div style="font-size:11px; font-weight:900; color:${oilPct < 30 ? 'var(--red)' : 'var(--tx)'}; font-family:var(--font-mono);">${oilPct}%</div>
-          <button class="btn alt" style="width:100%; padding:3px; font-size:8px; margin-top:4px;" data-act="repair-refill-oil" data-id="${truck.id}">TOP UP ($180)</button>
+          ${isEv
+            ? `<div style="font-size:11px; font-weight:900; color:var(--grn); font-family:var(--font-mono);">N/A (BEV)</div>
+               <div style="font-size:7.5px; color:var(--mu); margin-top:6px;">Sealed e-Axle</div>`
+            : `<div style="font-size:11px; font-weight:900; color:${oilPct < 30 ? 'var(--red)' : 'var(--tx)'}; font-family:var(--font-mono);">${oilPct}%</div>
+               <button class="btn alt" style="width:100%; padding:3px; font-size:8px; margin-top:4px;" data-act="repair-refill-oil" data-id="${truck.id}">TOP UP ($180)</button>`}
         </div>
         <div style="background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:8px; text-align:center;">
-          <div style="font-size:8px; color:var(--mu); font-family:var(--font-mono);">COOLANT</div>
+          <div style="font-size:8px; color:var(--mu); font-family:var(--font-mono);">${isEv ? 'BMS COOLANT' : 'COOLANT'}</div>
           <div style="font-size:11px; font-weight:900; color:${coolPct < 30 ? 'var(--red)' : 'var(--tx)'}; font-family:var(--font-mono);">${coolPct}%</div>
           <button class="btn alt" style="width:100%; padding:3px; font-size:8px; margin-top:4px;" data-act="repair-refill-coolant" data-id="${truck.id}">TOP UP ($120)</button>
         </div>
         <div style="background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:8px; text-align:center;">
           <div style="font-size:8px; color:var(--mu); font-family:var(--font-mono);">ADBLUE / DEF</div>
-          <div style="font-size:11px; font-weight:900; color:${adBluePct < 25 ? '#eab308' : 'var(--tx)'}; font-family:var(--font-mono);">${adBluePct}%</div>
-          <button class="btn alt" style="width:100%; padding:3px; font-size:8px; margin-top:4px;" data-act="repair-refill-adblue" data-id="${truck.id}">TOP UP ($95)</button>
+          ${isEv
+            ? `<div style="font-size:11px; font-weight:900; color:var(--grn); font-family:var(--font-mono);">N/A (BEV)</div>
+               <div style="font-size:7.5px; color:var(--mu); margin-top:6px;">Zero Tailpipe</div>`
+            : `<div style="font-size:11px; font-weight:900; color:${adBluePct < 25 ? '#eab308' : 'var(--tx)'}; font-family:var(--font-mono);">${adBluePct}%</div>
+               <button class="btn alt" style="width:100%; padding:3px; font-size:8px; margin-top:4px;" data-act="repair-refill-adblue" data-id="${truck.id}">TOP UP ($95)</button>`}
         </div>
       </div>
     </div>

@@ -10,6 +10,7 @@ import { LOCATIONS } from '../../data/world';
 import { isCityUnlockedHub } from '../hubs/hub-facility';
 import { evaluateEvRoutePlan } from '../trucks/ev-charging';
 import { isHubDailyLimitReached } from '../hubs/characteristics';
+import { CustomsEngine } from './customs';
 
 /**
  * Validates if a truck and its assigned driver are eligible for a specific freight job.
@@ -174,6 +175,20 @@ export function getDispatchEligibilityError(
   if (cargo?.isFragile && (cargo.baseValue || 0) > 30) {
     if (!hasLicense(state, 'high_value')) return 'Missing Company Permit: High-Value Goods Authority (Buy in HQ)';
     if (!driverCerts.includes('High-Value Fragile')) return `Driver ${driver.name} lacks High-Value Fragile certification`;
+  }
+
+  // 4.1 Cross-Border Customs Bond Surety Check for Bonded International Freight
+  const borderInfo = CustomsEngine.inspectRoute(state, job.from, job.to);
+  if (borderInfo.isCrossBorder) {
+    const isBondedFreight = Boolean(
+      cargo?.isHazmat ||
+      (cargo?.isFragile && (cargo.baseValue || 0) > 30) ||
+      (job as any).tenderId
+    );
+    const hasTir = Boolean((state as any).operatingAuthorities?.tir_carnet_global);
+    if (isBondedFreight && !borderInfo.hasCustomsBond && !hasTir) {
+      return `Missing Cross-Border Customs Bond or UN TIR Carnet for bonded ${borderInfo.fromCountry} → ${borderInfo.toCountry} freight (Ministry of Transport → Customs)`;
+    }
   }
 
   // Electric Truck Range & Megawatt Charging Station (MCS) Feasibility

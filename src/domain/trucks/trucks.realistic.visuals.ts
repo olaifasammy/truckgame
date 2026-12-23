@@ -244,10 +244,14 @@ function getRealisticEuroSvg(
   }
 
   const bumper = s.steelBumper
-    ? `<rect x="14" y="187" width="38" height="23" rx="3" fill="#1f242b" stroke="#5b636d" stroke-width="1"/>
-       <rect x="14" y="187" width="38" height="3.5" fill="#7c8791"/>
+    ? `<rect x="14" y="187" width="42" height="27" rx="3" fill="#1f242b" stroke="#5b636d" stroke-width="1"/>
+       <rect x="14" y="187" width="42" height="3.5" fill="#7c8791"/>
+       <rect x="16" y="211" width="40" height="7" rx="2" fill="#101419" stroke="#3f4752" stroke-width="0.9"/>
        <rect x="17" y="199" width="9" height="5" rx="1.5" fill="#0b0e12" stroke="#64748b" stroke-width="0.8"/>`
-    : `<rect x="22" y="196" width="27" height="12" rx="3" fill="url(#${u}chrome)" stroke="#334155" stroke-width="0.7"/>`;
+    : `<path d="M21,195 L56,195 L57,219 Q57,222 52,222 L24,222 Q20,222 20,217 Z" fill="url(#${u}cab)" stroke="${P.cabEdge}" stroke-opacity="0.55" stroke-width="1"/>
+       <rect x="22" y="196" width="32" height="10" rx="2.5" fill="url(#${u}chrome)" stroke="#334155" stroke-width="0.7"/>
+       <rect x="21" y="215" width="36" height="6.5" rx="2" fill="#0c0f14" stroke="#2c333d" stroke-width="0.8"/>
+       <rect x="25" y="209" width="22" height="3" rx="1" fill="#0b0e12" opacity="0.72"/>`;
 
   const camX = Math.round(40 + ((118 - (y + 30)) / (118 - (y + 15))) * (28 + rk));
   const mirrors = s.mirrorCam
@@ -270,7 +274,9 @@ function getRealisticEuroSvg(
         : '');
 
   const deflector = deflectorSvg(u, s).replace(/DEFEDGE/g, P.cabEdge);
-  const aeroFairingX1 = is8x4 ? 196 : 248;
+  const aeroFairingX1 = is8x4 ? 197 : Math.min(254, d0 - 35);
+  const skirtW = aeroFairingX1 - 134;
+  const skirtMidX = Math.round(134 + skirtW * 0.55);
   const wheelList = [95, ...driveX, ...(layout ? layout.axles : [])];
 
   return `
@@ -286,19 +292,37 @@ ${svgHead(vbW, moving)}
   ${groundShadow(u, 18, vbW - 18, wheelList)}
   ${hasTrailer ? renderRealisticTrailer(trailerType!, u, P, 236, moving, !!opts.hasCargo, kingpinX, R) : ''}
 
-  <!-- TRACTOR CHASSIS & FIFTH WHEEL -->
-  <rect x="60" y="192" width="305" height="11" fill="#12161c"/>
+  <!-- TRACTOR CHASSIS, UNDERBODY BELLY PAN & FIFTH WHEEL -->
+  <rect x="60" y="192" width="305" height="14" fill="#12161c"/>
   <rect x="60" y="192" width="305" height="2" fill="#3a414b"/>
+  <!-- Enclosed structural belly pan between steer & drive arches (eliminates exposed frame-rail gaps) -->
+  <rect x="128" y="186" width="${Math.max(40, d0 - 162)}" height="34" rx="2" fill="#0d1117"/>
+  <!-- Rear bogie axle-frame shroud -->
+  <rect x="${d0 - 20}" y="192" width="${dn - d0 + 58}" height="18" fill="#0c1016"/>
   ${tankOrPower}
 
-  <!-- Aero Side Chassis Fairing Panel -->
-  <rect x="136" y="179" width="${aeroFairingX1 - 136}" height="21" rx="4" fill="url(#${u}cab)" stroke="${P.cabEdge}" stroke-opacity="0.7" stroke-width="1.1"/>
-  <rect x="140" y="182" width="${aeroFairingX1 - 144}" height="3" fill="#fff" opacity="0.28"/>
-  <rect x="140" y="196" width="${aeroFairingX1 - 144}" height="2" fill="url(#${u}chrome)"/>
+  <!-- Steer wheel rear mudguard apron sealing arch to side skirt -->
+  <rect x="131" y="196" width="8" height="29" rx="1.5" fill="#0f1318" stroke="#333b45" stroke-width="0.9"/>
+
+  <!-- Full-Depth Aero Side Chassis Fairing Skirt -->
+  <rect x="134" y="178" width="${skirtW}" height="45" rx="4" fill="url(#${u}cab)" stroke="${P.cabEdge}" stroke-opacity="0.68" stroke-width="1.1"/>
+  <rect x="138" y="181" width="${skirtW - 8}" height="3.5" fill="#fff" opacity="0.24"/>
+  <!-- Recessed panel seam / inspection access -->
+  ${skirtW > 64 ? `<line x1="${skirtMidX}" y1="181" x2="${skirtMidX}" y2="215" stroke="#0a0e14" stroke-opacity="0.6" stroke-width="1.2"/>` : ''}
+  <!-- Lower dark rubber aero lip & chrome trim rail -->
+  <rect x="136" y="213" width="${skirtW - 4}" height="2.4" rx="1" fill="url(#${u}chrome)"/>
+  <rect x="135" y="216" width="${skirtW - 2}" height="7.5" rx="2" fill="#0c0f14" stroke="#262d36" stroke-width="0.8"/>
+  <circle cx="152" cy="220" r="1.7" fill="#ffa21a"/>
+  ${skirtW > 72 ? `<circle cx="${aeroFairingX1 - 14}" cy="220" r="1.7" fill="#ffa21a"/>` : ''}
+  <!-- Visible powertrain emblem on skirt for EV / Hydrogen rigs -->
+  ${s.hydrogen
+    ? `<rect x="${skirtMidX - 18}" y="192" width="36" height="15" rx="3" fill="#0f172a" stroke="#38bdf8" stroke-width="0.8"/><text x="${skirtMidX}" y="203" text-anchor="middle" font-family="Arial, sans-serif" font-weight="800" font-size="8" fill="#38bdf8">H₂</text>`
+    : s.electric
+      ? `<rect x="${skirtMidX - 14}" y="191" width="28" height="17" rx="3" fill="#0f172a" stroke="#3ddc97" stroke-width="0.8"/><path d="M${skirtMidX + 2},194 L${skirtMidX - 5},201 L${skirtMidX},201 L${skirtMidX - 2},206 L${skirtMidX + 6},198 L${skirtMidX + 1},198 Z" fill="#3ddc97"/>`
+      : ''}
 
   <rect x="332" y="194" width="30" height="11" rx="5.5" fill="url(#${u}chromeH)"/>
   ${rearCabHardware}
-  ${s.electric || s.hydrogen ? '' : `<rect x="128" y="198" width="44" height="20" rx="3" fill="#1c2026" stroke="#3a4049"/><rect x="128" y="198" width="44" height="3" fill="#fff" opacity=".14"/><path d="M140 198V218M160 198V218" stroke="#0b0c0e" stroke-width="3"/>`}
 
   <!-- Fifth-wheel mount plate + locking saddle jaws centered at kingpinX -->
   <rect x="${d0 - 30}" y="172" width="${dn - d0 + 60}" height="7" rx="2" fill="#272d35"/>

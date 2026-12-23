@@ -276,30 +276,47 @@ export function axleGroup(
   const xa = xs[0];
   const xb = xs[xs.length - 1];
 
-  const well = `<path d="M${xa - rOuter},${cy} A${rOuter},${rOuter} 0 0 1 ${xa},${cy - rOuter} L${xb},${cy - rOuter} A${rOuter},${rOuter} 0 0 1 ${xb + rOuter},${cy} Z" fill="#06080b"/>`;
-  const lip = `<path d="M${xa - rLip},${cy} A${rLip},${rLip} 0 0 1 ${xa},${cy - rLip} L${xb},${cy - rLip} A${rLip},${rLip} 0 0 1 ${xb + rLip},${cy} L${xb + rInner},${cy} A${rInner},${rInner} 0 0 0 ${xb},${cy - rInner} L${xa},${cy - rInner} A${rInner},${rInner} 0 0 0 ${xa - rInner},${cy} Z" fill="${color}" stroke="#3e4651" stroke-width="1.2"/>
+  const well = `<path d="M${xa - rOuter},${cy + 5} L${xa - rOuter},${cy} A${rOuter},${rOuter} 0 0 1 ${xa},${cy - rOuter} L${xb},${cy - rOuter} A${rOuter},${rOuter} 0 0 1 ${xb + rOuter},${cy} L${xb + rOuter},${cy + 5} Z" fill="#06080b"/>`;
+  const lip = `<path d="M${xa - rLip},${cy + 3} L${xa - rLip},${cy} A${rLip},${rLip} 0 0 1 ${xa},${cy - rLip} L${xb},${cy - rLip} A${rLip},${rLip} 0 0 1 ${xb + rLip},${cy} L${xb + rLip},${cy + 3} L${xb + rInner},${cy + 3} L${xb + rInner},${cy} A${rInner},${rInner} 0 0 0 ${xb},${cy - rInner} L${xa},${cy - rInner} A${rInner},${rInner} 0 0 0 ${xa - rInner},${cy} L${xa - rInner},${cy + 3} Z" fill="${color}" stroke="#3e4651" stroke-width="1.2"/>
   <path d="M${xa - rLip},${cy} A${rLip},${rLip} 0 0 1 ${xa},${cy - rLip} L${xb},${cy - rLip}" fill="none" stroke="#ffffff" stroke-opacity=".18" stroke-width="1.3"/>`;
+  // Front quarter-fender mudguard apron sealing lower forward edge of the axle bogie
+  const frontApron = `<rect x="${xa - rLip - 1}" y="${cy + 1}" width="${Math.round(8 * scale)}" height="${Math.round(24 * scale)}" rx="1.5" fill="#11151b" stroke="#363d47" stroke-width="0.9"/>
+  <rect x="${xa - rLip}" y="${cy + 1}" width="${Math.round(6 * scale)}" height="3" fill="url(#${u}chrome)"/>`;
+  // Enclosed lower mudguard valance panel behind hub line connecting rear outer rim down to flap bracket
+  const innerBacking = xs.length > 1
+    ? `<rect x="${xa + Math.round(20 * scale)}" y="${cy - 4}" width="${xb - xa - Math.round(40 * scale)}" height="${Math.round(18 * scale)}" fill="#0a0d12"/>`
+    : '';
   const flap =
     opts.flap === false
       ? ''
       : `<rect x="${xb + rOuter - 1}" y="${cy - 3}" width="6.5" height="${Math.round(33 * scale)}" rx="1.5" fill="#0b0c0e" stroke="#2f3640" stroke-width="0.9"/>
-         <rect x="${xb + rOuter}" y="${cy - 3}" width="5" height="3" fill="url(#${u}chrome)"/>`;
+         <rect x="${xb + rOuter}" y="${cy - 3}" width="5" height="3" fill="url(#${u}chrome)"/>
+         <rect x="${xb + rOuter + 0.5}" y="${cy + Math.round(24 * scale)}" width="4" height="2" fill="#e2e8f0" opacity="0.5"/>`;
 
-  return `${well}${xs.map(x => spinWheel(u, x, moving, cy, kind, scale)).join('')}${lip}${flap}`;
+  return `${well}${innerBacking}${xs.map(x => spinWheel(u, x, moving, cy, kind, scale)).join('')}${lip}${frontApron}${flap}`;
 }
 
-/** Aero side skirt panel under a box-type trailer. */
+/** Full-height aerodynamic side skirt panel enclosing under-trailer space down to realistic road clearance. */
 export function trailerSkirt(u: string, P: Palette, xa: number, xb: number): string {
   if (xb - xa < 36) return '';
   const w = xb - xa;
   const ribs: string[] = [];
-  for (let x = xa + 26; x < xb - 12; x += 42) {
-    ribs.push(`<rect x="${x}" y="191" width="2" height="14"/>`);
+  for (let x = xa + 28; x < xb - 14; x += 48) {
+    ribs.push(`<rect x="${x}" y="182" width="1.8" height="34"/>`);
   }
-  return `<rect x="${xa}" y="188" width="${w}" height="21" rx="3" fill="${darken(P.trailerPaint, 0.56)}" stroke="#0b0c0e" stroke-opacity=".55"/>
-  <rect x="${xa}" y="188" width="${w}" height="3" fill="#ffffff" opacity=".14"/>
+  const markers: string[] = [];
+  for (let x = xa + 24; x < xb - 20; x += 96) {
+    markers.push(`<circle cx="${x}" cy="221" r="1.8" fill="#ffa21a"/>`);
+  }
+  return `<g>
+  <rect x="${xa}" y="179" width="${w}" height="46" rx="3" fill="${darken(P.trailerPaint, 0.52)}" stroke="#0b0c0e" stroke-opacity=".65"/>
+  <rect x="${xa}" y="179" width="${w}" height="4" fill="#ffffff" opacity=".14"/>
+  <rect x="${xa + 1}" y="188" width="${w - 2}" height="26" fill="#000" opacity=".12"/>
   <g fill="#000" opacity=".28">${ribs.join('')}</g>
-  <rect x="${xa}" y="207" width="${w}" height="2.8" rx="1.4" fill="url(#${u}chrome)"/>`;
+  <rect x="${xa}" y="216" width="${w}" height="2.8" rx="1.4" fill="url(#${u}chrome)"/>
+  <rect x="${xa + 1}" y="219" width="${w - 2}" height="7.5" rx="2" fill="#0c0f14" stroke="#262d36" stroke-width="0.8"/>
+  ${markers.join('')}
+  </g>`;
 }
 
 /** Subtle interior cabin silhouettes (seat, steering wheel, dash cowl) clipped to glass area. */

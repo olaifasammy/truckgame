@@ -206,6 +206,13 @@ export function hasHubInRegion(S: any, region: RegionName): boolean {
   return REGIONAL_HUBS.some(h => h.region === region && S.depots.includes(h.id));
 }
 
+export function getHubCountry(hubOrCity: RegionalHub | string, locationsMap: Record<string, { country?: string }>): string {
+  const cityKey = typeof hubOrCity === 'string'
+    ? (REGIONAL_HUBS.find(h => h.id === hubOrCity)?.city || hubOrCity)
+    : hubOrCity.city;
+  return locationsMap[cityKey]?.country || locationsMap[cityKey?.toUpperCase()]?.country || 'International';
+}
+
 export interface WarehouseUpgrade {
   id: string;
   name: string;

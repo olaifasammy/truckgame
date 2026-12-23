@@ -7,10 +7,11 @@ export interface DriverTrait {
   name: string;
   desc: string;
   effect: {
-    fuelMod?: number;      // e.g. -0.05 (-5% fuel consumption)
-    wearMod?: number;      // e.g. -0.10 (-10% component wear)
-    speedMod?: number;     // e.g. +0.05 (+5% top speed)
-    payoutMod?: number;    // e.g. +0.10 (+10% job payout bonus)
+    fuelMod?: number;      // e.g. -0.18 (-18% fuel consumption)
+    wearMod?: number;      // e.g. -0.15 (-15% component wear)
+    speedMod?: number;     // e.g. +0.12 (+12% cruising speed)
+    riskMod?: number;      // e.g. -0.30 (-30% incident risk)
+    payoutMod?: number;    // optional future/special payout bonus
     fatigueMod?: number;   // e.g. -0.20 (-20% fatigue buildup)
   };
 }
@@ -24,6 +25,7 @@ export interface DriverIncidentEntry {
   truckName: string;
   route?: string;
   costUsd?: number;
+  isPreventable?: boolean;
 }
 
 export interface DriverTripSummary {

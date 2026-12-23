@@ -3,6 +3,7 @@ import { blocker } from '../../systems/jobs';
 import { renderCargoBadge } from '../../domain/freight/cargo/cargo-svgs';
 import { getDispatchNeuralNetwork } from '../../domain/ai/neuralNetwork';
 import { calculateDispatchFeatureVector } from '../../domain/ai/ai.engine';
+import { CustomsEngine } from '../../domain/dispatch/customs';
 
 export interface ControlTabCtx {
   S: any;
@@ -88,7 +89,9 @@ export function renderControlTab(ctx: ControlTabCtx): string {
           </div>
         ` : availableJobs.slice(0, 8).map((j: any) => {
           const blockerReason = blocker(S, j);
+          const borderInfo = CustomsEngine.inspectRoute(S, j.from, j.to);
           const isMatchable = !blockerReason && idleTrucks.length > 0;
+          const borderHoldFlag = isMatchable && borderInfo.isCrossBorder && !borderInfo.cleared;
           const candidateTruck = idleTrucks[0] || (S.fleet || [])[0];
           let neuralFit = 68;
           if (candidateTruck) {
@@ -112,8 +115,8 @@ export function renderControlTab(ctx: ControlTabCtx): string {
 
                 <div class="flex items-center justify-between gap-2 mt-1 text-[11px]">
                   <span class="text-slate-400 truncate">${j.from} → ${j.to} · ${(j.km || 0).toLocaleString()} km</span>
-                  <span class="font-mono tabular-nums font-semibold shrink-0 ${isMatchable ? 'text-emerald-400' : 'text-rose-400'}">
-                    ${neuralFit}% fit · ${isMatchable ? 'Eligible' : blockerReason || 'No idle unit'}
+                  <span class="font-mono tabular-nums font-semibold shrink-0 ${!isMatchable ? 'text-rose-400' : borderHoldFlag ? 'text-amber-300' : 'text-emerald-400'}">
+                    ${neuralFit}% fit · ${isMatchable ? (borderHoldFlag ? 'Border Hold (+4h)' : 'Eligible') : blockerReason || 'No idle unit'}
                   </span>
                 </div>
               </div>

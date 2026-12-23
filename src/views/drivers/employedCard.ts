@@ -2,6 +2,7 @@ import { set } from '../../core/store';
 import { action } from '../../core/ui';
 import { ic } from '../../core/icons';
 import { TRAIT_REGISTRY } from '../../domain/drivers/drivers.names';
+import { formatSkillSummary } from '../../domain/drivers/skillProfile';
 import { DRIVER_CERTIFICATIONS } from '../../domain/drivers/certifications';
 import { skillUpgradeCost, transferFee } from './helpers';
 import { resolveTruckRegion } from '../../data/world';
@@ -206,6 +207,9 @@ export function renderEmployedCard(d: any, S: any, isExpanded: boolean): string 
                 <div class="text-[12.5px] font-bold text-slate-100">Commercial Skill Advancement</div>
                 <div class="text-[11px] text-slate-400 mt-0.5">
                   Level ${d.skill}/5 · ${'★'.repeat(d.skill)}${'☆'.repeat(5 - d.skill)}
+                </div>
+                <div class="text-[10.5px] font-mono tabular-nums text-emerald-400/90 mt-1">
+                  ${formatSkillSummary(d.skill)}
                 </div>
               </div>
               ${d.skill >= 5 ? `

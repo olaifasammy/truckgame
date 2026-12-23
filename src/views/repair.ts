@@ -2,6 +2,7 @@ import { ic } from '../core/icons';
 import { action, fmt, dur, toast } from '../core/ui';
 import { refresh, set } from '../core/store';
 import { TRUCK_MODELS } from '../domain/trucks/trucks.data';
+import { isElectricTruckModel } from '../domain/trucks/ev-charging';
 import { PART_ICONS, PART_LABELS } from '../systems/calc';
 import { LOCATIONS, RegionName, resolveTruckRegion } from '../data/world';
 import { renderDiagnosticTable } from './repair/diagnostic-table';
@@ -103,13 +104,15 @@ action('hoist-truck-to-bay', d => {
   // Auto-select components that need repair for convenience
   const truck = S.fleet?.find((t: any) => t.id === id);
   if (truck) {
+    const isEv = isElectricTruckModel(TRUCK_MODELS[truck.modelId]);
     Object.entries(truck.components || {}).forEach(([p, comp]: [string, any]) => {
+      if (isEv && (p === 'fuelFilter' || p === 'airFilter' || p === 'oilFilter')) return;
       const h = typeof comp === 'number' ? comp : comp?.health ?? 100;
       if (h < 90) selectedPartsSet.add(p);
     });
-    if ((truck.fluids?.oil || 40) < 25) selectedPartsSet.add('oil');
+    if (!isEv && (truck.fluids?.oil || 40) < 25) selectedPartsSet.add('oil');
     if ((truck.fluids?.coolant || 100) < 60) selectedPartsSet.add('coolant');
-    if ((truck.fluids?.adBlue || 100) < 50) selectedPartsSet.add('adBlue');
+    if (!isEv && (truck.fluids?.adBlue || 100) < 50) selectedPartsSet.add('adBlue');
   }
   refresh();
 });
@@ -139,9 +142,13 @@ action('select-all-parts', () => {
   const S = (window as any).__getStore?.();
   const truck = S?.fleet?.find((t: any) => t.id === S.repairTruckId);
   if (!truck) return;
+  const isEv = isElectricTruckModel(TRUCK_MODELS[truck.modelId]);
   selectedPartsSet.clear();
-  Object.keys(truck.components).forEach(p => selectedPartsSet.add(p));
-  ['oil', 'coolant', 'adBlue'].forEach(p => selectedPartsSet.add(p));
+  Object.keys(truck.components).forEach(p => {
+    if (isEv && (p === 'fuelFilter' || p === 'airFilter' || p === 'oilFilter')) return;
+    selectedPartsSet.add(p);
+  });
+  (isEv ? ['coolant'] : ['oil', 'coolant', 'adBlue']).forEach(p => selectedPartsSet.add(p));
   refresh();
 });
 
@@ -149,14 +156,16 @@ action('select-worn-parts', () => {
   const S = (window as any).__getStore?.();
   const truck = S?.fleet?.find((t: any) => t.id === S.repairTruckId);
   if (!truck) return;
+  const isEv = isElectricTruckModel(TRUCK_MODELS[truck.modelId]);
   selectedPartsSet.clear();
   Object.entries(truck.components).forEach(([k, comp]: [string, any]) => {
+    if (isEv && (k === 'fuelFilter' || k === 'airFilter' || k === 'oilFilter')) return;
     const health = typeof comp === 'number' ? comp : comp?.health ?? 100;
     if (health < 95) selectedPartsSet.add(k);
   });
-  if ((truck.fluids?.oil || 40) < 30) selectedPartsSet.add('oil');
+  if (!isEv && (truck.fluids?.oil || 40) < 30) selectedPartsSet.add('oil');
   if ((truck.fluids?.coolant || 100) < 80) selectedPartsSet.add('coolant');
-  if ((truck.fluids?.adBlue || 100) < 70) selectedPartsSet.add('adBlue');
+  if (!isEv && (truck.fluids?.adBlue || 100) < 70) selectedPartsSet.add('adBlue');
   refresh();
 });
 
@@ -179,13 +188,16 @@ action('submit-repair', () => {
 });
 
 function calculateTruckHealth(truck: any) {
-  const healthValues = Object.values(truck.components || {}).map((c: any) => typeof c === 'number' ? c : c?.health ?? 100);
+  const isEv = isElectricTruckModel(TRUCK_MODELS[truck.modelId]);
+  const healthValues = Object.entries(truck.components || {})
+    .filter(([k]) => !(isEv && (k === 'fuelFilter' || k === 'airFilter' || k === 'oilFilter')))
+    .map(([, c]: [string, any]) => typeof c === 'number' ? c : c?.health ?? 100);
   const avgHealth = healthValues.length > 0 ? Math.round(healthValues.reduce((a: number, b: number) => a + b, 0) / healthValues.length) : 100;
   const minHealth = healthValues.length > 0 ? Math.min(...healthValues) : 100;
-  const lowFluids = (truck.fluids?.coolant || 100) < 40 || (truck.fluids?.oil || 40) < 15 || (truck.fluids?.adBlue || 100) < 25;
-  
+  const lowFluids = (truck.fluids?.coolant ?? 100) < 40 || (!isEv && ((truck.fluids?.oil ?? 40) < 15 || (truck.fluids?.adBlue ?? 100) < 25));
+
   let statusTier: 'critical' | 'warning' | 'optimal' = 'optimal';
-  if (avgHealth < 50 || minHealth < 35 || (truck.fluids?.coolant || 100) < 20) {
+  if (avgHealth < 50 || minHealth < 35 || (truck.fluids?.coolant ?? 100) < 20) {
     statusTier = 'critical';
   } else if (avgHealth < 80 || minHealth < 60 || lowFluids) {
     statusTier = 'warning';
@@ -500,7 +512,9 @@ export default {
 
                 <!-- Component Checklist Grid -->
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:16px;">
-                  ${Object.entries(truck.components).map(([key, comp]: [string, any]) => {
+                  ${Object.entries(truck.components)
+                    .filter(([key]) => !isElectricTruckModel(model) || (key !== 'fuelFilter' && key !== 'airFilter' && !(key === 'oilFilter' && (model?.oilCapacity ?? 0) === 0)))
+                    .map(([key, comp]: [string, any]) => {
                     const health = Math.round(typeof comp === 'number' ? comp : comp?.health ?? 100);
                     const isSelected = selectedPartsSet.has(key);
                     const isMint = health >= 100;
@@ -526,11 +540,14 @@ export default {
                   }).join('')}
 
                   <!-- Fluid Consumables Checklist -->
-                  ${[
-                    { key: 'oil', label: 'Engine Oil Flush & Refill', val: Math.round((truck.fluids.oil / (model?.oilCapacity || 40)) * 100) },
-                    { key: 'coolant', label: 'Heavy Duty Coolant Flush', val: Math.round(truck.fluids.coolant) },
-                    { key: 'adBlue', label: 'DEF / AdBlue Top-Up', val: Math.round(truck.fluids.adBlue) }
-                  ].map(fluid => {
+                  ${(isElectricTruckModel(model)
+                    ? [{ key: 'coolant', label: 'HV Battery Thermal Coolant Flush', val: Math.round(truck.fluids.coolant ?? 100) }]
+                    : [
+                        { key: 'oil', label: 'Engine Oil Flush & Refill', val: Math.round(((truck.fluids.oil ?? (model?.oilCapacity || 40)) / (model?.oilCapacity || 40)) * 100) },
+                        { key: 'coolant', label: 'Heavy Duty Coolant Flush', val: Math.round(truck.fluids.coolant ?? 100) },
+                        { key: 'adBlue', label: 'DEF / AdBlue Top-Up', val: Math.round(truck.fluids.adBlue ?? 100) }
+                      ]
+                  ).map(fluid => {
                     const isSelected = selectedPartsSet.has(fluid.key);
                     const isFull = fluid.val >= 99;
                     const eff = getPartEffectiveCost(S, truck, fluid.key);

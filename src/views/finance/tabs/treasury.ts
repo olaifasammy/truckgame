@@ -1,10 +1,49 @@
-import { fmt, action } from '../../../core/ui';
+import { fmt, fmtCompact, action } from '../../../core/ui';
 import { refresh } from '../../../core/store';
-import { calculateCreditRating } from '../../../domain/finance/banking';
 import { calculateBalanceSheet, calculateIncomeStatement } from '../../../domain/finance/accounting';
 
 let selectedDayKey: string = 'today';
 let ledgerFilter: 'all' | 'expense' | 'revenue' = 'all';
+let ledgerCategory: string = 'all';
+let ledgerSearch: string = '';
+let ledgerPage: number = 1;
+let ledgerCollapsed: boolean = false;
+const LEDGER_PAGE_SIZE = 8;
+
+const LEDGER_CATEGORY_GROUPS: { id: string; label: string; match: (cat: string) => boolean }[] = [
+  { id: 'all', label: 'All Categories', match: () => true },
+  { id: 'freight', label: 'Freight & Tenders', match: c => c === 'revenue_freight' || c === 'revenue_bonus' },
+  { id: 'fuel', label: 'Fuel & Energy', match: c => c === 'expense_fuel' },
+  { id: 'payroll', label: 'Payroll & Crew', match: c => c === 'expense_payroll' },
+  { id: 'maintenance', label: 'Maintenance & Repairs', match: c => c === 'expense_maintenance' },
+  { id: 'tolls', label: 'Tolls & Permits', match: c => c === 'expense_toll' || c === 'expense_permit' },
+  { id: 'assets', label: 'Fleet & Hubs', match: c => c === 'expense_purchase' || c === 'expense_unlock' || c === 'revenue_asset' },
+  { id: 'finance', label: 'Finance & Markets', match: c => c === 'expense_finance' || c === 'expense_crypto' || c === 'revenue_crypto' },
+  { id: 'other', label: 'Other', match: c => c === 'expense_other' || c === 'revenue_other' }
+];
+
+function formatLedgerCategory(cat: string): string {
+  switch (cat) {
+    case 'revenue_freight': return 'Freight';
+    case 'revenue_bonus': return 'Bonus';
+    case 'revenue_crypto': return 'Crypto Sale';
+    case 'revenue_asset': return 'Asset Sale';
+    case 'expense_fuel': return 'Fuel';
+    case 'expense_toll': return 'Toll';
+    case 'expense_payroll': return 'Payroll';
+    case 'expense_maintenance': return 'Repair';
+    case 'expense_purchase': return 'Acquisition';
+    case 'expense_permit': return 'Permit';
+    case 'expense_unlock': return 'Expansion';
+    case 'expense_crypto': return 'Crypto Buy';
+    case 'expense_finance': return 'Finance';
+    default: return (cat || 'General').replace(/^(revenue_|expense_)/, '');
+  }
+}
+
+function escapeHtmlAttr(val: string): string {
+  return String(val || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
 
 action('finance-select-day', d => {
   selectedDayKey = (d as any).day || 'today';
@@ -13,6 +52,52 @@ action('finance-select-day', d => {
 
 action('finance-ledger-filter', d => {
   ledgerFilter = ((d as any).filter || 'all') as 'all' | 'expense' | 'revenue';
+  ledgerPage = 1;
+  refresh();
+});
+
+action('finance-ledger-cat', d => {
+  if ((d as any).value === undefined) return;
+  ledgerCategory = (d as any).value || 'all';
+  ledgerPage = 1;
+  refresh();
+});
+
+action('finance-ledger-search', d => {
+  if ((d as any).value === undefined) return;
+  ledgerSearch = String((d as any).value || '');
+  ledgerPage = 1;
+  refresh();
+  if (typeof document !== 'undefined') {
+    requestAnimationFrame(() => {
+      const el = document.getElementById('treasury-ledger-search') as HTMLInputElement | null;
+      if (el) {
+        el.focus();
+        const len = el.value.length;
+        el.setSelectionRange(len, len);
+      }
+    });
+  }
+});
+
+action('finance-ledger-page', d => {
+  const targetPage = Number((d as any).page);
+  if (Number.isFinite(targetPage) && targetPage >= 1) {
+    ledgerPage = Math.floor(targetPage);
+    refresh();
+  }
+});
+
+action('finance-ledger-toggle', () => {
+  ledgerCollapsed = !ledgerCollapsed;
+  refresh();
+});
+
+action('finance-ledger-reset', () => {
+  ledgerFilter = 'all';
+  ledgerCategory = 'all';
+  ledgerSearch = '';
+  ledgerPage = 1;
   refresh();
 });
 
@@ -58,7 +143,7 @@ function buildDayRecord(S: any, dayKey: string) {
   return null;
 }
 
-function renderDailyAuditCard(S: any): string {
+function renderDailyAuditSection(S: any): string {
   const history: any[] = Array.isArray(S.dailyHistory) ? S.dailyHistory : [];
   if (selectedDayKey !== 'today' && !history.some(h => h.date === selectedDayKey)) {
     selectedDayKey = 'today';
@@ -85,324 +170,432 @@ function renderDailyAuditCard(S: any): string {
   if ((rec.salaries || 0) > (rec.revenue || 0) && (rec.salaries || 0) > 0) hiddenWarnings.push(`Driver Salaries (${fmt(rec.salaries)}) exceed Revenue (${fmt(rec.revenue)}) — idle drivers still draw daily pay.`);
 
   const ledger: any[] = Array.isArray(S.ledger) ? [...S.ledger].reverse() : [];
+  const catGroup = LEDGER_CATEGORY_GROUPS.find(g => g.id === ledgerCategory) || LEDGER_CATEGORY_GROUPS[0];
+  const q = ledgerSearch.trim().toLowerCase();
+
   const filteredLedger = ledger.filter((entry: any) => {
-    if (ledgerFilter === 'revenue') return entry.amount > 0;
-    if (ledgerFilter === 'expense') return entry.amount < 0;
+    if (ledgerFilter === 'revenue' && !(entry.amount > 0)) return false;
+    if (ledgerFilter === 'expense' && !(entry.amount < 0)) return false;
+    if (!catGroup.match(entry.category || '')) return false;
+    if (q) {
+      const desc = String(entry.description || '').toLowerCase();
+      const catLabel = formatLedgerCategory(entry.category || '').toLowerCase();
+      if (!desc.includes(q) && !catLabel.includes(q)) return false;
+    }
     return true;
-  }).slice(0, 20);
+  });
+
+  const totalFiltered = filteredLedger.length;
+  const totalPages = Math.max(1, Math.ceil(totalFiltered / LEDGER_PAGE_SIZE));
+  if (ledgerPage > totalPages) ledgerPage = totalPages;
+  const startIdx = (ledgerPage - 1) * LEDGER_PAGE_SIZE;
+  const pageEntries = filteredLedger.slice(startIdx, startIdx + LEDGER_PAGE_SIZE);
+
+  const matchedInflow = filteredLedger.reduce((sum, tx) => sum + (tx.amount > 0 ? tx.amount : 0), 0);
+  const matchedOutflow = filteredLedger.reduce((sum, tx) => sum + (tx.amount < 0 ? Math.abs(tx.amount) : 0), 0);
+  const hasActiveFilter = ledgerFilter !== 'all' || ledgerCategory !== 'all' || q.length > 0;
 
   return `
-    <!-- DAILY ACCOUNTING & PAST-DAYS AUDIT -->
-    <div style="padding: 16px; background:var(--s1); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow-sm);">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-bottom:1px solid var(--line); padding-bottom:12px; margin-bottom:14px;">
+    <section class="rounded-2xl bg-[#11192b] border border-slate-800 p-4 space-y-4">
+      <div class="flex items-start justify-between gap-3 flex-wrap pb-3 border-b border-slate-800">
         <div>
-          <span style="font-size:14px; font-weight:900; color:var(--tx); text-transform:uppercase; letter-spacing:1.2px;">Daily Accounting & Audit</span>
-          <div style="font-size:11px; color:var(--mu); margin-top:2px;">Actual recorded cashflows for Today & Past Days</div>
+          <h3 class="m-0 text-[14px] font-extrabold text-slate-100">Daily Cashflow &amp; Ledger Audit</h3>
+          <p class="m-0 text-[11.5px] text-slate-400 mt-0.5">Recorded revenue and expenses for today and prior operating days</p>
         </div>
-        <div style="text-align:right;">
-          <div style="font-size:10px; color:var(--mu); font-weight:800; text-transform:uppercase;">${selectedDayKey === 'today' ? 'TODAY NET' : `${rec.date} NET`}</div>
-          <div style="font-size:18px; font-weight:900; font-family:var(--font-mono); color:${rec.net >= 0 ? 'var(--grn)' : '#ef4444'};">
+        <div class="text-right">
+          <div class="text-[10.5px] text-slate-400 font-semibold uppercase tracking-wide">${selectedDayKey === 'today' ? 'Today Net' : `${rec.date} Net`}</div>
+          <div class="font-mono tabular-nums text-[18px] font-extrabold ${rec.net >= 0 ? 'text-emerald-400' : 'text-rose-400'}">
             ${rec.net >= 0 ? '+' : ''}${fmt(rec.net)}
           </div>
         </div>
       </div>
 
-      <!-- Day Selector Pills -->
-      <div style="display:flex; gap:6px; overflow-x:auto; padding-bottom:8px; margin-bottom:12px;">
-        <button class="btn ${selectedDayKey === 'today' ? 'gold' : 'alt'}" style="padding:5px 10px; font-size:10px; font-weight:800; white-space:nowrap;" data-act="finance-select-day" data-day="today">
-          TODAY (${S.dailyAccountingDate || 'LIVE'})
+      <!-- Day Switcher -->
+      <div class="flex items-center gap-1.5 overflow-x-auto pb-1">
+        <button
+          type="button"
+          data-act="finance-select-day"
+          data-day="today"
+          class="min-h-[38px] px-3 rounded-lg text-[11.5px] font-bold whitespace-nowrap cursor-pointer transition-all shrink-0 ${selectedDayKey === 'today' ? 'bg-amber-400 text-slate-950' : 'bg-[#0b1220] border border-slate-800 text-slate-300 hover:border-slate-700'}"
+        >
+          Today · ${S.dailyAccountingDate || 'Live'}
         </button>
         ${history.map((h: any) => `
-          <button class="btn ${selectedDayKey === h.date ? 'gold' : 'alt'}" style="padding:5px 10px; font-size:10px; font-weight:800; white-space:nowrap;" data-act="finance-select-day" data-day="${h.date}">
-            ${h.date} (${h.net >= 0 ? '+' : ''}${fmt(h.net)})
+          <button
+            type="button"
+            data-act="finance-select-day"
+            data-day="${h.date}"
+            class="min-h-[38px] px-3 rounded-lg text-[11.5px] font-semibold font-mono tabular-nums whitespace-nowrap cursor-pointer transition-all shrink-0 ${selectedDayKey === h.date ? 'bg-amber-400 text-slate-950 font-bold' : 'bg-[#0b1220] border border-slate-800 text-slate-300 hover:border-slate-700'}"
+          >
+            ${h.date} (${h.net >= 0 ? '+' : ''}${fmtCompact(h.net)})
           </button>
         `).join('')}
       </div>
 
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding:8px 12px; margin-bottom:12px; background:var(--bg); border:1px solid var(--line); border-radius:8px; font-size:11px;">
-        <span style="color:var(--mu); font-weight:700;">Pending Weekly Payroll (Paid End of Week):</span>
-        <span style="font-family:var(--font-mono); font-weight:900; color:var(--gold);">
+      <!-- Pending Payroll Strip -->
+      <div class="flex items-center justify-between gap-3 flex-wrap px-3.5 py-2.5 rounded-xl bg-[#0b1220] border border-slate-800 text-[12px]">
+        <span class="text-slate-400 font-medium">Accrued Weekly Payroll (End-of-Week Settlement)</span>
+        <span class="font-mono tabular-nums font-bold text-amber-300">
           ${fmt(Math.round(S.accruedPayroll || 0))} · Payday in ${Math.max(0, 7 - (S.payrollWeekDays || 0)).toFixed(1)}d
         </span>
       </div>
 
       ${hiddenWarnings.length > 0 || (topDrain && topDrain.value > 0) ? `
-        <div style="background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.3); border-radius:10px; padding:10px 12px; margin-bottom:14px; font-size:11px; line-height:1.5;">
-          <div style="font-weight:900; color:var(--gold); text-transform:uppercase; font-size:10px; margin-bottom:4px;">Cost-Drain Diagnostic</div>
-          ${topDrain && topDrain.value > 0 ? `<div style="color:var(--tx);">• Biggest Expense: <b>${topDrain.label}</b> (${fmt(topDrain.value)})</div>` : ''}
-          ${hiddenWarnings.map(w => `<div style="color:#fca5a5;">• ${w}</div>`).join('')}
+        <div class="rounded-xl bg-amber-500/10 border border-amber-500/30 px-3.5 py-3 space-y-1 text-[12px]">
+          <div class="text-[11px] font-extrabold uppercase tracking-wide text-amber-300">Cost-Drain Diagnostic</div>
+          ${topDrain && topDrain.value > 0 ? `<div class="text-slate-200">Largest expense: <strong class="text-slate-100">${topDrain.label}</strong> (<span class="font-mono tabular-nums">${fmt(topDrain.value)}</span>)</div>` : ''}
+          ${hiddenWarnings.map(w => `<div class="text-rose-300">${w}</div>`).join('')}
         </div>
       ` : ''}
 
-      <table style="width:100%; border-collapse:collapse; font-size:12px;">
-        <tbody>
-          <tr style="border-bottom:1px solid var(--line);">
-            <td style="padding:8px 0; color:var(--grn); font-weight:800;">Total Revenue Recorded</td>
-            <td style="padding:8px 0; text-align:right; color:var(--grn); font-weight:900; font-family:var(--font-mono);">+${fmt(rec.revenue || 0)}</td>
-          </tr>
-          ${expenseRows.map(row => `
-            <tr style="border-bottom:1px solid var(--line);">
-              <td style="padding:7px 0;">
-                <div style="color:${row.value > 0 ? 'var(--tx)' : 'var(--mu)'}; font-weight:600;">${row.label}</div>
-                <div style="font-size:9px; color:var(--mu);">${row.hint}</div>
-              </td>
-              <td style="padding:7px 0; text-align:right; color:${row.value > 0 ? '#ef4444' : 'var(--mu)'}; font-weight:800; font-family:var(--font-mono);">
-                ${row.value > 0 ? `-${fmt(row.value)}` : '$0'}
-              </td>
-            </tr>
-          `).join('')}
-          <tr style="border-top:1.5px solid var(--line);">
-            <td style="padding:10px 0; font-weight:900; color:var(--tx);">Total Expenses</td>
-            <td style="padding:10px 0; text-align:right; color:#ef4444; font-weight:900; font-family:var(--font-mono);">-${fmt(rec.totalExpenses || 0)}</td>
-          </tr>
-        </tbody>
-      </table>
-
-      <!-- Recent Ledger Entries -->
-      <div style="margin-top:16px; padding-top:14px; border-top:1px solid var(--line);">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-          <span style="font-size:11px; font-weight:900; color:var(--tx); text-transform:uppercase;">Recent Ledger Transactions (${ledger.length})</span>
-          <div style="display:flex; gap:4px;">
-            <button class="btn ${ledgerFilter === 'all' ? 'gold' : 'alt'}" style="padding:3px 8px; font-size:9px; font-weight:800;" data-act="finance-ledger-filter" data-filter="all">ALL</button>
-            <button class="btn ${ledgerFilter === 'expense' ? 'gold' : 'alt'}" style="padding:3px 8px; font-size:9px; font-weight:800;" data-act="finance-ledger-filter" data-filter="expense">EXPENSES</button>
-            <button class="btn ${ledgerFilter === 'revenue' ? 'gold' : 'alt'}" style="padding:3px 8px; font-size:9px; font-weight:800;" data-act="finance-ledger-filter" data-filter="revenue">REVENUE</button>
-          </div>
+      <!-- Revenue vs Expense Breakdown -->
+      <div class="divide-y divide-slate-800/80 text-[12.5px]">
+        <div class="py-2.5 flex items-center justify-between gap-3">
+          <span class="font-bold text-emerald-400">Total Revenue Recorded</span>
+          <span class="font-mono tabular-nums font-extrabold text-emerald-400">+${fmt(rec.revenue || 0)}</span>
         </div>
-        <div style="max-height:220px; overflow-y:auto; display:flex; flex-direction:column; gap:4px;">
-          ${filteredLedger.length === 0 ? `
-            <div style="padding:14px; text-align:center; color:var(--mu); font-size:10px; font-family:var(--font-mono);">No recorded ledger transactions yet.</div>
-          ` : filteredLedger.map((tx: any) => {
-            const isPos = tx.amount >= 0;
-            const dateStr = new Date(tx.timestamp).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-            return `
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 8px; background:var(--bg); border:1px solid var(--line); border-radius:6px; font-size:10px;">
-                <div style="min-width:0; flex:1;">
-                  <div style="color:var(--tx); font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${tx.description}</div>
-                  <div style="font-size:9px; color:var(--mu); font-family:var(--font-mono);">${dateStr} · ${tx.category}</div>
-                </div>
-                <div style="font-family:var(--font-mono); font-weight:900; color:${isPos ? 'var(--grn)' : '#ef4444'}; white-space:nowrap;">
-                  ${isPos ? '+' : ''}${fmt(tx.amount)}
-                </div>
-              </div>
-            `;
-          }).join('')}
+        ${expenseRows.map(row => `
+          <div class="py-2.5 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="${row.value > 0 ? 'text-slate-200 font-semibold' : 'text-slate-400 font-medium'}">${row.label}</div>
+              <div class="text-[11px] text-slate-500">${row.hint}</div>
+            </div>
+            <div class="font-mono tabular-nums font-bold shrink-0 ${row.value > 0 ? 'text-rose-400' : 'text-slate-500'}">
+              ${row.value > 0 ? `-${fmt(row.value)}` : '$0'}
+            </div>
+          </div>
+        `).join('')}
+        <div class="pt-3 flex items-center justify-between gap-3 font-extrabold">
+          <span class="text-slate-100">Total Expenses</span>
+          <span class="font-mono tabular-nums text-rose-400">-${fmt(rec.totalExpenses || 0)}</span>
         </div>
       </div>
-    </div>
+
+      <!-- Paginated & Searchable Transaction Ledger -->
+      <div class="pt-3 border-t border-slate-800 space-y-3">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div>
+            <h4 class="m-0 text-[13px] font-bold text-slate-100">
+              Transaction Ledger <span class="font-mono tabular-nums text-slate-400 font-semibold">(${ledger.length} recorded)</span>
+            </h4>
+            <div class="text-[11px] text-slate-400 font-mono tabular-nums mt-0.5">
+              Matched Inflow <span class="text-emerald-400">+${fmtCompact(matchedInflow)}</span> · Outflow <span class="text-rose-400">-${fmtCompact(matchedOutflow)}</span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            data-act="finance-ledger-toggle"
+            class="min-h-[38px] px-3 rounded-lg bg-[#0b1220] border border-slate-800 text-[11.5px] font-semibold text-slate-300 hover:border-slate-700 cursor-pointer whitespace-nowrap"
+          >
+            ${ledgerCollapsed ? 'Show Entries' : 'Hide Entries'}
+          </button>
+        </div>
+
+        ${!ledgerCollapsed ? `
+          <!-- Ledger Controls: Flow Filter, Category Select & Search -->
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+            <div class="sm:col-span-5 relative">
+              <input
+                id="treasury-ledger-search"
+                type="text"
+                value="${escapeHtmlAttr(ledgerSearch)}"
+                data-act="finance-ledger-search"
+                placeholder="Search description or category..."
+                class="w-full min-h-[40px] px-3 rounded-lg bg-[#0b1220] border border-slate-800 text-[12px] text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
+              />
+            </div>
+
+            <div class="sm:col-span-3">
+              <select
+                id="treasury-ledger-cat"
+                data-act="finance-ledger-cat"
+                aria-label="Ledger category filter"
+                class="w-full min-h-[40px] px-2.5 rounded-lg bg-[#0b1220] border border-slate-800 text-[12px] text-slate-200 focus:outline-none focus:border-amber-400"
+              >
+                ${LEDGER_CATEGORY_GROUPS.map(g => `
+                  <option value="${g.id}" ${ledgerCategory === g.id ? 'selected' : ''}>${g.label}</option>
+                `).join('')}
+              </select>
+            </div>
+
+            <div class="sm:col-span-4 flex items-center gap-1 p-1 rounded-lg bg-[#0b1220] border border-slate-800">
+              ${([
+                { id: 'all', label: 'All' },
+                { id: 'revenue', label: 'Inflow' },
+                { id: 'expense', label: 'Outflow' }
+              ] as const).map(f => `
+                <button
+                  type="button"
+                  data-act="finance-ledger-filter"
+                  data-filter="${f.id}"
+                  class="flex-1 min-h-[32px] px-2 rounded-md text-[11px] font-bold cursor-pointer transition-all whitespace-nowrap ${ledgerFilter === f.id ? 'bg-amber-400 text-slate-950' : 'text-slate-400 hover:text-slate-200'}"
+                >
+                  ${f.label}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="divide-y divide-slate-800/80 rounded-xl bg-[#0b1220] border border-slate-800 px-3.5">
+            ${pageEntries.length === 0 ? `
+              <div class="py-6 text-center space-y-2">
+                <div class="text-[12px] text-slate-400">No ledger transactions match the active filter.</div>
+                ${hasActiveFilter ? `
+                  <button
+                    type="button"
+                    data-act="finance-ledger-reset"
+                    class="min-h-[36px] px-3 rounded-lg bg-slate-800 text-slate-200 text-[11.5px] font-semibold cursor-pointer"
+                  >
+                    Reset Filters
+                  </button>
+                ` : ''}
+              </div>
+            ` : pageEntries.map((tx: any) => {
+              const isPos = tx.amount >= 0;
+              const dateStr = new Date(tx.timestamp).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+              const catName = formatLedgerCategory(tx.category || '');
+              return `
+                <div class="py-2.5 flex items-center justify-between gap-3 text-[12px]">
+                  <div class="min-w-0 flex-1">
+                    <div class="font-semibold text-slate-100 truncate">${tx.description}</div>
+                    <div class="text-[11px] text-slate-400 font-mono tabular-nums mt-0.5">${dateStr} · ${catName}</div>
+                  </div>
+                  <div class="font-mono tabular-nums font-bold shrink-0 ${isPos ? 'text-emerald-400' : 'text-rose-400'}">
+                    ${isPos ? '+' : ''}${fmt(tx.amount)}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          <!-- Pagination Footer -->
+          <div class="flex items-center justify-between gap-2 flex-wrap text-[11.5px] text-slate-400">
+            <div class="font-mono tabular-nums">
+              ${totalFiltered === 0
+                ? '0 matching entries'
+                : `Showing ${startIdx + 1}–${Math.min(startIdx + LEDGER_PAGE_SIZE, totalFiltered)} of ${totalFiltered}`}
+              ${hasActiveFilter ? `
+                · <button type="button" data-act="finance-ledger-reset" class="text-amber-300 hover:underline font-sans font-semibold cursor-pointer">Clear filter</button>
+              ` : ''}
+            </div>
+
+            ${totalPages > 1 ? `
+              <div class="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  data-act="finance-ledger-page"
+                  data-page="${ledgerPage - 1}"
+                  ${ledgerPage <= 1 ? 'disabled' : ''}
+                  class="min-h-[38px] px-3 rounded-lg bg-[#0b1220] border border-slate-800 text-[11.5px] font-semibold text-slate-200 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer hover:border-slate-700"
+                >
+                  Prev
+                </button>
+                <span class="px-2 font-mono tabular-nums text-[11.5px] text-slate-300">
+                  ${ledgerPage} / ${totalPages}
+                </span>
+                <button
+                  type="button"
+                  data-act="finance-ledger-page"
+                  data-page="${ledgerPage + 1}"
+                  ${ledgerPage >= totalPages ? 'disabled' : ''}
+                  class="min-h-[38px] px-3 rounded-lg bg-[#0b1220] border border-slate-800 text-[11.5px] font-semibold text-slate-200 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer hover:border-slate-700"
+                >
+                  Next
+                </button>
+              </div>
+            ` : ''}
+          </div>
+        ` : ''}
+      </div>
+    </section>
   `;
 }
 
-export function renderTreasuryTab(S: any) {
-  const { rating, score } = calculateCreditRating(S);
+export function renderTreasuryTab(S: any): string {
   const bs = calculateBalanceSheet(S);
   const pnl = calculateIncomeStatement(S);
 
   return `
-    <div style="display:flex; flex-direction:column; gap:16px;">
-      
-      ${renderDailyAuditCard(S)}
-      
-      <!-- TOP STAT SUMMARY -->
-      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
-        <div class="stat-box" style="background:var(--bg); border:1px solid var(--line); border-radius:12px; padding:20px; display:flex; flex-direction:column; gap:6px; box-shadow:0 4px 12px rgba(0,0,0,0.2);">
-          <span class="stat-lab" style="font-size:11px; color:var(--mu); font-weight:900; text-transform:uppercase; letter-spacing:1px;">Total Freight Income</span>
-          <span class="stat-val" style="color:var(--grn); font-size:14px; font-weight:900; font-family:var(--font-mono);">${fmt(pnl.freightRevenueUsd)}</span>
-        </div>
+    <div class="space-y-3">
+      ${renderDailyAuditSection(S)}
 
-        <div class="stat-box" style="background:var(--bg); border:1px solid var(--line); border-radius:12px; padding:20px; display:flex; flex-direction:column; gap:6px; box-shadow:0 4px 12px rgba(0,0,0,0.2);">
-          <span class="stat-lab" style="font-size:11px; color:var(--mu); font-weight:900; text-transform:uppercase; letter-spacing:1px;">Net Equity</span>
-          <span class="stat-val" style="color:var(--gold); font-size:14px; font-weight:900; font-family:var(--font-mono);">${fmt(bs.netEnterpriseValueUsd)}</span>
+      <!-- Quick Valuation Pair -->
+      <div class="grid grid-cols-2 gap-3">
+        <div class="rounded-2xl bg-[#11192b] border border-slate-800 p-4">
+          <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wide">Cumulative Freight Income</div>
+          <div class="mt-1 font-mono tabular-nums text-[17px] font-extrabold text-emerald-400">${fmt(pnl.freightRevenueUsd)}</div>
+        </div>
+        <div class="rounded-2xl bg-[#11192b] border border-slate-800 p-4">
+          <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wide">Net Enterprise Equity</div>
+          <div class="mt-1 font-mono tabular-nums text-[17px] font-extrabold text-amber-300">${fmt(bs.netEnterpriseValueUsd)}</div>
         </div>
       </div>
 
-      <!-- RECURRING DAILY P&L (INCOME STATEMENT) -->
-      <div style="padding: 24px; background:var(--s1); border:1px solid var(--line); border-radius:14px; box-shadow:0 8px 32px rgba(0,0,0,0.3);">
-        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--line); padding-bottom:16px; margin-bottom:20px;">
-          <div>
-            <span style="font-size:14px; font-weight:900; color:var(--tx); text-transform:uppercase; letter-spacing:1.5px;">Income Statement</span>
-            <div style="font-size:11px; color:var(--mu); margin-top:2px;">Consolidated Daily Profit & Loss Analysis</div>
-          </div>
-          <div style="text-align:right;">
-            <div style="font-size:10px; color:var(--mu); font-weight:800; text-transform:uppercase; letter-spacing:1px;">DAILY NET CASHFLOW</div>
-            <div style="font-size:20px; color:${pnl.netDailyCashflowUsd >= 0 ? 'var(--grn)' : '#ef4444'}; font-weight:900; font-family:var(--font-mono);">
-              ${pnl.netDailyCashflowUsd >= 0 ? `+${fmt(pnl.netDailyCashflowUsd)}` : `-${fmt(Math.abs(pnl.netDailyCashflowUsd))}`}
+      <!-- Recurring Daily Income Statement & Balance Sheet (2-col on desktop) -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
+        <!-- Income Statement -->
+        <section class="rounded-2xl bg-[#11192b] border border-slate-800 p-4 space-y-4">
+          <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-800">
+            <div>
+              <h3 class="m-0 text-[14px] font-extrabold text-slate-100">Recurring Income Statement</h3>
+              <p class="m-0 text-[11.5px] text-slate-400 mt-0.5">Projected daily inflows &amp; fixed obligations</p>
+            </div>
+            <div class="text-right">
+              <div class="text-[10.5px] text-slate-400 uppercase">Daily Cashflow</div>
+              <div class="font-mono tabular-nums text-[16px] font-extrabold ${pnl.netDailyCashflowUsd >= 0 ? 'text-emerald-400' : 'text-rose-400'}">
+                ${pnl.netDailyCashflowUsd >= 0 ? `+${fmt(pnl.netDailyCashflowUsd)}` : `-${fmt(Math.abs(pnl.netDailyCashflowUsd))}`}
+              </div>
             </div>
           </div>
-        </div>
 
-        <!-- REVENUE TABLE -->
-        <table style="width:100%; border-collapse:collapse; margin-bottom:24px;">
-          <thead>
-            <tr style="border-bottom:1.5px solid rgba(16, 185, 129, 0.3);">
-              <th style="text-align:left; padding:10px 0; font-size:11px; color:var(--grn); font-weight:900; text-transform:uppercase; letter-spacing:1px;">Operating Revenue Inflows</th>
-              <th style="text-align:right; padding:10px 0; font-size:11px; color:var(--mu); font-weight:900; text-transform:uppercase;">Daily Rate</th>
-            </tr>
-          </thead>
-          <tbody style="font-size:13px;">
-            <tr>
-              <td style="padding:14px 0; color:var(--tx); font-weight:600;">Expected Fleet Freight Operations</td>
-              <td style="padding:14px 0; text-align:right; color:var(--grn); font-weight:900; font-family:var(--font-mono);">+${fmt(pnl.expectedFreightInflowUsd)}</td>
-            </tr>
-            <tr>
-              <td style="padding:14px 0; color:var(--mu);">Terminal & Warehouse Cross-Docking</td>
-              <td style="padding:14px 0; text-align:right; color:var(--tx); font-weight:900; font-family:var(--font-mono);">+${fmt(pnl.warehouseInflowUsd)}</td>
-            </tr>
-          </tbody>
-        </table>
-
-        <!-- OPEX TABLE -->
-        <table style="width:100%; border-collapse:collapse; margin-bottom:20px;">
-          <thead>
-            <tr style="border-bottom:1.5px solid rgba(239, 68, 68, 0.3);">
-              <th style="text-align:left; padding:10px 0; font-size:11px; color:#ef4444; font-weight:900; text-transform:uppercase; letter-spacing:1px;">Operating Expenses (OPEX)</th>
-              <th style="text-align:right; padding:10px 0; font-size:11px; color:var(--mu); font-weight:900; text-transform:uppercase;">Daily Rate</th>
-            </tr>
-          </thead>
-          <tbody style="font-size:13px;">
-            <tr>
-              <td style="padding:14px 0; color:var(--tx); font-weight:600;">CDL Driver Payroll & Wages</td>
-              <td style="padding:14px 0; text-align:right; color:#ef4444; font-weight:900; font-family:var(--font-mono);">-${fmt(pnl.driverPayrollUsd)}</td>
-            </tr>
-            <tr>
-              <td style="padding:14px 0; color:var(--mu);">Insurance Policies (Liability/Collision/Cargo)</td>
-              <td style="padding:14px 0; text-align:right; color:#ef4444; font-weight:900; font-family:var(--font-mono);">-${fmt(pnl.insuranceExpenseUsd)}</td>
-            </tr>
-            <tr>
-              <td style="padding:14px 0; color:var(--mu);">Debt Interest & Bank Servicing</td>
-              <td style="padding:14px 0; text-align:right; color:#ef4444; font-weight:900; font-family:var(--font-mono);">-${fmt(pnl.debtServiceUsd)}</td>
-            </tr>
-            <tr>
-              <td style="padding:14px 0; color:var(--mu);">Tractor Equipment Leases</td>
-              <td style="padding:14px 0; text-align:right; color:#ef4444; font-weight:900; font-family:var(--font-mono);">-${fmt(pnl.leaseExpenseUsd)}</td>
-            </tr>
-          </tbody>
-          <tfoot>
-            <tr style="border-top:2px solid var(--line);">
-              <td style="padding:18px 0; font-size:12px; font-weight:900; color:var(--mu); text-transform:uppercase; letter-spacing:1px;">Net Daily Operating Surplus</td>
-              <td style="padding:18px 0; text-align:right; font-size:16px; font-weight:900; color:${pnl.netDailyCashflowUsd >= 0 ? 'var(--grn)' : '#ef4444'}; font-family:var(--font-mono);">
-                ${pnl.netDailyCashflowUsd >= 0 ? `+${fmt(pnl.netDailyCashflowUsd)}` : `-${fmt(Math.abs(pnl.netDailyCashflowUsd))}`}
-              </td>
-            </tr>
-          </tfoot>
-        </table>
-
-        <div style="background:var(--s2); border:1px solid var(--line); border-radius:10px; padding:16px; display:flex; justify-content:space-between; align-items:center; font-size:12px;">
           <div>
-            <div style="color:var(--mu); font-weight:800; text-transform:uppercase; letter-spacing:1px; font-size:10px;">Corporate Liquidity Status</div>
-            <div style="color:var(--tx); font-weight:700; margin-top:2px;">CASH RUNWAY ANALYTICS</div>
+            <div class="text-[11px] font-bold uppercase tracking-wide text-emerald-400 pb-2 border-b border-slate-800">
+              Operating Inflows
+            </div>
+            <div class="divide-y divide-slate-800/80 text-[12.5px]">
+              <div class="py-2.5 flex justify-between gap-3">
+                <span class="text-slate-200">Expected Freight Operations</span>
+                <span class="font-mono tabular-nums font-bold text-emerald-400">+${fmt(pnl.expectedFreightInflowUsd)}</span>
+              </div>
+              <div class="py-2.5 flex justify-between gap-3">
+                <span class="text-slate-400">Terminal Cross-Docking</span>
+                <span class="font-mono tabular-nums font-bold text-slate-200">+${fmt(pnl.warehouseInflowUsd)}</span>
+              </div>
+            </div>
           </div>
-          <div style="font-weight:900; color:${pnl.runwayDays === null ? 'var(--grn)' : 'var(--gold)'}; text-align:right; font-size:14px; font-family:var(--font-mono);">
-            ${pnl.runwayDays === null ? 'SELF-SUSTAINING' : `${pnl.runwayDays} DAYS REMAINING`}
-          </div>
-        </div>
-      </div>
 
-      <!-- ENTERPRISE BALANCE SHEET & ASSET VALUATION -->
-      <div style="padding: 24px; background:var(--s1); border:1px solid var(--line); border-radius:14px; box-shadow:0 8px 32px rgba(0,0,0,0.3);">
-        <div style="font-size:14px; color:var(--gold); font-weight:900; text-transform:uppercase; margin-bottom:20px; border-bottom:1px solid var(--line); padding-bottom:16px; letter-spacing:1.5px;">
-          Enterprise Balance Sheet
-        </div>
-
-        <table style="width:100%; border-collapse:collapse; margin-bottom:24px;">
-          <thead>
-            <tr style="border-bottom:1.5px solid rgba(13, 148, 136, 0.3);">
-              <th style="text-align:left; padding:10px 0; font-size:11px; color:var(--mu); font-weight:900; text-transform:uppercase; letter-spacing:1px;">Asset Classification</th>
-              <th style="text-align:right; padding:10px 0; font-size:11px; color:var(--mu); font-weight:900; text-transform:uppercase;">Fair Market Value</th>
-            </tr>
-          </thead>
-          <tbody style="font-size:13px;">
-            <tr>
-              <td style="padding:14px 0; color:var(--tx); font-weight:600;">Liquid Cash Reserve</td>
-              <td style="padding:14px 0; text-align:right; color:var(--tx); font-weight:900; font-family:var(--font-mono);">${fmt(bs.liquidCash)}</td>
-            </tr>
-            <tr>
-              <td style="padding:14px 0; color:var(--gold);">Fleet Bonds (${bs.bondsCount % 1 === 0 ? bs.bondsCount : bs.bondsCount.toFixed(2)} FLB)</td>
-              <td style="padding:14px 0; text-align:right; color:var(--gold); font-weight:900; font-family:var(--font-mono);">${fmt(bs.bondsValueUsd)}</td>
-            </tr>
-            ${bs.cryptoValueUsd > 0 ? `
-              <tr>
-                <td style="padding:14px 0; color:var(--grn);">Digital Crypto Holdings</td>
-                <td style="padding:14px 0; text-align:right; color:var(--grn); font-weight:900; font-family:var(--font-mono);">${fmt(bs.cryptoValueUsd)}</td>
-              </tr>
-            ` : ''}
-            
-            <tr style="border-top:1px dashed var(--line);">
-              <td style="padding:14px 0; color:var(--mu);">Tractor Vehicle Fleet (${bs.fleetTractorsCount} Units)</td>
-              <td style="padding:14px 0; text-align:right; color:var(--tx); font-weight:900; font-family:var(--font-mono);">${fmt(bs.fleetTractorsValueUsd)}</td>
-            </tr>
-            <tr>
-              <td style="padding:14px 0; color:var(--mu);">Storage Yard Trailers (${bs.yardTrailersCount} Trailers)</td>
-              <td style="padding:14px 0; text-align:right; color:var(--tx); font-weight:900; font-family:var(--font-mono);">${fmt(bs.yardTrailersValueUsd)}</td>
-            </tr>
-            <tr>
-              <td style="padding:14px 0; color:var(--mu);">Regional Hub Terminals (${bs.hubTerminalsCount} Depots)</td>
-              <td style="padding:14px 0; text-align:right; color:var(--tx); font-weight:900; font-family:var(--font-mono);">${fmt(bs.hubTerminalsValueUsd)}</td>
-            </tr>
-            <tr>
-              <td style="padding:14px 0; color:var(--mu);">Garage HQ Facility (Level ${bs.garageLevel})</td>
-              <td style="padding:14px 0; text-align:right; color:var(--tx); font-weight:900; font-family:var(--font-mono);">${fmt(bs.garageFacilityValueUsd)}</td>
-            </tr>
-            <tr>
-              <td style="padding:14px 0; color:var(--mu);">Warehouse Installations & Upgrades</td>
-              <td style="padding:14px 0; text-align:right; color:var(--tx); font-weight:900; font-family:var(--font-mono);">${fmt(bs.warehouseUpgradesValueUsd)}</td>
-            </tr>
-            <tr>
-              <td style="padding:14px 0; color:var(--mu);">Fuel Bunker & Stored Diesel Inventory</td>
-              <td style="padding:14px 0; text-align:right; color:var(--tx); font-weight:900; font-family:var(--font-mono);">${fmt(bs.fuelBunkerFacilityValueUsd + bs.fuelInventoryValueUsd)}</td>
-            </tr>
-            ${bs.sparePartsInventoryValueUsd > 0 ? `
-              <tr>
-                <td style="padding:14px 0; color:var(--mu);">Spare Parts & Components</td>
-                <td style="padding:14px 0; text-align:right; color:var(--tx); font-weight:900; font-family:var(--font-mono);">${fmt(bs.sparePartsInventoryValueUsd)}</td>
-              </tr>
-            ` : ''}
-            ${bs.officesValueUsd > 0 ? `
-              <tr>
-                <td style="padding:14px 0; color:var(--mu);">Regional Commercial Offices</td>
-                <td style="padding:14px 0; text-align:right; color:var(--tx); font-weight:900; font-family:var(--font-mono);">${fmt(bs.officesValueUsd)}</td>
-              </tr>
-            ` : ''}
-          </tbody>
-          <tfoot>
-            <tr style="border-top:2px solid var(--line);">
-              <td style="padding:18px 0; font-size:12px; font-weight:900; color:var(--mu); text-transform:uppercase; letter-spacing:1px;">Total Gross Assets</td>
-              <td style="padding:18px 0; text-align:right; font-size:18px; font-weight:900; color:var(--grn); font-family:var(--font-mono);">${fmt(bs.totalAssetsUsd)}</td>
-            </tr>
-          </tfoot>
-        </table>
-
-        <!-- LIABILITIES TABLE -->
-        <table style="width:100%; border-collapse:collapse; margin-bottom:20px;">
-          <thead>
-            <tr style="border-bottom:1.5px solid rgba(239, 68, 68, 0.3);">
-              <th style="text-align:left; padding:10px 0; font-size:11px; color:#ef4444; font-weight:900; text-transform:uppercase; letter-spacing:1px;">Liabilities & Obligations</th>
-              <th style="text-align:right; padding:10px 0; font-size:11px; color:var(--mu); font-weight:900; text-transform:uppercase;">Balance Owed</th>
-            </tr>
-          </thead>
-          <tbody style="font-size:13px;">
-            <tr>
-              <td style="padding:14px 0; color:var(--tx); font-weight:600;">Commercial Bank Loan Principal</td>
-              <td style="padding:14px 0; text-align:right; color:#ef4444; font-weight:900; font-family:var(--font-mono);">-${fmt(bs.loanDebtUsd)}</td>
-            </tr>
-            ${bs.leaseObligationsUsd > 0 ? `
-              <tr>
-                <td style="padding:14px 0; color:var(--mu);">Equipment Lease Obligations</td>
-                <td style="padding:14px 0; text-align:right; color:#ef4444; font-weight:900; font-family:var(--font-mono);">-${fmt(bs.leaseObligationsUsd)}</td>
-              </tr>
-            ` : ''}
-          </tbody>
-        </table>
-
-        <!-- NET EQUITY SUMMARY -->
-        <div style="border-top: 2px solid var(--gold); background:linear-gradient(90deg, rgba(13, 148, 136,0.1), transparent); border-radius:12px; padding: 20px; margin-top:12px; display: flex; justify-content: space-between; align-items:center; box-shadow:inset 0 0 20px rgba(0,0,0,0.2);">
           <div>
-            <div style="font-size:10px; color:var(--gold); font-weight:900; text-transform:uppercase; letter-spacing:1px;">Consolidated Shareholder Equity</div>
-            <div style="font-weight: 900; color: var(--tx); font-size:15px; margin-top:2px;">NET ENTERPRISE VALUE</div>
+            <div class="text-[11px] font-bold uppercase tracking-wide text-rose-400 pb-2 border-b border-slate-800">
+              Fixed Daily Operating Expenses
+            </div>
+            <div class="divide-y divide-slate-800/80 text-[12.5px]">
+              <div class="py-2.5 flex justify-between gap-3">
+                <span class="text-slate-200">CDL Driver Payroll</span>
+                <span class="font-mono tabular-nums font-bold text-rose-400">-${fmt(pnl.driverPayrollUsd)}</span>
+              </div>
+              <div class="py-2.5 flex justify-between gap-3">
+                <span class="text-slate-400">Insurance Policies</span>
+                <span class="font-mono tabular-nums font-bold text-rose-400">-${fmt(pnl.insuranceExpenseUsd)}</span>
+              </div>
+              <div class="py-2.5 flex justify-between gap-3">
+                <span class="text-slate-400">Debt Service &amp; Interest</span>
+                <span class="font-mono tabular-nums font-bold text-rose-400">-${fmt(pnl.debtServiceUsd)}</span>
+              </div>
+              <div class="py-2.5 flex justify-between gap-3">
+                <span class="text-slate-400">Equipment Leases</span>
+                <span class="font-mono tabular-nums font-bold text-rose-400">-${fmt(pnl.leaseExpenseUsd)}</span>
+              </div>
+            </div>
           </div>
-          <div style="font-weight: 900; color: var(--gold); font-size:22px; font-family:var(--font-mono);">${fmt(bs.netEnterpriseValueUsd)}</div>
-        </div>
+
+          <div class="rounded-xl bg-[#0b1220] border border-slate-800 px-3.5 py-3 flex items-center justify-between gap-3">
+            <div>
+              <div class="text-[10.5px] text-slate-400 uppercase font-semibold">Liquidity Runway</div>
+              <div class="text-[12px] font-bold text-slate-200 mt-0.5">Cash Sustainability</div>
+            </div>
+            <div class="font-mono tabular-nums text-[13px] font-extrabold ${pnl.runwayDays === null ? 'text-emerald-400' : 'text-amber-300'}">
+              ${pnl.runwayDays === null ? 'Self-Sustaining' : `${pnl.runwayDays} Days Left`}
+            </div>
+          </div>
+        </section>
+
+        <!-- Enterprise Balance Sheet -->
+        <section class="rounded-2xl bg-[#11192b] border border-slate-800 p-4 space-y-4">
+          <div class="pb-3 border-b border-slate-800">
+            <h3 class="m-0 text-[14px] font-extrabold text-slate-100">Enterprise Balance Sheet</h3>
+            <p class="m-0 text-[11.5px] text-slate-400 mt-0.5">Fair market value of corporate assets and liabilities</p>
+          </div>
+
+          <div>
+            <div class="text-[11px] font-bold uppercase tracking-wide text-slate-400 pb-2 border-b border-slate-800">
+              Assets
+            </div>
+            <div class="divide-y divide-slate-800/80 text-[12.5px]">
+              <div class="py-2 flex justify-between gap-3">
+                <span class="text-slate-200">Liquid Cash Reserve</span>
+                <span class="font-mono tabular-nums font-bold text-slate-100">${fmt(bs.liquidCash)}</span>
+              </div>
+              <div class="py-2 flex justify-between gap-3">
+                <span class="text-amber-300">Fleet Bonds (${bs.bondsCount % 1 === 0 ? bs.bondsCount : bs.bondsCount.toFixed(2)} FLB)</span>
+                <span class="font-mono tabular-nums font-bold text-amber-300">${fmt(bs.bondsValueUsd)}</span>
+              </div>
+              ${bs.cryptoValueUsd > 0 ? `
+                <div class="py-2 flex justify-between gap-3">
+                  <span class="text-emerald-400">Digital Crypto Holdings</span>
+                  <span class="font-mono tabular-nums font-bold text-emerald-400">${fmt(bs.cryptoValueUsd)}</span>
+                </div>
+              ` : ''}
+              <div class="py-2 flex justify-between gap-3">
+                <span class="text-slate-400">Tractor Fleet (${bs.fleetTractorsCount} Units)</span>
+                <span class="font-mono tabular-nums font-semibold text-slate-200">${fmt(bs.fleetTractorsValueUsd)}</span>
+              </div>
+              <div class="py-2 flex justify-between gap-3">
+                <span class="text-slate-400">Yard Trailers (${bs.yardTrailersCount})</span>
+                <span class="font-mono tabular-nums font-semibold text-slate-200">${fmt(bs.yardTrailersValueUsd)}</span>
+              </div>
+              <div class="py-2 flex justify-between gap-3">
+                <span class="text-slate-400">Regional Hub Terminals (${bs.hubTerminalsCount})</span>
+                <span class="font-mono tabular-nums font-semibold text-slate-200">${fmt(bs.hubTerminalsValueUsd)}</span>
+              </div>
+              <div class="py-2 flex justify-between gap-3">
+                <span class="text-slate-400">HQ Garage Facility (Lv.${bs.garageLevel})</span>
+                <span class="font-mono tabular-nums font-semibold text-slate-200">${fmt(bs.garageFacilityValueUsd)}</span>
+              </div>
+              <div class="py-2 flex justify-between gap-3">
+                <span class="text-slate-400">Warehouse Upgrades</span>
+                <span class="font-mono tabular-nums font-semibold text-slate-200">${fmt(bs.warehouseUpgradesValueUsd)}</span>
+              </div>
+              <div class="py-2 flex justify-between gap-3">
+                <span class="text-slate-400">Fuel Bunkers &amp; Diesel Stock</span>
+                <span class="font-mono tabular-nums font-semibold text-slate-200">${fmt(bs.fuelBunkerFacilityValueUsd + bs.fuelInventoryValueUsd)}</span>
+              </div>
+              ${bs.sparePartsInventoryValueUsd > 0 ? `
+                <div class="py-2 flex justify-between gap-3">
+                  <span class="text-slate-400">Spare Parts Inventory</span>
+                  <span class="font-mono tabular-nums font-semibold text-slate-200">${fmt(bs.sparePartsInventoryValueUsd)}</span>
+                </div>
+              ` : ''}
+              ${bs.officesValueUsd > 0 ? `
+                <div class="py-2 flex justify-between gap-3">
+                  <span class="text-slate-400">Regional Commercial Offices</span>
+                  <span class="font-mono tabular-nums font-semibold text-slate-200">${fmt(bs.officesValueUsd)}</span>
+                </div>
+              ` : ''}
+              <div class="pt-3 flex justify-between gap-3 font-extrabold">
+                <span class="text-slate-100">Total Gross Assets</span>
+                <span class="font-mono tabular-nums text-emerald-400">${fmt(bs.totalAssetsUsd)}</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="text-[11px] font-bold uppercase tracking-wide text-rose-400 pb-2 border-b border-slate-800">
+              Liabilities
+            </div>
+            <div class="divide-y divide-slate-800/80 text-[12.5px]">
+              <div class="py-2 flex justify-between gap-3">
+                <span class="text-slate-200">Commercial Loan Principal</span>
+                <span class="font-mono tabular-nums font-bold text-rose-400">-${fmt(bs.loanDebtUsd)}</span>
+              </div>
+              ${bs.leaseObligationsUsd > 0 ? `
+                <div class="py-2 flex justify-between gap-3">
+                  <span class="text-slate-400">Equipment Lease Obligations</span>
+                  <span class="font-mono tabular-nums font-bold text-rose-400">-${fmt(bs.leaseObligationsUsd)}</span>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+
+          <div class="rounded-xl bg-[#0b1220] border border-amber-400/30 px-4 py-3 flex items-center justify-between gap-3">
+            <div>
+              <div class="text-[10.5px] font-bold uppercase tracking-wide text-amber-300">Shareholder Equity</div>
+              <div class="text-[13px] font-extrabold text-slate-100">Net Enterprise Value</div>
+            </div>
+            <div class="font-mono tabular-nums text-[18px] font-extrabold text-amber-300">${fmt(bs.netEnterpriseValueUsd)}</div>
+          </div>
+        </section>
       </div>
-    </div>
     </div>
   `;
 }

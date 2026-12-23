@@ -1,13 +1,11 @@
-import { fmt, action, toast } from '../../../core/ui';
+import { action, toast } from '../../../core/ui';
 import { set } from '../../../core/store';
 import {
   NEXT_GEN_HARDWARE,
-  NextGenHardwareUpgrade,
   getVipLevel,
   calculateMiningStats
 } from '../../../domain/finance/markets/mining';
 
-// Register purchase action for Next-Gen Mining Hardware
 action('buy-nextgen-hardware', d => {
   const hwId = (d as any).hw;
   const hwDef = NEXT_GEN_HARDWARE.find(h => h.id === hwId);
@@ -38,12 +36,10 @@ action('buy-nextgen-hardware', d => {
       return toast(`Insufficient Fleet Bonds (${hwDef.bondsCost} FLB required)`, 'err');
     }
 
-    // Deduct funds
     S.money -= hwDef.cashCost;
     S.coins = userCoins - hwDef.bondsCost;
     S.mining.nextGenHardware[hwId] = true;
 
-    // Record in transaction history if ledger exists
     if (S.finances && S.finances.ledger && Array.isArray(S.finances.ledger)) {
       S.finances.ledger.unshift({
         id: `tx_${Date.now()}`,
@@ -59,55 +55,39 @@ action('buy-nextgen-hardware', d => {
   });
 });
 
-/**
- * Renders the interactive Next-Gen Mining Hardware Shop
- */
 export function renderNextGenHardwareShop(S: any): string {
   const mining = S.mining || { nextGenHardware: {} };
   const ownedHw = mining.nextGenHardware || {};
   const playerVip = getVipLevel(S);
   const userCoins = S.coins || 0;
   const stats = calculateMiningStats(S);
-
   const totalInstalled = NEXT_GEN_HARDWARE.filter(h => ownedHw[h.id]).length;
 
   return `
-    <div style="background:var(--bg); border:1px solid var(--line); border-radius:10px; overflow:hidden;">
-      
-      <!-- Sleek Header Banner -->
-      <div style="padding:12px 14px; background:linear-gradient(135deg, var(--s1) 0%, var(--s2) 100%); border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+    <section class="rounded-2xl bg-[#11192b] border border-slate-800 p-4 space-y-3">
+      <div class="flex items-start justify-between gap-3 flex-wrap pb-3 border-b border-slate-800">
         <div>
-          <div style="display:flex; align-items:center; gap:6px;">
-            <span style="font-size:9px; font-weight:900; color:var(--blu); background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.3); padding:1px 6px; border-radius:4px; font-family:var(--font-mono); letter-spacing:0.5px;">
-              ⚡ ADVANCED INFRASTRUCTURE DIVISION
-            </span>
-            <span style="font-size:9px; color:var(--mu); font-family:var(--font-mono);">
-              ${totalInstalled}/${NEXT_GEN_HARDWARE.length} Hardwares Online
-            </span>
+          <div class="text-[11px] font-bold uppercase tracking-wide text-sky-400">
+            Advanced Infrastructure · ${totalInstalled}/${NEXT_GEN_HARDWARE.length} Online
           </div>
-          <div style="font-size:14px; font-weight:900; color:var(--tx); margin-top:2px;">
-            Next-Gen Mining Hardware Upgrades
-          </div>
+          <h3 class="m-0 text-[14.5px] font-extrabold text-slate-100 mt-0.5">
+            Next-Gen Datacenter Hardware
+          </h3>
         </div>
 
-        <div style="display:flex; gap:8px; align-items:center;">
-          <div style="background:var(--s2); border:1px solid var(--line); border-radius:6px; padding:4px 8px; text-align:right;">
-            <div style="font-size:7px; color:var(--mu); text-transform:uppercase;">AUX POWER</div>
-            <div style="font-size:11px; font-weight:900; color:#10b981; font-family:var(--font-mono);">
-              +${stats.nextGenCleanKw} kW
-            </div>
+        <div class="flex items-center gap-4 font-mono tabular-nums text-[12px]">
+          <div>
+            <div class="text-[10px] text-slate-400 uppercase">Aux Power</div>
+            <div class="font-bold text-emerald-400">+${stats.nextGenCleanKw} kW</div>
           </div>
-          <div style="background:var(--s2); border:1px solid var(--line); border-radius:6px; padding:4px 8px; text-align:right;">
-            <div style="font-size:7px; color:var(--mu); text-transform:uppercase;">YIELD BOOST</div>
-            <div style="font-size:11px; font-weight:900; color:var(--gold); font-family:var(--font-mono);">
-              +${stats.nextGenBonusYieldPct}%
-            </div>
+          <div>
+            <div class="text-[10px] text-slate-400 uppercase">Yield Boost</div>
+            <div class="font-bold text-amber-300">+${stats.nextGenBonusYieldPct}%</div>
           </div>
         </div>
       </div>
 
-      <!-- Horizontal Scrollable Hardware Carousel -->
-      <div style="display:flex; gap:10px; overflow-x:auto; padding:12px; background:var(--bg); scroll-snap-type:x mandatory; -webkit-overflow-scrolling:touch;">
+      <div class="flex gap-3 overflow-x-auto pb-2 snap-x">
         ${NEXT_GEN_HARDWARE.map(hw => {
           const isInstalled = !!ownedHw[hw.id];
           const hasVip = playerVip >= hw.requiredVipLevel;
@@ -116,104 +96,73 @@ export function renderNextGenHardwareShop(S: any): string {
           const canPurchase = !isInstalled && hasVip && canAffordCash && canAffordBonds;
 
           return `
-            <div style="flex:0 0 260px; min-width:260px; scroll-snap-align:start; background:var(--bg); border:1px solid ${isInstalled ? hw.accentColor + '80' : 'var(--line)'}; border-radius:8px; padding:10px; display:flex; flex-direction:column; justify-content:space-between; position:relative; box-shadow:${isInstalled ? `0 0 12px ${hw.glowColor}` : 'none'};">
-              
-              <div>
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-                  <div style="display:flex; align-items:center; gap:5px;">
-                    <span style="font-size:15px;">${hw.icon}</span>
-                    <span style="font-size:8px; font-weight:900; color:${hw.accentColor}; font-family:var(--font-mono); background:${hw.accentColor}18; border:1px solid ${hw.accentColor}30; padding:1px 5px; border-radius:3px;">
-                      TIER ${hw.tier} · ${hw.codename}
-                    </span>
-                  </div>
-                  ${isInstalled ? `
-                    <span style="font-size:7px; font-weight:900; color:var(--grn); background:rgba(34,197,94,0.15); border:1px solid rgba(34,197,94,0.3); padding:1px 5px; border-radius:3px; font-family:var(--font-mono);">
-                      ● ONLINE
-                    </span>
-                  ` : `
-                    <span style="font-size:7px; font-weight:800; color:${hasVip ? 'var(--mu)' : '#ef4444'}; font-family:var(--font-mono);">
-                      VIP ${hw.requiredVipLevel}+
-                    </span>
-                  `}
+            <div class="flex-none w-[264px] snap-start rounded-xl bg-[#0b1220] border ${isInstalled ? 'border-emerald-500/45' : 'border-slate-800'} p-3.5 flex flex-col justify-between gap-3">
+              <div class="space-y-2">
+                <div class="flex items-center justify-between gap-2 text-[11px] font-mono">
+                  <span class="font-bold text-slate-200">${hw.icon} T${hw.tier} · ${hw.codename}</span>
+                  <span class="font-bold ${isInstalled ? 'text-emerald-400' : hasVip ? 'text-slate-400' : 'text-rose-400'}">
+                    ${isInstalled ? 'Online' : `VIP ${hw.requiredVipLevel}+`}
+                  </span>
                 </div>
 
-                <div style="font-size:11px; font-weight:900; color:var(--tx); margin-top:2px;">
-                  ${hw.name}
-                </div>
-                <div style="font-size:8px; color:var(--mu); margin-top:3px; line-height:1.3; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;">
-                  ${hw.aestheticDesc}
+                <div>
+                  <div class="text-[13.5px] font-extrabold text-slate-100">${hw.name}</div>
+                  <p class="m-0 text-[11.5px] text-slate-400 mt-0.5 line-clamp-2 leading-snug">${hw.aestheticDesc}</p>
                 </div>
 
-                <!-- Technical Specs Matrix -->
-                <div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:4px; margin-top:8px; padding:6px; background:var(--bg); border-radius:5px; border:1px solid var(--line);">
+                <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-800/80 font-mono tabular-nums text-[11.5px]">
                   <div>
-                    <div style="font-size:6px; color:var(--mu); text-transform:uppercase;">HASH YIELD</div>
-                    <div style="font-size:9px; font-weight:900; color:var(--gold); font-family:var(--font-mono);">
-                      +${hw.bonusYieldPct}%
-                    </div>
+                    <div class="text-[10px] text-slate-400">Hash Yield</div>
+                    <div class="font-bold text-amber-300">+${hw.bonusYieldPct}%</div>
                   </div>
                   <div>
-                    <div style="font-size:6px; color:var(--mu); text-transform:uppercase;">POWER EFF.</div>
-                    <div style="font-size:9px; font-weight:900; color:#10b981; font-family:var(--font-mono);">
-                      -${hw.bonusPowerEfficiencyPct}%
-                    </div>
+                    <div class="text-[10px] text-slate-400">Power Eff.</div>
+                    <div class="font-bold text-emerald-400">-${hw.bonusPowerEfficiencyPct}%</div>
                   </div>
                   <div>
-                    <div style="font-size:6px; color:var(--mu); text-transform:uppercase;">AUX POWER</div>
-                    <div style="font-size:9px; font-weight:900; color:var(--blu); font-family:var(--font-mono);">
-                      +${hw.auxiliaryPowerKw} kW
-                    </div>
+                    <div class="text-[10px] text-slate-400">Aux Power</div>
+                    <div class="font-bold text-sky-400">+${hw.auxiliaryPowerKw} kW</div>
                   </div>
                   <div>
-                    <div style="font-size:6px; color:var(--mu); text-transform:uppercase;">PUE DROP</div>
-                    <div style="font-size:9px; font-weight:900; color:#a855f7; font-family:var(--font-mono);">
-                      -${hw.pueReduction.toFixed(2)}
-                    </div>
+                    <div class="text-[10px] text-slate-400">PUE Drop</div>
+                    <div class="font-bold text-slate-200">-${hw.pueReduction.toFixed(2)}</div>
                   </div>
                 </div>
 
-                <!-- Special Capability Pill -->
-                <div style="margin-top:6px; background:${hw.accentColor}12; border:1px solid ${hw.accentColor}25; border-radius:4px; padding:4px 6px; font-size:7px; color:${hw.accentColor}; font-weight:800; display:flex; align-items:center; gap:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                  <span>✨</span>
-                  <span style="overflow:hidden; text-overflow:ellipsis;">${hw.specialCapability}</span>
+                <div class="text-[11px] text-sky-300 font-medium truncate pt-1">
+                  ${hw.specialCapability}
                 </div>
               </div>
 
-              <!-- Price & Purchase CTA -->
-              <div style="margin-top:8px; padding-top:6px; border-top:1px solid var(--line);">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-                  <span style="font-size:7px; color:var(--mu); text-transform:uppercase;">COST</span>
-                  <div style="font-size:9px; font-weight:900; color:var(--tx); font-family:var(--font-mono);">
-                    $${hw.cashCost.toLocaleString()}${hw.bondsCost > 0 ? ` + ${hw.bondsCost} FLB` : ''}
-                  </div>
+              <div class="pt-2.5 border-t border-slate-800 space-y-2">
+                <div class="flex items-center justify-between text-[11.5px] font-mono tabular-nums">
+                  <span class="text-slate-400">Cost</span>
+                  <span class="font-bold text-slate-100">$${hw.cashCost.toLocaleString()}${hw.bondsCost > 0 ? ` + ${hw.bondsCost} FLB` : ''}</span>
                 </div>
 
                 ${isInstalled ? `
-                  <button class="btn alt" style="width:100%; padding:5px; font-size:8px; font-weight:900; color:var(--grn); border-color:rgba(34,197,94,0.3); background:rgba(34,197,94,0.06); cursor:default;" disabled>
-                    ✓ DEPLOYED IN RACK
+                  <button type="button" disabled class="w-full min-h-[38px] rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[12px] font-bold cursor-default">
+                    Deployed in Rack
                   </button>
                 ` : `
-                  <button class="btn ${canPurchase ? 'gold' : 'alt'}" 
-                    style="width:100%; padding:5px; font-size:8px; font-weight:900; opacity:${canPurchase ? 1 : 0.6};"
-                    data-act="buy-nextgen-hardware" 
-                    data-hw="${hw.id}">
-                    ${!hasVip ? `VIP ${hw.requiredVipLevel} REQ` : !canAffordCash ? 'NO CASH' : !canAffordBonds ? 'NO FLB' : `DEPLOY ${hw.codename}`}
+                  <button
+                    type="button"
+                    data-act="buy-nextgen-hardware"
+                    data-hw="${hw.id}"
+                    class="w-full min-h-[38px] rounded-lg text-[12px] font-extrabold cursor-pointer transition-all ${canPurchase ? 'bg-amber-400 hover:bg-amber-300 text-slate-950' : 'bg-[#141d31] border border-slate-700 text-slate-400'}"
+                  >
+                    ${!hasVip ? `VIP ${hw.requiredVipLevel} Required` : !canAffordCash ? 'Insufficient Cash' : !canAffordBonds ? 'Insufficient FLB' : `Deploy ${hw.codename}`}
                   </button>
                 `}
               </div>
-
             </div>
           `;
         }).join('')}
       </div>
-
-    </div>
+    </section>
   `;
 }
 
-/**
- * Renders the high-fidelity aesthetic visual indicators for the Datacenter Architecture Bay
- */
 export function renderNextGenAestheticBay(S: any): string {
   const mining = S.mining || { nextGenHardware: {} };
   const ownedHw = mining.nextGenHardware || {};
@@ -221,74 +170,50 @@ export function renderNextGenAestheticBay(S: any): string {
   const stats = calculateMiningStats(S);
 
   return `
-    <div style="background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:14px; margin-bottom:12px; position:relative; overflow:hidden;">
-      
-      <!-- Subdued grid background -->
-      <div style="position:absolute; top:0; left:0; right:0; bottom:0; opacity:0.04; background-image:linear-gradient(var(--blu) 1px, transparent 1px), linear-gradient(90deg, var(--blu) 1px, transparent 1px); background-size:16px 16px; pointer-events:none;"></div>
-
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; position:relative; z-index:1;">
-        <div style="display:flex; align-items:center; gap:8px;">
-          <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:${installedHardware.length > 0 ? '#10b981' : 'var(--mu)'}; box-shadow:${installedHardware.length > 0 ? '0 0 8px #10b981' : 'none'};"></span>
-          <span style="font-size:10px; font-weight:900; color:var(--tx); text-transform:uppercase; letter-spacing:0.5px;">
-            Datacenter Architecture & Advanced Infrastructure
-          </span>
-        </div>
-        <div style="font-size:9px; color:var(--gold); font-family:var(--font-mono); font-weight:800;">
-          ${installedHardware.length} Infrastructure Nodes Active
-        </div>
+    <section class="rounded-2xl bg-[#11192b] border border-slate-800 p-4 space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <h3 class="m-0 text-[13.5px] font-extrabold text-slate-100">Datacenter Nodes</h3>
+        <span class="font-mono tabular-nums text-[11.5px] font-bold text-amber-300">
+          ${installedHardware.length} / ${NEXT_GEN_HARDWARE.length} Active
+        </span>
       </div>
 
-      <!-- Live Visual Racks Diagram -->
-      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:8px; position:relative; z-index:1;">
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
         ${NEXT_GEN_HARDWARE.map(hw => {
           const isActive = !!ownedHw[hw.id];
           return `
-            <div style="background:var(--bg); border:1px solid ${isActive ? hw.accentColor : 'var(--line)'}; border-radius:6px; padding:8px; position:relative; overflow:hidden; transition:border-color 0.3s ease;">
-              
-              ${isActive ? `
-                <div style="position:absolute; top:0; left:0; width:3px; height:100%; background:${hw.accentColor}; box-shadow:0 0 8px ${hw.accentColor};"></div>
-              ` : ''}
-
-              <div style="display:flex; justify-content:space-between; align-items:center;">
-                <span style="font-size:14px;">${hw.icon}</span>
-                <span style="font-size:7px; font-weight:900; color:${isActive ? hw.accentColor : 'var(--mu)'}; font-family:var(--font-mono);">
-                  ${isActive ? 'ONLINE' : 'STANDBY'}
+            <div class="rounded-xl bg-[#0b1220] border ${isActive ? 'border-emerald-500/45' : 'border-slate-800'} p-2.5 space-y-1">
+              <div class="flex items-center justify-between text-[11px] font-mono">
+                <span>${hw.icon}</span>
+                <span class="font-bold ${isActive ? 'text-emerald-400' : 'text-slate-500'}">
+                  ${isActive ? 'Online' : 'Standby'}
                 </span>
               </div>
-
-              <div style="font-size:9px; font-weight:900; color:${isActive ? 'var(--tx)' : 'var(--mu)'}; margin-top:4px; font-family:var(--font-mono);">
+              <div class="font-mono text-[12px] font-bold ${isActive ? 'text-slate-100' : 'text-slate-400'} truncate">
                 ${hw.codename}
               </div>
-
-              <div style="font-size:7px; color:var(--mu); margin-top:2px; font-family:var(--font-mono);">
-                ${isActive ? hw.aestheticName : 'Awaiting Deployment'}
-              </div>
-
-              <!-- Animated pulse meter when active -->
-              <div style="height:3px; background:var(--bg); border-radius:2px; overflow:hidden; margin-top:6px;">
-                <div style="height:100%; width:${isActive ? '100%' : '0%'}; background:${hw.accentColor}; box-shadow:${isActive ? `0 0 6px ${hw.accentColor}` : 'none'};"></div>
+              <div class="text-[11px] text-slate-400 truncate">
+                ${isActive ? hw.aestheticName : 'Not deployed'}
               </div>
             </div>
           `;
         }).join('')}
       </div>
 
-      <!-- Telemetry Strip -->
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:10px; padding-top:8px; border-top:1px solid #161f30; font-size:8px; color:var(--mu); font-family:var(--font-mono); position:relative; z-index:1;">
+      <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-800 text-[11.5px] font-mono tabular-nums">
         <div>
-          <span>Multi-Token Extraction: </span>
-          <b style="color:${stats.dualMiningUnlocked ? '#f43f5e' : 'var(--mu)'};">${stats.dualMiningUnlocked ? 'AUTHORIZED (DUAL-COIN READY)' : 'INACTIVE'}</b>
+          <span class="text-slate-400">Dual-Coin:</span>
+          <strong class="${stats.dualMiningUnlocked ? 'text-rose-400' : 'text-slate-400'}">${stats.dualMiningUnlocked ? 'Ready' : 'Off'}</strong>
         </div>
         <div>
-          <span>PUE Optimization: </span>
-          <b style="color:#10b981;">${stats.pue} PUE</b>
+          <span class="text-slate-400">Efficiency:</span>
+          <strong class="text-emerald-400">${stats.pue} PUE</strong>
         </div>
-        <div>
-          <span>Zero-Point Grid: </span>
-          <b style="color:#eab308;">+${stats.nextGenCleanKw} kW Clean</b>
+        <div class="text-right">
+          <span class="text-slate-400">Clean:</span>
+          <strong class="text-amber-300">+${stats.nextGenCleanKw} kW</strong>
         </div>
       </div>
-
-    </div>
+    </section>
   `;
 }

@@ -4,6 +4,7 @@ import { pushNote } from '../../systems/notify';
 import { REGIONAL_HUBS } from '../logistics/network';
 import { getHubFacilityForCity } from '../hubs/hub-facility';
 import { TRUCK_MODELS } from './trucks.data';
+import { isElectricTruckModel } from './ev-charging';
 import { recordTransaction } from '../../core/ledger';
 
 export const CONSUMABLES_SERVICE_COST = 350;
@@ -157,8 +158,14 @@ export const VehicleMaintenance = {
       (state as any).dailyStats.maintenance = ((state as any).dailyStats.maintenance || 0) + cost;
     }
     const model = TRUCK_MODELS[t.modelId];
-    t.fluids.oil = model?.oilCapacity || 40;
-    t.fluids.adBlue = 100;
+    const isEv = isElectricTruckModel(model);
+    if (!isEv) {
+      t.fluids.oil = model?.oilCapacity || 40;
+      t.fluids.adBlue = 100;
+    } else {
+      t.fluids.oil = model?.oilCapacity ?? 0;
+      t.fluids.adBlue = 0;
+    }
     t.fluids.coolant = 100;
     if (t.fluids.transmissionOil !== undefined) {
       t.fluids.transmissionOil = 100;
@@ -173,6 +180,15 @@ export const VehicleMaintenance = {
   refillFluid(state: GameState, truckId: number, fluid: 'oil' | 'coolant' | 'adBlue'): string | null {
     const t = state.fleet.find(x => x.id === truckId);
     if (!t) return 'Truck not found';
+    const model = TRUCK_MODELS[t.modelId];
+    const isEv = isElectricTruckModel(model);
+
+    if (isEv && fluid === 'adBlue') {
+      return 'Electric trucks do not use DEF / AdBlue.';
+    }
+    if (isEv && fluid === 'oil' && (model?.oilCapacity ?? 0) === 0) {
+      return 'Electric trucks do not use diesel engine oil.';
+    }
 
     const eff = this.getPartEffectiveCost(state, t, fluid);
     if (state.money < eff.cost) {
@@ -192,11 +208,10 @@ export const VehicleMaintenance = {
     }
 
     if (!t.fluids) {
-      t.fluids = { fuel: 0, oil: 0, coolant: 100, adBlue: 100 };
+      t.fluids = { fuel: 0, oil: isEv ? 0 : (model?.oilCapacity ?? 40), coolant: 100, adBlue: isEv ? 0 : 100 };
     }
-    const model = TRUCK_MODELS[t.modelId];
     if (fluid === 'oil') {
-      t.fluids.oil = model?.oilCapacity || 40;
+      t.fluids.oil = isEv ? (model?.oilCapacity ?? 0) : (model?.oilCapacity || 40);
     } else if (fluid === 'coolant') {
       t.fluids.coolant = 100;
     } else if (fluid === 'adBlue') {
@@ -413,13 +428,14 @@ export const VehicleMaintenance = {
         if (truck) {
           truck.status = 'idle';
           const model = TRUCK_MODELS[truck.modelId];
+          const isEv = isElectricTruckModel(model);
           rep.parts.forEach((part: string) => {
             if (part === 'oil') {
-              truck.fluids.oil = model?.oilCapacity || 40;
+              truck.fluids.oil = isEv ? (model?.oilCapacity ?? 0) : (model?.oilCapacity || 40);
             } else if (part === 'coolant') {
               truck.fluids.coolant = 100;
             } else if (part === 'adBlue') {
-              truck.fluids.adBlue = 100;
+              truck.fluids.adBlue = isEv ? 0 : 100;
             } else if (part === 'transmission') {
               const comp = (truck.components as any).transmission;
               if (comp) comp.health = 100;

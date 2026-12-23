@@ -194,7 +194,8 @@ export const DRIVER_TRAITS: Record<string, DriverTraitConfig> = {
     speedMod: 1.0,
     fuelBurnMod: 1.0,
     wearMod: 1.0,
-    riskMod: 0.9
+    riskMod: 0.9,
+    fatigueMod: 0.80
   },
   STANDARD: {
     speedMod: 1.0,
@@ -222,13 +223,20 @@ export function applyContinuousWear(
   traitWearMod: number = 1.0
 ) {
   if (!truck.components) return;
+  const model = TRUCK_MODELS[truck?.modelId];
+  const isEv = isElectricTruckModel(model);
   const totalMod = wearRateMod * traitWearMod;
 
   for (const [part, baseWear] of Object.entries(BASE_WEAR_COEFFICIENTS)) {
+    if (isEv && (part === 'fuelFilter' || part === 'airFilter' || (part === 'oilFilter' && (model?.oilCapacity || 0) === 0))) {
+      continue;
+    }
     if (!truck.components[part]) {
       truck.components[part] = { health: 100 };
     }
-    const wear = baseWear * distanceKm * totalMod;
+    const compWearRate = typeof truck.components[part].wearRate === 'number' ? truck.components[part].wearRate : 1;
+    if (compWearRate <= 0) continue;
+    const wear = baseWear * compWearRate * distanceKm * totalMod;
     truck.components[part].health = Math.max(0, Math.round((truck.components[part].health - wear) * 1000) / 1000);
   }
 }

@@ -10,8 +10,9 @@ import { LOCATIONS } from '../../data/world';
 import { getRouteEnv, tripMs } from '../../systems/calc';
 import { getDailyBidDispatchQuota } from '../../domain/freight/bids/quota';
 import { SAMPLE_TENDERS } from '../../domain/logistics/network';
+import { CustomsEngine } from '../../domain/dispatch/customs';
 
-export function renderJobDetails(j: any, why: string | null) {
+export function renderJobDetails(j: any, why: string | null, borderInfo?: ReturnType<typeof CustomsEngine.inspectRoute>) {
   const cargo = CARGO_TYPES.find(c => c.id === j.cargoId);
   const tender = j.tenderId ? SAMPLE_TENDERS.find(t => t.id === j.tenderId) : null;
   const company = tender ? { name: tender.client } : COMPANIES.find(c => c.id === j.companyId);
@@ -114,6 +115,14 @@ export function renderJobDetails(j: any, why: string | null) {
         </div>
       ` : ''}
 
+      ${borderInfo?.isCrossBorder ? `
+        <div style="padding:7px 10px; background:${borderInfo.cleared ? 'rgba(16,185,129,0.08)' : 'rgba(249,115,22,0.12)'}; border:1px solid ${borderInfo.cleared ? 'rgba(16,185,129,0.35)' : 'rgba(249,115,22,0.45)'}; color:${borderInfo.cleared ? 'var(--grn)' : '#fb923c'}; border-radius:6px; font-size:10px; font-weight:700; margin-top:6px;">
+          🛂 ${borderInfo.cleared
+            ? `Customs Cleared (${borderInfo.fromCountry} → ${borderInfo.toCountry})`
+            : `Border Pass Law: Missing ${borderInfo.requiredAuthorityName} (${borderInfo.fromCountry} → ${borderInfo.toCountry}) — +4h Border Hold & -$650 Fine on dispatch (Buy in Ministry of Transport → Customs)`}
+        </div>
+      ` : ''}
+
       ${why ? `
         <div style="padding:8px 10px; background:rgba(239,68,68,0.1); border:1px solid var(--red); color:var(--red); border-radius:6px; font-size:10px; font-weight:700; margin-top:6px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
           <span>⚠ ${why}</span>
@@ -129,6 +138,7 @@ export function renderJobCard(S: any, j: any) {
   const tender = j.tenderId ? SAMPLE_TENDERS.find(t => t.id === j.tenderId) : null;
   
   const why = blocker(S, j);
+  const borderInfo = CustomsEngine.inspectRoute(S, j.from, j.to);
   const isOpen = homeState.openJobId === j.id;
   const env = j.env || getRouteEnv(j.from, j.to);
   const locFrom = LOCATIONS[j.from];
@@ -184,12 +194,18 @@ export function renderJobCard(S: any, j: any) {
               ` : ''}
             </div>
 
-            <div style="font-size:10px; color:var(--mu); font-family:var(--font-mono); margin-top:2px; display:flex; align-items:center; gap:6px;">
+            <div style="font-size:10px; color:var(--mu); font-family:var(--font-mono); margin-top:2px; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
               <span style="color:var(--gold); font-weight:700;">${locFrom?.name || j.from}</span>
               <span>${j.isRoundTrip ? '⇄' : '→'}</span>
               <span style="color:var(--tx); font-weight:700;">${locTo?.name || j.to}</span>
               <span>·</span>
               <span>${j.km} km</span>
+              ${borderInfo.isCrossBorder ? `
+                <span>·</span>
+                <span style="color:${borderInfo.cleared ? 'var(--grn)' : '#fb923c'}; font-weight:700;">
+                  ${borderInfo.cleared ? 'Customs OK' : 'Border Pass Req (+4h / -$650)'}
+                </span>
+              ` : ''}
             </div>
 
             ${isAuctionWon && timeLeft > 0 ? `
@@ -239,7 +255,7 @@ export function renderJobCard(S: any, j: any) {
         </div>
       </div>
 
-      ${isOpen ? renderJobDetails(j, why) : ''}
+      ${isOpen ? renderJobDetails(j, why, borderInfo) : ''}
     </div>
   `;
 }

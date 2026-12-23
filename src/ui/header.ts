@@ -1,6 +1,7 @@
 import { $, fmtCompact, fmtCompactNum } from '../core/ui';
 import { ic } from '../core/icons';
 import { getCompanyProgression, renderProgressLogoRing } from '../domain/company/progression';
+import { computeGameSimClock } from '../domain/simulation/solar';
 
 let lastHeaderHtml = '';
 
@@ -25,14 +26,15 @@ export function render(S: any) {
   if (!h) return;
 
   const prog = getCompanyProgression(S);
+  const simClock = computeGameSimClock(S, Date.now());
+  const simClockText = `D${simClock.simDay} ${simClock.formattedTime}`;
   const compactCash = fmtCompact(S.money || 0);
   const compactBonds = fmtCompactNum(S.coins || 0);
-  const hqCity = S.hqCity || 'HQ';
   const unreadBadge = unreadCount > 99 ? '99+' : `${unreadCount}`;
 
   const nextHtml = `
-    <div class="w-full flex items-center justify-between gap-2.5">
-      <!-- Left: Company Crest + 2-Line Identity -->
+    <div class="w-full flex items-center justify-between gap-2">
+      <!-- Left: Company Crest + Company Name & Rank -->
       <div class="flex items-center gap-2.5 min-w-0 flex-1">
         <button
           type="button"
@@ -42,7 +44,7 @@ export function render(S: any) {
           title="Return to Dashboard"
           class="relative shrink-0 p-0 bg-transparent border-0 cursor-pointer active:scale-95 transition-transform after:content-[''] after:absolute after:-inset-1"
         >
-          ${renderProgressLogoRing(S, 42, 3)}
+          ${renderProgressLogoRing(S, 40, 3)}
         </button>
 
         <div class="min-w-0 flex-1 flex flex-col justify-center">
@@ -56,28 +58,35 @@ export function render(S: any) {
             ${S.company}
           </button>
 
-          <button
-            type="button"
-            data-act="tab"
-            data-id="company"
-            title="Open Company HQ"
-            class="text-left bg-transparent border-0 p-0 mt-0.5 cursor-pointer flex items-center gap-1.5 text-[11px] font-semibold text-slate-400 truncate leading-tight"
-          >
-            <span class="font-bold truncate" style="color:${prog.color};">${prog.title}</span>
-            <span aria-hidden="true" class="text-slate-600">·</span>
-            <span class="truncate text-slate-400">${hqCity}</span>
-          </button>
+          <div class="flex items-center gap-1.5 min-w-0 mt-0.5">
+            <button
+              type="button"
+              data-act="tab"
+              data-id="company"
+              title="Open Company HQ"
+              class="text-left bg-transparent border-0 p-0 cursor-pointer text-[11px] font-bold truncate leading-tight"
+              style="color:${prog.color};"
+            >
+              ${prog.title}
+            </button>
+            <span aria-hidden="true" class="text-slate-600 text-[10px] shrink-0 leading-none">&middot;</span>
+            <span
+              id="hdr-sim-clock"
+              title="Game Simulation Time"
+              class="font-mono tabular-nums text-[10.5px] font-bold text-sky-300/90 leading-tight shrink-0 whitespace-nowrap"
+            >${simClockText}</span>
+          </div>
         </div>
       </div>
 
-      <!-- Right: Single-line Resource HUD on Top + Inbox Trigger Below -->
-      <div class="flex flex-col items-end gap-1.5 shrink-0">
+      <!-- Right: Currency Pill + Bell Notification Icon Beside It -->
+      <div class="flex items-center gap-2 shrink-0">
         <button
           type="button"
           data-act="tab"
           data-id="finance"
-          title="Treasury &amp; Fleet Bonds"
-          class="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#0f172a] border border-slate-700/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] cursor-pointer active:scale-95 transition-transform whitespace-nowrap"
+          title="Account Office &amp; Fleet Bonds"
+          class="flex items-center gap-2 px-2.5 h-[34px] rounded-lg bg-[#0f172a] border border-slate-700/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] cursor-pointer active:scale-95 transition-transform whitespace-nowrap"
         >
           <span id="hdr-cash-val" class="font-mono tabular-nums text-[12.5px] font-bold text-emerald-400 leading-none">${compactCash}</span>
           <span aria-hidden="true" class="w-px h-3 bg-slate-700"></span>
@@ -90,13 +99,12 @@ export function render(S: any) {
         <button
           type="button"
           data-act="open-inbox-modal"
-          aria-label="Corporate Inbox (${unreadCount} unread)"
-          title="Corporate Inbox"
-          class="relative inline-flex items-center gap-1.5 px-2.5 h-[26px] rounded-md bg-slate-800/90 hover:bg-slate-800 border ${unreadCount > 0 ? 'border-amber-400/40 text-slate-100' : 'border-slate-700/80 text-slate-300'} text-[11px] font-semibold whitespace-nowrap cursor-pointer active:scale-95 transition-all after:content-[''] after:absolute after:-inset-2"
+          aria-label="${unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications'}"
+          title="Notifications"
+          class="relative inline-flex items-center justify-center w-[34px] h-[34px] rounded-lg bg-[#0f172a] hover:bg-slate-800 border ${unreadCount > 0 ? 'border-amber-400/50 text-amber-300' : 'border-slate-700/80 text-slate-300'} cursor-pointer active:scale-95 transition-all shrink-0 after:content-[''] after:absolute after:-inset-1"
         >
-          <span class="${unreadCount > 0 ? 'text-amber-300' : 'text-slate-400'} inline-flex items-center text-[12px]">${ic('bell')}</span>
-          <span>Inbox</span>
-          ${unreadCount > 0 ? `<span class="min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-white font-mono tabular-nums text-[9.5px] font-bold grid place-items-center leading-none">${unreadBadge}</span>` : ''}
+          <span class="inline-flex items-center justify-center text-[15px]">${ic('bell')}</span>
+          ${unreadCount > 0 ? `<span class="absolute -top-1.5 -right-1.5 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-white font-mono tabular-nums text-[9.5px] font-bold grid place-items-center leading-none border border-[#0b1120]">${unreadBadge}</span>` : ''}
         </button>
       </div>
     </div>

@@ -11,6 +11,7 @@ import { TRUCK_MODELS } from '../trucks/trucks.data';
 import { getGpsStateMeta } from '../../views/home/globe/globeGpsCard';
 import { getCryptoMarketData } from '../finance/markets/crypto';
 import { activeAuctionModalId, renderModalOverlay } from '../../views/home/auction-modal';
+import { computeGameSimClock } from './solar';
 
 /**
  * Km actually driven on a job so far (deadhead + loaded leg). Reads the journey engine's real
@@ -223,6 +224,12 @@ export function syncLiveDomTelemetry(st: any, now: number): void {
   if (coinEl) {
     const formattedCoins = fmtCompactNum(st.coins || 0);
     if (coinEl.textContent !== formattedCoins) coinEl.textContent = formattedCoins;
+  }
+  const simClockEl = document.getElementById('hdr-sim-clock');
+  if (simClockEl) {
+    const simClock = computeGameSimClock(st, now);
+    const formattedClock = `D${simClock.simDay} ${simClock.formattedTime}`;
+    if (simClockEl.textContent !== formattedClock) simClockEl.textContent = formattedClock;
   }
 
   // 9. Crypto Mining Unclaimed Telemetry

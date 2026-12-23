@@ -17,7 +17,14 @@ export interface TollCalculationResult {
 /**
  * Calculate total trip toll cost based on distance, cargo payload weight, and route geography.
  */
-export function calculateTripToll(km: number, weight: number, originCity: string, destinationCity: string, hasEzPass: boolean = true): TollCalculationResult {
+export function calculateTripToll(
+  km: number,
+  weight: number,
+  originCity: string,
+  destinationCity: string,
+  hasEzPass: boolean = true,
+  hasCustomsBond: boolean = false
+): TollCalculationResult {
   const baseRatePerKm = 0.24; // $0.24 / km standard toll road / highway fee
   const baseToll = km * baseRatePerKm;
 
@@ -30,8 +37,13 @@ export function calculateTripToll(km: number, weight: number, originCity: string
   const locFrom = LOCATIONS[upperFrom] || Object.values(LOCATIONS).find(l => l.name.toUpperCase() === upperFrom);
   const locTo = LOCATIONS[upperTo] || Object.values(LOCATIONS).find(l => l.name.toUpperCase() === upperTo);
 
+  const isCrossBorder = Boolean(
+    locFrom &&
+    locTo &&
+    ((locFrom.country && locTo.country && locFrom.country !== locTo.country) || locFrom.region !== locTo.region)
+  );
   let crossBorderTariff = 0;
-  if (locFrom && locTo && locFrom.region !== locTo.region) {
+  if (isCrossBorder && !hasCustomsBond) {
     crossBorderTariff = 180; // $180 interstate / international border customs clearance fee
   }
 

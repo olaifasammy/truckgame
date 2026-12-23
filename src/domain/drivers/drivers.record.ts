@@ -49,6 +49,7 @@ export function ensureDriverRecord(drv: any): void {
 
 export function recordDriverIncident(drv: any, entry: DriverIncidentEntry): void {
   if (!drv) return;
+  if (entry.isPreventable === false) return;
   if (!isFaultIncidentType(entry.type)) return;
   ensureDriverRecord(drv);
 

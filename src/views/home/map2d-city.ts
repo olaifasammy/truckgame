@@ -1,6 +1,7 @@
 import { CityBuilding3D, getCityBuildings } from './map3d-scene';
 import {
   CityWorldData,
+  FUEL_TANKS,
   HW_CENTER_X,
   HW_WIDTH,
   WORLD_H,
@@ -8,6 +9,7 @@ import {
   generateCityWorldData,
 } from './map2d-city-data';
 import { drawInfiniteEastHighway, drawRealisticOcean, renderStaticCityCanvas } from './map2d-city-draw';
+import { drawCityOverpassBridges } from './map2d-surrounding-city';
 import { createCityTrafficController } from './map2d-traffic';
 import {
   DEFAULT_YARD_SNAPSHOT,
@@ -16,6 +18,12 @@ import {
   drawLiveYardStaging,
   syncPlayerDockAssignments,
 } from './map2d-yard-draw';
+import { computeDaylightState, computeGameSimClock } from '../../domain/simulation/solar';
+import {
+  drawCompoundAtmosphereAndLights,
+  drawDynamicBuildingShadows,
+  drawOceanLightShimmer,
+} from './map2d-daylight';
 
 export type { YardSnapshot };
 
@@ -95,18 +103,18 @@ export function createCity2DController(): City2DController {
   function getTransform(w: number, h: number) {
     const isPortrait = h >= w;
     const baseFit = isPortrait
-      ? Math.max(w / WORLD_W, h / (WORLD_H * 1.04))
-      : Math.min(w / WORLD_W, h / (WORLD_H * 0.8));
+      ? Math.max(w / WORLD_W, h / (WORLD_H * 1.06))
+      : Math.min(w / (WORLD_W * 0.96), h / (WORLD_H * 0.88));
     const drawScale = baseFit * zoom;
-    const originX = w * 0.5 - WORLD_W * 0.5 * drawScale + panX;
-    const originY = h * 0.5 - WORLD_H * 0.54 * drawScale + panY;
+    const originX = w * 0.5 - WORLD_W * 0.49 * drawScale + panX;
+    const originY = h * 0.5 - WORLD_H * 0.5 * drawScale + panY;
     return { drawScale, originX, originY };
   }
 
   function clampPan(w: number, h: number) {
     const { drawScale } = getTransform(w, h);
-    const maxPanX = Math.max(60, (WORLD_W * drawScale - w * 0.6) * 0.5 + 80);
-    const maxPanY = Math.max(80, (WORLD_H * drawScale - h * 0.55) * 0.5 + 80);
+    const maxPanX = Math.max(80, (WORLD_W * drawScale - w * 0.55) * 0.5 + 110);
+    const maxPanY = Math.max(100, (WORLD_H * drawScale - h * 0.5) * 0.5 + 110);
     panX = Math.max(-maxPanX, Math.min(maxPanX, panX));
     panY = Math.max(-maxPanY, Math.min(maxPanY, panY));
   }
@@ -126,7 +134,7 @@ export function createCity2DController(): City2DController {
   }
 
   function drawContainerShip(c: CanvasRenderingContext2D, now: number) {
-    const cx = 42;
+    const cx = 46;
     const bob = Math.sin(now * 0.0014) * 1.2;
     c.save();
     c.translate(cx, 620 + bob);
@@ -191,18 +199,18 @@ export function createCity2DController(): City2DController {
     for (const cy of [548, 594, 640, 690]) {
       c.save();
       c.fillStyle = 'rgba(6, 20, 32, 0.25)';
-      c.fillRect(24, cy + 4, 62, 5);
+      c.fillRect(28, cy + 4, 62, 5);
       c.fillStyle = '#f97316';
-      c.fillRect(22, cy, 62, 4.5);
+      c.fillRect(26, cy, 62, 4.5);
       c.fillStyle = '#f8fafc';
-      c.fillRect(36, cy - 1.5, 8, 7.5);
-      c.fillRect(62, cy - 1.5, 6, 7.5);
+      c.fillRect(40, cy - 1.5, 8, 7.5);
+      c.fillRect(66, cy - 1.5, 6, 7.5);
       c.restore();
     }
   }
 
   function drawTankerShip(c: CanvasRenderingContext2D, now: number) {
-    const cx = 42;
+    const cx = 46;
     const bob = Math.sin(now * 0.0012 + 1.8) * 1.1;
     c.save();
     c.translate(cx, 916 + bob);
@@ -275,24 +283,19 @@ export function createCity2DController(): City2DController {
       c.fillRect(-2.8, -5, 5.6, 10);
       c.restore();
     };
-    drawTinyBoat(22 + bob1 * 0.4, 430, true);
-    drawTinyBoat(19, 1094 + bob1 * 0.5, false);
+    drawTinyBoat(24 + bob1 * 0.4, 430, true);
+    drawTinyBoat(21, 1094 + bob1 * 0.5, false);
   }
 
   function drawFuelBunkerGauge(c: CanvasRenderingContext2D) {
     const ratio = Math.max(0.05, Math.min(1, yardSnapshot.fuelRatio));
     const col = ratio > 0.35 ? '#22c55e' : ratio > 0.15 ? '#f59e0b' : '#ef4444';
-    const tanks: ReadonlyArray<[number, number, number]> = [
-      [476, 526, 14.8],
-      [516, 526, 14.8],
-      [496, 560, 15.8],
-    ];
     c.save();
     c.lineWidth = 2.0;
     c.strokeStyle = col;
-    for (const [tx, ty, r] of tanks) {
+    for (const tk of FUEL_TANKS) {
       c.beginPath();
-      c.arc(tx, ty, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+      c.arc(tk.x, tk.y, tk.r + 1.8, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
       c.stroke();
     }
     c.restore();
@@ -321,33 +324,42 @@ export function createCity2DController(): City2DController {
     const visMaxX = (w - originX) / drawScale + 60;
     const visMaxY = (h - originY) / drawScale + 60;
 
+    const simClock = computeGameSimClock(yardSnapshot, Date.now());
+    const daylight = computeDaylightState(simClock.simHour);
+    const beamIntensity = daylight.nightFactor;
+
     c.save();
     c.translate(originX, originY);
     c.scale(drawScale, drawScale);
 
-    // 1. Boundless animated ocean
+    // 1. Boundless animated ocean + sun/moon reflection shimmer
     drawRealisticOcean(c, visMinX, visMinY, visMaxX, visMaxY, now);
+    drawOceanLightShimmer(c, daylight, visMinX, visMinY, visMaxX, visMaxY, now);
 
     // 2. Expanded HQ terminal island, 6-bay cross-dock, 24-stall fleet lot & haulways
     c.drawImage(baseCanvas, 0, 0);
 
+    // 2.5 Moving sun-driven directional cast shadows across compound buildings, tanks & city blocks
+    drawDynamicBuildingShadows(c, daylight, worldData);
+
     // 3. Elevated 4-lane East Highway
     drawInfiniteEastHighway(c, visMinY, visMaxY);
 
-    // Breakwater navigation beacons
+    // Breakwater navigation beacons (brighter halo bloom during dusk/night)
     const pulse = 0.65 + 0.35 * Math.sin(now * 0.004);
+    const beaconBoost = 1 + daylight.nightFactor * 0.85;
     const beacon = (x: number, y: number, glow: string, core: string) => {
-      c.fillStyle = glow.replace('{a}', (0.36 * pulse).toFixed(2));
+      c.fillStyle = glow.replace('{a}', Math.min(0.75, 0.36 * pulse * beaconBoost).toFixed(2));
       c.beginPath();
-      c.arc(x, y, 11 * (0.9 + 0.18 * pulse), 0, Math.PI * 2);
+      c.arc(x, y, 11 * (0.9 + 0.18 * pulse) * (1 + daylight.nightFactor * 0.55), 0, Math.PI * 2);
       c.fill();
       c.fillStyle = core;
       c.beginPath();
       c.arc(x, y, 3.8, 0, Math.PI * 2);
       c.fill();
     };
-    beacon(12, 336, 'rgba(34,197,94,{a})', '#4ade80');
-    beacon(12, 1170, 'rgba(239,68,68,{a})', '#f87171');
+    beacon(14, 336, 'rgba(34,197,94,{a})', '#4ade80');
+    beacon(14, 1170, 'rgba(239,68,68,{a})', '#f87171');
 
     // Ro-Ro harbor ships & cranes
     drawContainerShip(c, now);
@@ -365,7 +377,8 @@ export function createCity2DController(): City2DController {
       worldData.serviceBays,
       worldData.showroomStalls,
       playerDockMap,
-      now
+      now,
+      beamIntensity
     );
 
     // Selected facility perimeter highlight
@@ -381,9 +394,11 @@ export function createCity2DController(): City2DController {
       c.restore();
     }
 
-    // Directed collision-free compound traffic first, elevated highway on top
-    trafficCtrl.drawInternal(c, now);
-    trafficCtrl.drawHighway(c, now);
+    // Directed collision-free compound traffic, highway traffic, then overpass bridges & city cars
+    trafficCtrl.drawInternal(c, now, beamIntensity);
+    trafficCtrl.drawHighway(c, now, beamIntensity);
+    drawCityOverpassBridges(c);
+    trafficCtrl.drawUrban(c, now, beamIntensity);
 
     // Subtle gold indicator halo for active en-route company trucks passing along the highway
     const activeMarkers = Math.min(3, Math.max(0, activeCount));
@@ -399,6 +414,18 @@ export function createCity2DController(): City2DController {
     }
 
     c.restore();
+
+    // Screen-wide simulation time-of-day atmospheric color grading + night yard/highway lights
+    drawCompoundAtmosphereAndLights(
+      c,
+      daylight,
+      worldData,
+      { drawScale, originX, originY },
+      w,
+      h,
+      visMinY,
+      visMaxY
+    );
     c.restore();
 
     // Sync HTML interactive facility pins

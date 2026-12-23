@@ -330,6 +330,7 @@ export function drawArticulatedVehicle(
     braking?: boolean;
     blink?: boolean;
     showHeadlights?: boolean;
+    headlightBeam?: number;
   }
 ) {
   c.save();
@@ -351,11 +352,26 @@ export function drawArticulatedVehicle(
       c.fillStyle = '#334155';
       c.fillRect(-len * 0.42, -wid * 0.36, len * 0.36, wid * 0.72);
     }
-    if (opts?.braking) {
-      c.fillStyle = '#ef4444';
-      c.fillRect(-len * 0.54, -wid * 0.42, 1.5, wid * 0.84);
+    const beam = Math.max(0, Math.min(1, opts?.headlightBeam ?? 0));
+    if (opts?.braking || beam > 0.15) {
+      c.fillStyle = opts?.braking ? '#ef4444' : `rgba(239, 68, 68, ${(0.45 + 0.45 * beam).toFixed(2)})`;
+      c.fillRect(-len * 0.54, -wid * 0.42, opts?.braking ? 1.5 : 0.9, wid * 0.84);
     }
     if (opts?.showHeadlights !== false) {
+      if (beam > 0.04) {
+        const coneLen = 14 + beam * 18;
+        const g = c.createLinearGradient(len * 0.48, 0, len * 0.48 + coneLen, 0);
+        g.addColorStop(0, `rgba(255, 245, 196, ${(0.38 * beam).toFixed(3)})`);
+        g.addColorStop(1, 'rgba(255, 245, 196, 0)');
+        c.fillStyle = g;
+        c.beginPath();
+        c.moveTo(len * 0.48, -wid * 0.36);
+        c.lineTo(len * 0.48 + coneLen, -wid * 1.45);
+        c.lineTo(len * 0.48 + coneLen, wid * 1.45);
+        c.lineTo(len * 0.48, wid * 0.36);
+        c.closePath();
+        c.fill();
+      }
       c.fillStyle = '#fef08a';
       c.fillRect(len * 0.46, -wid * 0.38, 0.9, 1.2);
       c.fillRect(len * 0.46, wid * 0.38 - 1.2, 0.9, 1.2);
@@ -397,6 +413,7 @@ export function drawArticulatedVehicle(
   }
 
   // Rear lights: blinking amber hazards on reverse, crisp red bar when braking
+  const beam = Math.max(0, Math.min(1, opts?.headlightBeam ?? 0));
   if (opts?.reversing && opts.blink) {
     c.fillStyle = '#f59e0b';
     c.beginPath();
@@ -405,9 +422,9 @@ export function drawArticulatedVehicle(
     c.fill();
     c.fillStyle = '#ffffff';
     c.fillRect(rearX - 0.6, -1.5, 1.1, 3.0);
-  } else if (opts?.braking) {
-    c.fillStyle = '#ef4444';
-    c.fillRect(rearX - 0.7, -3.2, 1.4, 6.4);
+  } else if (opts?.braking || beam > 0.15) {
+    c.fillStyle = opts?.braking ? '#ef4444' : `rgba(239, 68, 68, ${(0.45 + 0.45 * beam).toFixed(2)})`;
+    c.fillRect(rearX - 0.7, -3.2, opts?.braking ? 1.4 : 0.95, 6.4);
   }
   c.restore();
 
@@ -430,8 +447,23 @@ export function drawArticulatedVehicle(
   // Windshield
   c.fillStyle = '#0f172a';
   c.fillRect(4.8, -2.6, 1.85, 5.2);
-  // Headlights
+  // Headlights + soft tapered low-beam cones at dusk/night
   if (opts?.showHeadlights !== false) {
+    if (beam > 0.04) {
+      const coneLen = 18 + beam * 26;
+      const g = c.createLinearGradient(8.2, 0, 8.2 + coneLen, 0);
+      g.addColorStop(0, `rgba(255, 244, 190, ${(0.42 * beam).toFixed(3)})`);
+      g.addColorStop(0.55, `rgba(255, 238, 175, ${(0.16 * beam).toFixed(3)})`);
+      g.addColorStop(1, 'rgba(255, 238, 175, 0)');
+      c.fillStyle = g;
+      c.beginPath();
+      c.moveTo(8.0, -2.9);
+      c.lineTo(8.0 + coneLen, -9.8);
+      c.lineTo(8.0 + coneLen, 9.8);
+      c.lineTo(8.0, 2.9);
+      c.closePath();
+      c.fill();
+    }
     c.fillStyle = '#fef08a';
     c.fillRect(7.5, -2.85, 0.9, 1.35);
     c.fillRect(7.5, 1.5, 0.9, 1.35);

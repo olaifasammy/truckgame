@@ -8,6 +8,7 @@ import {
 import { calculateMechanicalLimits, DRIVER_TRAITS, fuelPer100km, applyContinuousWear, deterministicRoll } from '../simulation/physics';
 import { evaluateRoadEvents, RoadIncident } from '../simulation/road-events';
 import { TRAIT_REGISTRY } from '../drivers/drivers.names';
+import { DEFAULT_DRIVER_SKILL, effectiveWeatherCoeff, getDriverSkillProfile } from '../drivers/skillProfile';
 import { resolveTruckRegion } from '../../data/world';
 import { getRouteEnv } from '../../systems/calc';
 import { TrailerMaintenance } from './trailer-maintenance';
@@ -30,7 +31,7 @@ export const FIRST_JOBS_TIME_SCALE = 6;
 export const FIRST_JOBS_BOOST_LIMIT = 2;
 const SIM_S_PER_MS = 3600 / SIM_HOUR_MS; // simulated seconds per real millisecond
 
-export type Stage = 'deadhead' | 'loading' | 'driving' | 'unloading' | 'resting' | 'refueling' | 'done';
+export type Stage = 'deadhead' | 'loading' | 'driving' | 'unloading' | 'resting' | 'refueling' | 'customs_hold' | 'done';
 
 /** All stop durations in real ms, derived from the sim clock so they scale together. */
 export const STOPS = {
@@ -120,39 +121,41 @@ function mechFor(a: any, truck: any, stage: Stage, gradePct: number, now?: numbe
 export function cruiseTarget(a: any, truck: any, driver: any, mech: { maxAttainableSpeed: number }) {
   const trait = (driver?.trait || 'STANDARD') as keyof typeof DRIVER_TRAITS;
   const cfg = DRIVER_TRAITS[trait] || DRIVER_TRAITS.STANDARD;
+  const skillProfile = getDriverSkillProfile(driver?.skill ?? DEFAULT_DRIVER_SKILL);
   const fatigue = driver?.fatigue || 0;
-  const skill = driver?.skill || 5;
   const fatiguePenalty = fatigue > 70 ? 0.2 : fatigue > 50 ? 0.1 : 0;
-  const skillBonus = Math.min(0.1, (skill / 100) * 0.1);
-  const perf = ((1 - fatiguePenalty) + skillBonus) * cfg.speedMod;
+  const perf = (1 - fatiguePenalty) * skillProfile.speedMult * cfg.speedMod;
   const roadCoeff = a.from && resolveTruckRegion(a.from) === 'Africa' ? 0.85 : 1.0;
   const user = truck?.targetSpeed || truck?.cruiseSpeed || a.targetSpeed || 85;
-  const target = Math.max(15, Math.min(mech.maxAttainableSpeed, user * weatherCoeff(a) * roadCoeff * perf));
-  return { target, user, cfg };
+  const adjWeather = effectiveWeatherCoeff(weatherCoeff(a), driver?.skill ?? DEFAULT_DRIVER_SKILL);
+  const target = Math.max(15, Math.min(mech.maxAttainableSpeed, user * adjWeather * roadCoeff * perf));
+  return { target, user, cfg, skillProfile };
 }
 
 function fatigueRate(driver: any): number {
   const trait = (driver?.trait || 'STANDARD') as keyof typeof DRIVER_TRAITS;
   const cfg = DRIVER_TRAITS[trait] || DRIVER_TRAITS.STANDARD;
-  return FATIGUE_PER_SIM_HOUR * (cfg.fatigueMod || 1.0);
+  const skillProfile = getDriverSkillProfile(driver?.skill ?? DEFAULT_DRIVER_SKILL);
+  return FATIGUE_PER_SIM_HOUR * (cfg.fatigueMod || 1.0) * skillProfile.fatigueMult;
 }
 
 // ---------------------------------------------------------------------------
 // Stage handling
 // ---------------------------------------------------------------------------
 
-function enterStage(a: any, stage: Stage, now: number, truck?: any) {
+function enterStage(a: any, stage: Stage, now: number, truck?: any, driver?: any) {
   a.stage = stage;
   a.stageStartedAt = now;
   const w = a.weight || 0;
   const repo = isRepositioning(a);
   const scale = Math.max(1, a.timeScale || 1);
+  const dockMult = repo ? 1.0 : getDriverSkillProfile(driver?.skill ?? DEFAULT_DRIVER_SKILL).dockMult;
   switch (stage) {
     case 'loading':
-      a.stageEndsAt = now + Math.round((repo ? STOPS.STAGE_MS : STOPS.loadMs(w)) / scale);
+      a.stageEndsAt = now + Math.round(((repo ? STOPS.STAGE_MS : STOPS.loadMs(w)) * dockMult) / scale);
       break;
     case 'unloading':
-      a.stageEndsAt = now + Math.round((repo ? STOPS.STAGE_MS : STOPS.unloadMs(w)) / scale);
+      a.stageEndsAt = now + Math.round(((repo ? STOPS.STAGE_MS : STOPS.unloadMs(w)) * dockMult) / scale);
       break;
     case 'resting':
       a.stageEndsAt = now + Math.round((a.restType === 'break' ? STOPS.BREAK_MS : STOPS.REST_MS) / scale);
@@ -171,6 +174,11 @@ function enterStage(a: any, stage: Stage, now: number, truck?: any) {
         const missing = clamp((cap - (a.tankL ?? 0)) / cap, 0, 1);
         a.stageEndsAt = now + Math.round((STOPS.REFUEL_MS * (0.4 + 0.6 * missing)) / scale);
       }
+      break;
+    }
+    case 'customs_hold': {
+      const holdHours = Math.max(0.5, Number(a.borderHoldHours || 4));
+      a.stageEndsAt = now + Math.round((holdHours * SIM_HOUR_MS) / scale);
       break;
     }
     default:
@@ -202,6 +210,12 @@ function enterStage(a: any, stage: Stage, now: number, truck?: any) {
     label = `Pulling over at roadside motel / travel plaza for mandatory HOS rest.`;
     type = 'warn';
     icon = '☕';
+  } else if (stage === 'customs_hold') {
+    const borderLabel = a.borderFromCountry && a.borderToCountry ? `${a.borderFromCountry}/${a.borderToCountry}` : `${a.from}/${a.to}`;
+    const holdHours = Number(a.borderHoldHours || 4);
+    label = `Detained at ${borderLabel} customs checkpoint (+${holdHours}h border hold — missing cross-border operating authority).`;
+    type = 'danger';
+    icon = '🛂';
   } else if (stage === 'refueling') {
     const model = TRUCK_MODELS[truck?.modelId];
     if (isElectricTruckModel(model)) {
@@ -307,9 +321,20 @@ function stepSlice(a: any, truck: any, driver: any, now: number, dt: number, hoo
       return stepRest(a, truck, driver, now);
     case 'refueling':
       return stepRefuel(a, truck, now);
+    case 'customs_hold':
+      return stepCustomsHold(a, truck, now);
     case 'deadhead':
     case 'driving':
       return stepDrive(a, truck, driver, now, dt, hooks);
+  }
+}
+
+function stepCustomsHold(a: any, truck: any, now: number) {
+  if (now >= (a.stageEndsAt ?? now)) {
+    a.borderHoldCompleted = true;
+    const resume = (a.resumeStage || 'driving') as Stage;
+    a.resumeStage = undefined;
+    enterStage(a, resume, now, truck);
   }
 }
 
@@ -394,13 +419,15 @@ function stepDrive(a: any, truck: any, driver: any, now: number, dt: number, hoo
   const rem = Math.max(0, total - done0);
   const grade = gradeAt(a, done0);
   const { ctx, mech } = mechFor(a, truck, a.stage, grade, now);
-  const { target: cruise, user, cfg } = cruiseTarget(a, truck, driver, mech);
+  const { target: cruise, user, cfg, skillProfile } = cruiseTarget(a, truck, driver, mech);
 
-  // ---- speed envelope: cruise target, active road hazard caps, SCR/DEF derate, urban zones, braking curve
+  // ---- speed envelope: cruise target, active road hazard caps, SCR/DEF derate (ICE only), urban zones, braking curve
+  const model = TRUCK_MODELS[truck?.modelId];
+  const isEv = isElectricTruckModel(model);
   let limit = cruise;
   let limiter: 'cruise' | 'zone' | 'approach' = 'cruise';
-  if (truck?.fluids?.adBlue !== undefined && truck.fluids.adBlue < 5 && limit > 65) {
-    limit = 65; // SCR/DEF Emissions Derate
+  if (!isEv && truck?.fluids?.adBlue !== undefined && truck.fluids.adBlue < 5 && limit > 65) {
+    limit = 65; // SCR/DEF Emissions Derate (diesel only)
     limiter = 'zone';
   }
   if (a.speedCapKmH && a.speedCapKmH < limit) {
@@ -442,8 +469,8 @@ function stepDrive(a: any, truck: any, driver: any, now: number, dt: number, hoo
   if (dKm >= rem || rem - dKm < 0.02) { dKm = rem; arrived = true; }
   if (isDh) a.dhTravelled = done0 + dKm; else a.kmTravelled = done0 + dKm;
 
-  // ---- continuous mechanical wear (Phase 2)
-  applyContinuousWear(truck, dKm, mech.wearRateMod, cfg.wearMod);
+  // ---- continuous mechanical wear (trait × skill)
+  applyContinuousWear(truck, dKm, mech.wearRateMod, cfg.wearMod * skillProfile.wearMult);
 
   // ---- trailer step wear & reefer auxiliary fuel consumption
   if (truck?.trailerUnit) {
@@ -456,10 +483,8 @@ function stepDrive(a: any, truck: any, driver: any, now: number, dt: number, hoo
   }
 
   // ---- fuel & live fluids: burn diesel + AdBlue (DEF), OR battery kWh (with regen!) for EVs
-  const model = TRUCK_MODELS[truck?.modelId];
-  const isEv = isElectricTruckModel(model);
   const cap = tankCapacity(truck);
-  const per100 = fuelPer100km(truck, ctx, (v0 + v1) / 2) * (cfg.fuelBurnMod || 1);
+  const per100 = fuelPer100km(truck, ctx, (v0 + v1) / 2) * (cfg.fuelBurnMod || 1) * skillProfile.fuelMult;
   const fuelUsedL = (per100 / 100) * dKm;
   a.instL100km = per100;
   a.tankL = clamp((a.tankL ?? 0) - fuelUsedL, 0, cap);
@@ -538,8 +563,9 @@ function stepDrive(a: any, truck: any, driver: any, now: number, dt: number, hoo
         weather: a.env?.weather || 'clear',
         gradePct: grade,
         cargoWeightTonnes: a.weight || 0,
+        jobPayUsd: a.pay || 0,
         riskMod: cfg.riskMod || 1.0,
-        driverSkill: driver?.skill || 1,
+        driverSkill: driver?.skill ?? DEFAULT_DRIVER_SKILL,
         driverFatigue: driver?.fatigue || 0,
         driverHosHours: driver?.hosHours || 0,
         hasRegNo: Boolean(truck?.regNo),
@@ -569,11 +595,30 @@ function stepDrive(a: any, truck: any, driver: any, now: number, dt: number, hoo
         const incType = inc.severity === 'critical' || inc.severity === 'major' ? 'danger' : 'warn';
         const incIcon =
           inc.type === 'speeding_ticket' ? '👮' :
-          inc.type === 'major_accident' || inc.type === 'minor_collision' ? '💥' :
-          inc.type === 'brake_failure' || inc.type === 'engine_overheat' || inc.type === 'tire_blowout' ? '🔧' : '⚠️';
+          inc.type === 'major_accident' || inc.type === 'minor_collision' || inc.type === 'third_party_collision' ? '💥' :
+          inc.type === 'wildlife_strike' ? '🦌' :
+          inc.type === 'tire_puncture' ? '🛞' :
+          inc.type === 'windshield_crack' ? '🪟' :
+          inc.type === 'brake_failure' || inc.type === 'engine_overheat' || inc.type === 'tire_blowout' || inc.type === 'minor_system_fault' ? '🔧' : '⚠️';
         a.events.unshift({ time: now, text: inc.description || 'En-route road incident recorded.', type: incType, icon: incIcon });
         if (a.events.length > 25) a.events.pop();
       }
+    }
+  }
+
+  // ---- customs border checkpoint hold (when crossing international border without operating authority)
+  if (!isDh && (a.borderHoldHours || 0) > 0 && !a.borderHoldCompleted) {
+    const checkpointKm = Math.min(total * 0.35, 120);
+    if (arrived || legKmDone >= checkpointKm) {
+      a.resumeStage = arrived ? 'unloading' : 'driving';
+      if (arrived) {
+        a.speedKmh = 0;
+        a.nextIncidentCheckKm = undefined;
+        a.speedCapKmH = undefined;
+        a.speedCapUntilKm = undefined;
+      }
+      enterStage(a, 'customs_hold', now, truck, driver);
+      return;
     }
   }
 
@@ -583,7 +628,7 @@ function stepDrive(a: any, truck: any, driver: any, now: number, dt: number, hoo
     a.nextIncidentCheckKm = undefined;
     a.speedCapKmH = undefined;
     a.speedCapUntilKm = undefined;
-    enterStage(a, isDh ? 'loading' : 'unloading', now, truck);
+    enterStage(a, isDh ? 'loading' : 'unloading', now, truck, driver);
     return;
   }
 
@@ -625,9 +670,9 @@ export interface EtaBreakdown {
 export function computeEta(a: any, truck: any, driver: any, now: number): EtaBreakdown {
   const w = a.weight || 0;
   const cap = tankCapacity(truck);
-  const timed = a.stage === 'loading' || a.stage === 'unloading' || a.stage === 'resting' || a.stage === 'refueling';
+  const timed = a.stage === 'loading' || a.stage === 'unloading' || a.stage === 'resting' || a.stage === 'refueling' || a.stage === 'customs_hold';
   const stageLeft = timed ? Math.max(0, (a.stageEndsAt ?? now) - now) : 0;
-  const stage: Stage = (a.stage === 'resting' || a.stage === 'refueling' ? a.resumeStage || 'driving' : a.stage) as Stage;
+  const stage: Stage = (a.stage === 'resting' || a.stage === 'refueling' || a.stage === 'customs_hold' ? a.resumeStage || 'driving' : a.stage) as Stage;
 
   let driveKm = 0;
   let stopMs = stageLeft;
@@ -635,8 +680,12 @@ export function computeEta(a: any, truck: any, driver: any, now: number): EtaBre
   const kmLeft = Math.max(0, (a.km || 0) - (a.kmTravelled || 0));
   const repo = isRepositioning(a);
   const scale = Math.max(1, a.timeScale || 1);
-  const loadMs = (repo ? STOPS.STAGE_MS : STOPS.loadMs(w)) / scale;
-  const unloadMs = (repo ? STOPS.STAGE_MS : STOPS.unloadMs(w)) / scale;
+  const dockMult = repo ? 1.0 : getDriverSkillProfile(driver?.skill ?? DEFAULT_DRIVER_SKILL).dockMult;
+  const loadMs = ((repo ? STOPS.STAGE_MS : STOPS.loadMs(w)) * dockMult) / scale;
+  const unloadMs = ((repo ? STOPS.STAGE_MS : STOPS.unloadMs(w)) * dockMult) / scale;
+  if (a.stage !== 'customs_hold' && (a.borderHoldHours || 0) > 0 && !a.borderHoldCompleted) {
+    stopMs += ((a.borderHoldHours || 0) * SIM_HOUR_MS) / scale;
+  }
 
   switch (stage) {
     case 'deadhead': driveKm = dhLeft + (a.km || 0); stopMs += loadMs + unloadMs; break;
@@ -676,7 +725,10 @@ export function computeEta(a: any, truck: any, driver: any, now: number): EtaBre
   if (driveKm > 0) {
     const g = a.env?.roadGrade ?? 0.5;
     const ctx = { cargoWeightKg: stage === 'deadhead' || repo ? 0 : w * 1000, gradientPct: g, weatherCoeff: weatherCoeff(a) };
-    const lPerKm = Math.max(0.01, fuelPer100km(truck, ctx, plan) / 100);
+    const skillProfile = getDriverSkillProfile(driver?.skill ?? DEFAULT_DRIVER_SKILL);
+    const trait = (driver?.trait || 'STANDARD') as keyof typeof DRIVER_TRAITS;
+    const cfg = DRIVER_TRAITS[trait] || DRIVER_TRAITS.STANDARD;
+    const lPerKm = Math.max(0.01, (fuelPer100km(truck, ctx, plan) * (cfg.fuelBurnMod || 1) * skillProfile.fuelMult) / 100);
     const reserve = cap * (REFUEL_BELOW_PCT / 100);
     const usable = Math.max(0, (a.stage === 'refueling' ? cap : a.tankL ?? cap) - reserve);
     const rangeKm = usable / lPerKm;

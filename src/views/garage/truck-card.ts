@@ -1,7 +1,7 @@
 import { ic } from '../../core/icons';
 import { dur } from '../../core/ui';
 import { TRUCK_MODELS } from '../../domain/trucks/trucks.data';
-import { isElectricTruckModel } from '../../domain/trucks/ev-charging';
+import { getEvBatteryCapacityKwh, isElectricTruckModel } from '../../domain/trucks/ev-charging';
 import { LOCATIONS } from '../../data/world';
 import { stats } from '../../systems/calc';
 import { transportInfo } from '../../systems/fleet';
@@ -165,7 +165,7 @@ function panelHtml(S: GameState, t: Truck, busy: boolean, panel: string | null) 
         </div>
 
         <div style="font-size:8px; color:var(--mu); font-family:var(--font-mono); margin-top:6px; text-align:center; padding:0 12px; line-height:1.4;">
-          ✓ Intra-regional relocation only · Low-fuel rigs depart immediately and refuel automatically en-route · Fleet maintenance active at destination hub
+          ✓ Intra-regional relocation only · Low-fuel/battery rigs depart immediately and refuel or charge automatically en-route · Fleet maintenance active at destination hub
         </div>
 
         <div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--line);">
@@ -371,7 +371,12 @@ export function renderTruckCard(S: GameState, t: Truck, viewState: TruckCardView
     return (c as any)?.health ?? 100;
   };
 
-  const needsService = ['engine', 'transmission', 'brakes', 'tires', 'suspension', 'exhaust'].some(k => getCompHealth(k) < 75) || (t.fluids.fuel / m.tankSize) < 0.25;
+  const isEv = isElectricTruckModel(m);
+  const energyCap = isEv ? getEvBatteryCapacityKwh(m) : m.tankSize;
+  const checkParts = isEv
+    ? ['engine', 'transmission', 'brakes', 'tires', 'suspension']
+    : ['engine', 'transmission', 'brakes', 'tires', 'suspension', 'exhaust'];
+  const needsService = checkParts.some(k => getCompHealth(k) < 75) || (energyCap > 0 && (t.fluids.fuel / energyCap) < 0.25);
 
   return `
     <div class="card" style="margin-bottom:10px; border:1px solid ${open ? 'var(--gold)' : needsService ? 'rgba(13, 148, 136,0.3)' : 'var(--line)'};">

@@ -3,7 +3,6 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   latLonToVec3,
   findLocation,
-  evaluateGreatCirclePoint,
   normalizeLonDelta,
 } from './globe/globeMath';
 import {
@@ -13,11 +12,20 @@ import {
   createNightLightsTexture,
 } from './globe/globeTextures';
 import {
-  DEFAULT_SUN_DIR,
   createEarthSurfaceMaterial,
   createOuterAtmosphereMaterial,
 } from './globe/globeMaterials';
-import { createGlobeTruckGroup } from './globe/globeTruckMesh';
+import { computeRealTimeSolarCoords } from '../../domain/simulation/solar';
+import { applyGlobeTruckSelectionStyle, createGlobeTruckGroup } from './globe/globeTruckMesh';
+import { TRUCK_MODELS } from '../../domain/trucks/trucks.data';
+import { isElectricTruckModel } from '../../domain/trucks/ev-charging';
+import {
+  RoadRouteCurve,
+  applyRouteSelectionStyle,
+  buildRoadRibbonMesh,
+  buildRoadRouteCurve,
+  evaluateRoadPoint,
+} from './globe/globeRoadMesh';
 
 declare global {
   interface Window {
@@ -25,6 +33,7 @@ declare global {
     __openTelem?: (truckId: number) => void;
     __selectGlobeHub?: (hubInfo: { id: string; name: string; region: string; owned: boolean } | null) => void;
     __selectGlobeTruck?: (truckId: number | null) => void;
+    __selectGlobeTruckCluster?: (truckIds: number[]) => void;
   }
 }
 
@@ -41,13 +50,11 @@ export interface GlobeController {
 
 interface ActiveTruckTrack {
   truckId: number;
+  isDeadhead: boolean;
   group: THREE.Group;
   selectRing: THREE.Object3D | null;
-  v1: THREE.Vector3;
-  v2: THREE.Vector3;
-  omega: number;
-  sinOmega: number;
-  peakLift: number;
+  roadMesh: THREE.Mesh | null;
+  curve: RoadRouteCurve;
   start: number;
   duration: number;
 }
@@ -69,9 +76,12 @@ function computeFitDistance(aspect: number, paddingFactor = 1.24): number {
 
 // Reusable scratch math objects (zero GC in animation loop)
 const _camPos = new THREE.Vector3();
+const _camDir = new THREE.Vector3();
 const _trackPos = new THREE.Vector3();
 const _trackNext = new THREE.Vector3();
 const _trackUp = new THREE.Vector3();
+const _projVec = new THREE.Vector3();
+const _sunDir = new THREE.Vector3();
 
 function detectSoftwareWebGL(): boolean {
   try {
@@ -110,17 +120,21 @@ export function createGlobeController(): GlobeController {
   let camera: THREE.PerspectiveCamera | null = null;
   let overlayGroup: THREE.Group | null = null;
   let earthMat: THREE.ShaderMaterial | null = null;
+  let atmoMat: THREE.ShaderMaterial | null = null;
+  let sunLight: THREE.DirectionalLight | null = null;
   let earthTex: THREE.Texture | null = null;
   let nightTex: THREE.CanvasTexture | null = null;
   let spaceTex: THREE.CanvasTexture | null = null;
   let starSpriteTex: THREE.CanvasTexture | null = null;
   let coronaTex: THREE.CanvasTexture | null = null;
   let envTex: THREE.Texture | null = null;
+  let lastSunUpdateMs = 0;
 
   let animId: number | null = null;
   let hostEl: HTMLElement | null = null;
   let activeTracks: ActiveTruckTrack[] = [];
   let latestActiveJobs = new Map<number, any>();
+  let latestFleetById = new Map<number, any>();
   let selectedTruckId: number | null = null;
 
   let fitDist = 3.85;
@@ -154,6 +168,26 @@ export function createGlobeController(): GlobeController {
     latLonToVec3(targetLat, targetLon, camDist, _camPos);
     camera.position.copy(_camPos);
     camera.lookAt(0, 0, 0);
+    needsRender = true;
+  }
+
+  /**
+   * Aligns Earth shader terminator, outer atmosphere scatter, and truck key sunlight
+   * to the real-world UTC subsolar coordinate right now.
+   */
+  function applyRealTimeSun(epochMs: number) {
+    const sub = computeRealTimeSolarCoords(epochMs);
+    latLonToVec3(sub.lat, sub.lon, 1.0, _sunDir).normalize();
+    if (earthMat) {
+      earthMat.uniforms.uSunDir.value.copy(_sunDir);
+    }
+    if (atmoMat) {
+      atmoMat.uniforms.uSunDir.value.copy(_sunDir);
+    }
+    if (sunLight) {
+      sunLight.position.copy(_sunDir).multiplyScalar(10);
+    }
+    lastSunUpdateMs = epochMs;
     needsRender = true;
   }
 
@@ -283,10 +317,9 @@ export function createGlobeController(): GlobeController {
     scene.add(buildStarLayer(900, 0.16, 0.82, 18, 30, 101));
     scene.add(buildStarLayer(220, 0.28, 0.94, 20, 32, 909));
 
-    // Lighting rig for 3D truck meshes (Earth uses analytical shader sun)
-    scene.add(new THREE.HemisphereLight(0x93c5fd, 0x1e1b4b, 0.85));
-    const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.9);
-    sunLight.position.copy(DEFAULT_SUN_DIR).multiplyScalar(10);
+    // Lighting rig for 3D truck meshes (synced to real-time UTC astronomical sun)
+    scene.add(new THREE.HemisphereLight(0x93c5fd, 0x1e1b4b, 0.92));
+    sunLight = new THREE.DirectionalLight(0xfffbeb, 1.9);
     scene.add(sunLight);
 
     // Earth Texture (sRGB + Max Anisotropy) + Crisp 2048px Night City Pinpoints
@@ -312,12 +345,14 @@ export function createGlobeController(): GlobeController {
     const earthMesh = new THREE.Mesh(new THREE.SphereGeometry(1.0, 96, 64), earthMat);
     scene.add(earthMesh);
 
-    // Outer Atmospheric Turquoise-Cyan Rim Shell
+    // Outer Atmospheric Turquoise-Cyan Rim Shell with real-time terminator scattering
+    atmoMat = createOuterAtmosphereMaterial();
     const atmoShell = new THREE.Mesh(
       new THREE.SphereGeometry(1.062, 64, 48),
-      createOuterAtmosphereMaterial()
+      atmoMat
     );
     scene.add(atmoShell);
+    applyRealTimeSun(Date.now());
 
     // Tight Luminous Outer Cyan Halo Corona Sprite
     coronaTex = createEarthCoronaTexture();
@@ -367,32 +402,84 @@ export function createGlobeController(): GlobeController {
     dom.addEventListener('pointerup', (e) => {
       if (isDragging && totalDragPx < 10 && overlayGroup && camera && hostEl) {
         const rect = hostEl.getBoundingClientRect();
+        const tapX = e.clientX - rect.left;
+        const tapY = e.clientY - rect.top;
         pointerNdc.set(
-          ((e.clientX - rect.left) / rect.width) * 2 - 1,
-          -((e.clientY - rect.top) / rect.height) * 2 + 1
+          (tapX / rect.width) * 2 - 1,
+          -(tapY / rect.height) * 2 + 1
         );
         raycaster.setFromCamera(pointerNdc, camera);
-        const hits = raycaster.intersectObjects(overlayGroup.children, true);
+        _camDir.copy(camera.position).normalize();
 
-        let hitTruckId: number | null = null;
-        for (let i = 0; i < hits.length; i++) {
-          let node: THREE.Object3D | null = hits[i].object;
+        // 1. Prioritize ALL front-hemisphere trucks overlapping the tap point (screen-space + raycast)
+        const OVERLAP_RADIUS_PX = 28;
+        const candidates = new Map<number, { pxDist: number; camDist: number }>();
+
+        for (let i = 0; i < activeTracks.length; i++) {
+          const tr = activeTracks[i];
+          _trackUp.copy(tr.group.position).normalize();
+          if (_trackUp.dot(_camDir) < 0.02) continue;
+
+          _projVec.copy(tr.group.position).project(camera);
+          if (_projVec.z < -1 || _projVec.z > 1) continue;
+          const sx = (_projVec.x * 0.5 + 0.5) * rect.width;
+          const sy = (-_projVec.y * 0.5 + 0.5) * rect.height;
+          const pxDist = Math.hypot(sx - tapX, sy - tapY);
+          if (pxDist <= OVERLAP_RADIUS_PX) {
+            const camD = camera.position.distanceTo(tr.group.position);
+            candidates.set(tr.truckId, { pxDist, camDist: camD });
+          }
+        }
+
+        // Also include direct raycast hits against truck hit proxies / meshes
+        const truckRoots = activeTracks.map((tr) => tr.group);
+        const truckHits = truckRoots.length > 0 ? raycaster.intersectObjects(truckRoots, true) : [];
+        for (let i = 0; i < truckHits.length; i++) {
+          let node: THREE.Object3D | null = truckHits[i].object;
+          let tid: number | null = null;
           while (node) {
-            const tid = node.userData?.truckId;
-            if (typeof tid === 'number' && Number.isFinite(tid)) {
-              hitTruckId = tid;
+            if (typeof node.userData?.truckId === 'number' && Number.isFinite(node.userData.truckId)) {
+              tid = node.userData.truckId;
               break;
             }
             node = node.parent;
           }
-          if (hitTruckId !== null) break;
+          if (tid !== null && !candidates.has(tid)) {
+            const tr = activeTracks.find((t) => t.truckId === tid);
+            if (!tr) continue;
+            _trackUp.copy(tr.group.position).normalize();
+            if (_trackUp.dot(_camDir) < 0.02) continue;
+            candidates.set(tid, { pxDist: OVERLAP_RADIUS_PX * 0.9, camDist: truckHits[i].distance });
+          }
         }
 
-        if (hitTruckId !== null) {
-          if (window.__selectGlobeTruck) {
-            window.__selectGlobeTruck(hitTruckId);
+        let hitTruckIds: number[] = Array.from(candidates.entries())
+          .sort((a, b) => a[1].pxDist - b[1].pxDist || a[1].camDist - b[1].camDist || a[0] - b[0])
+          .map(([id]) => id);
+
+        // 2. Fallback: raycast route filaments only when tap wasn't on/near any truck
+        if (hitTruckIds.length === 0) {
+          const roadMeshes = activeTracks.map((tr) => tr.roadMesh).filter((m): m is THREE.Mesh => m !== null);
+          const routeHits = roadMeshes.length > 0 ? raycaster.intersectObjects(roadMeshes, false) : [];
+          const seenRoutes = new Set<number>();
+          for (let i = 0; i < routeHits.length; i++) {
+            const ptNormal = _trackUp.copy(routeHits[i].point).normalize();
+            if (ptNormal.dot(_camDir) < 0.02) continue;
+            const tid = routeHits[i].object.userData?.truckId;
+            if (typeof tid === 'number' && Number.isFinite(tid) && !seenRoutes.has(tid)) {
+              seenRoutes.add(tid);
+              hitTruckIds.push(tid);
+            }
+          }
+        }
+
+        if (hitTruckIds.length > 0) {
+          if (window.__selectGlobeTruckCluster) {
+            window.__selectGlobeTruckCluster(hitTruckIds);
+          } else if (window.__selectGlobeTruck) {
+            window.__selectGlobeTruck(hitTruckIds[0]);
           } else if (window.__openTelem) {
-            window.__openTelem(hitTruckId);
+            window.__openTelem(hitTruckIds[0]);
           }
         } else {
           window.__selectGlobeTruck?.(null);
@@ -493,9 +580,13 @@ export function createGlobeController(): GlobeController {
         syncCameraPosition();
       }
 
+      const epochNow = Date.now();
+      if (epochNow - lastSunUpdateMs >= 5000) {
+        applyRealTimeSun(epochNow);
+      }
+
       if (activeTracks.length > 0) {
-        const epochNow = Date.now();
-        const truckScale = THREE.MathUtils.clamp((camDist - 0.55) * 0.36, 0.34, 1.05);
+        const truckScale = THREE.MathUtils.clamp((camDist - 0.55) * 0.32, 0.30, 0.90);
         for (let i = 0; i < activeTracks.length; i++) {
           const tr = activeTracks[i];
           const liveJob = latestActiveJobs.get(tr.truckId);
@@ -505,20 +596,26 @@ export function createGlobeController(): GlobeController {
             const doneKm = (liveJob.dhTravelled || 0) + (liveJob.kmTravelled || 0);
             pct = Math.max(0, Math.min(1, doneKm / totalKm));
           }
-          evaluateGreatCirclePoint(tr.v1, tr.v2, tr.omega, tr.sinOmega, pct, 1.0018, tr.peakLift, _trackPos);
+          // Ride squarely along the ultra-fine curved route filament
+          evaluateRoadPoint(tr.curve, pct, _trackPos, 0);
           const nextPct = pct < 0.985 ? pct + 0.015 : Math.max(0, pct - 0.015);
-          evaluateGreatCirclePoint(tr.v1, tr.v2, tr.omega, tr.sinOmega, nextPct, 1.0018, tr.peakLift, _trackNext);
+          evaluateRoadPoint(tr.curve, nextPct, _trackNext, 0);
           if (pct >= 0.985) {
             _trackNext.copy(_trackPos).sub(_trackNext).add(_trackPos);
           }
 
-          tr.group.position.copy(_trackPos);
-          tr.group.scale.setScalar(truckScale);
+          const isSel = selectedTruckId === tr.truckId;
           _trackUp.copy(_trackPos).normalize();
+          // Lift selected truck slightly above overlapping siblings so it stands cleanly on top
+          if (isSel) {
+            _trackPos.addScaledVector(_trackUp, 0.006);
+          }
+          tr.group.position.copy(_trackPos);
+          tr.group.scale.setScalar(isSel ? truckScale * 1.12 : truckScale);
           tr.group.up.copy(_trackUp);
           tr.group.lookAt(_trackNext);
           if (tr.selectRing) {
-            tr.selectRing.visible = selectedTruckId === tr.truckId;
+            tr.selectRing.visible = isSel;
           }
         }
         needsRender = true;
@@ -546,8 +643,13 @@ export function createGlobeController(): GlobeController {
     selectedTruckId = truckId;
     for (let i = 0; i < activeTracks.length; i++) {
       const tr = activeTracks[i];
+      const isSel = selectedTruckId === tr.truckId;
       if (tr.selectRing) {
-        tr.selectRing.visible = selectedTruckId === tr.truckId;
+        tr.selectRing.visible = isSel;
+      }
+      applyGlobeTruckSelectionStyle(tr.group, isSel);
+      if (tr.roadMesh) {
+        applyRouteSelectionStyle(tr.roadMesh, tr.isDeadhead, isSel);
       }
     }
     needsRender = true;
@@ -556,6 +658,15 @@ export function createGlobeController(): GlobeController {
   function updateData(S: any) {
     if (!overlayGroup) return;
     if (!S) return;
+
+    const fleetArr = Array.isArray(S.fleet) ? S.fleet : [];
+    const nextFleetMap = new Map<number, any>();
+    for (let i = 0; i < fleetArr.length; i++) {
+      const f = fleetArr[i];
+      const fid = Number(f?.id);
+      if (Number.isFinite(fid)) nextFleetMap.set(fid, f);
+    }
+    latestFleetById = nextFleetMap;
 
     const activeArr = Array.isArray(S.active) ? S.active : [];
     const nextJobsMap = new Map<number, any>();
@@ -582,9 +693,9 @@ export function createGlobeController(): GlobeController {
     activeTracks = [];
 
     // Ultra-clean globe: NO hub/terminal circles, dots, or halos.
-    // Only razor-thin 1px route hairlines and live articulated 3D trucks moving along them.
+    // Ultra-fine curved route filaments (active routes in yellow) with 3D trucks riding along them.
     const now = Date.now();
-    const initialScale = THREE.MathUtils.clamp((camDist - 0.55) * 0.36, 0.34, 1.05);
+    const initialScale = THREE.MathUtils.clamp((camDist - 0.55) * 0.32, 0.30, 0.90);
 
     activeArr.forEach((job: any) => {
       const truckId = Number(job?.truck ?? job?.truckId);
@@ -598,34 +709,15 @@ export function createGlobeController(): GlobeController {
       const [toLat, toLon] = toLoc.latLng;
       if (![fromLat, fromLon, toLat, toLon].every((n) => typeof n === 'number' && Number.isFinite(n))) return;
 
+      const isDeadhead = Boolean(job.isDeadhead);
+      const isSelected = selectedTruckId === truckId;
       const v1 = latLonToVec3(fromLat, fromLon, 1.0).normalize();
       const v2 = latLonToVec3(toLat, toLon, 1.0).normalize();
-      const dot = Math.min(1, Math.max(-1, v1.dot(v2)));
-      const omega = Number.isFinite(dot) ? Math.acos(dot) : 0;
-      const sinOmega = Math.sin(omega);
-      const peakLift = Math.min(0.045, Math.max(0.0025, omega * 0.025));
+      const seed = Number(job.id) || truckId * 131 + Math.round((fromLat + toLon) * 10);
+      const curve = buildRoadRouteCurve(v1, v2, seed);
 
-      const pts: THREE.Vector3[] = [];
-      const steps = 40;
-      for (let i = 0; i <= steps; i++) {
-        const pt = new THREE.Vector3();
-        evaluateGreatCirclePoint(v1, v2, omega, sinOmega, i / steps, 1.0018, peakLift, pt);
-        if (Number.isFinite(pt.x) && Number.isFinite(pt.y) && Number.isFinite(pt.z)) {
-          pts.push(pt);
-        }
-      }
-
-      if (pts.length >= 2) {
-        // True razor-thin 1px WebGL hairline arc (never turns into a fat bar when zoomed in)
-        const lineGeo = new THREE.BufferGeometry().setFromPoints(pts);
-        const lineMat = new THREE.LineBasicMaterial({
-          color: job.isDeadhead ? 0x94a3b8 : 0xe2f3ff,
-          transparent: true,
-          opacity: job.isDeadhead ? 0.42 : 0.62,
-          depthWrite: false,
-        });
-        overlayGroup!.add(new THREE.Line(lineGeo, lineMat));
-      }
+      const roadMesh = buildRoadRibbonMesh(curve, isDeadhead, isSelected, truckId);
+      overlayGroup!.add(roadMesh);
 
       const duration = Math.max(1, (job.end || now) - (job.start || now));
       const start = job.start || now;
@@ -636,34 +728,39 @@ export function createGlobeController(): GlobeController {
         pct = Math.max(0, Math.min(1, doneKm / totalKm));
       }
 
-      const truckGroup = createGlobeTruckGroup(Boolean(job.isDeadhead), truckId);
+      const truckRec = latestFleetById.get(truckId);
+      const isEv = truckRec ? isElectricTruckModel(TRUCK_MODELS[truckRec.modelId]) : false;
+      const truckGroup = createGlobeTruckGroup(isDeadhead, truckId, isEv);
       const selectRing = truckGroup.getObjectByName('truck-select-ring') || null;
       if (selectRing) {
-        selectRing.visible = selectedTruckId === truckId;
+        selectRing.visible = isSelected;
       }
+      applyGlobeTruckSelectionStyle(truckGroup, isSelected);
 
-      evaluateGreatCirclePoint(v1, v2, omega, sinOmega, pct, 1.0018, peakLift, _trackPos);
+      evaluateRoadPoint(curve, pct, _trackPos, 0);
       const nextPct = pct < 0.985 ? pct + 0.015 : Math.max(0, pct - 0.015);
-      evaluateGreatCirclePoint(v1, v2, omega, sinOmega, nextPct, 1.0018, peakLift, _trackNext);
+      evaluateRoadPoint(curve, nextPct, _trackNext, 0);
       if (pct >= 0.985) {
         _trackNext.copy(_trackPos).sub(_trackNext).add(_trackPos);
       }
 
+      _trackUp.copy(_trackPos).normalize();
+      if (isSelected) {
+        _trackPos.addScaledVector(_trackUp, 0.006);
+      }
       truckGroup.position.copy(_trackPos);
-      truckGroup.scale.setScalar(initialScale);
-      truckGroup.up.copy(_trackPos).normalize();
+      truckGroup.scale.setScalar(isSelected ? initialScale * 1.12 : initialScale);
+      truckGroup.up.copy(_trackUp);
       truckGroup.lookAt(_trackNext);
       overlayGroup!.add(truckGroup);
 
       activeTracks.push({
         truckId,
+        isDeadhead,
         group: truckGroup,
         selectRing,
-        v1,
-        v2,
-        omega,
-        sinOmega,
-        peakLift,
+        roadMesh,
+        curve,
         start,
         duration,
       });
@@ -735,6 +832,8 @@ export function createGlobeController(): GlobeController {
     coronaTex = null;
     envTex = null;
     earthMat = null;
+    atmoMat = null;
+    sunLight = null;
 
     if (renderer) {
       renderer.dispose();
@@ -745,6 +844,7 @@ export function createGlobeController(): GlobeController {
     hostEl = null;
     activeTracks = [];
     latestActiveJobs.clear();
+    latestFleetById.clear();
     selectedTruckId = null;
     lastRenderJobKey = '';
   }

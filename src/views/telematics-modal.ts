@@ -2,7 +2,7 @@ import { ic } from '../core/icons';
 import { action, fmt, dur } from '../core/ui';
 import { refresh, get as getState } from '../core/store';
 import { TRUCK_MODELS } from '../domain/trucks/trucks.data';
-import { isElectricTruckModel } from '../domain/trucks/ev-charging';
+import { getEvBatteryCapacityKwh, isElectricTruckModel } from '../domain/trucks/ev-charging';
 import { getTruckTelematics, getDrivingStateBadge } from '../domain/trucks/trucks.telematics';
 
 action('set-truck-cruise-speed', d => {
@@ -64,10 +64,10 @@ export function renderTelematicsOverlay(S: any): string {
   // Retrieve comprehensive dynamic telematics snapshot
   const telem = getTruckTelematics(t, a, drv, now);
 
-  const tankCap = m.tankSize || 800;
+  const isEv = isElectricTruckModel(m);
+  const tankCap = isEv ? getEvBatteryCapacityKwh(m) : (m.tankSize || 800);
   const tankLiters = Math.max(0, Math.min(tankCap, t.fluids?.fuel ?? tankCap));
   const fuelPct = telem.fuelPct ?? Math.round((tankLiters / tankCap) * 1000) / 10;
-  const isEv = isElectricTruckModel(m);
   const fuelColor = fuelPct <= 15 ? '#ef4444' : fuelPct <= 35 ? '#f59e0b' : 'var(--grn)';
   const estRangeKm = (telem.fuelBurnUnit === 'L/100km' || telem.fuelBurnUnit === 'kWh/100km') && telem.fuelBurnRate > 0
     ? Math.round((tankLiters / telem.fuelBurnRate) * 100)
@@ -301,39 +301,39 @@ export function renderTelematicsOverlay(S: any): string {
         <!-- Telemetry Sensors Data Grid -->
         <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-bottom:12px;">
           <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 10px;">
-            <div style="font-size:8px; color:var(--mu); font-weight:800; text-transform:uppercase;">INSTANTANEOUS FUEL BURN</div>
+            <div style="font-size:8px; color:var(--mu); font-weight:800; text-transform:uppercase;">${isEv ? 'ENERGY DRAW RATE' : 'INSTANTANEOUS FUEL BURN'}</div>
             <div style="font-size:14px; font-weight:900; color:var(--gold); font-family:var(--font-mono); margin-top:2px;">
               ${telem.fuelBurnRate} <span style="font-size:9px; color:var(--mu);">${telem.fuelBurnUnit}</span>
             </div>
           </div>
           <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 10px;">
-            <div style="font-size:8px; color:var(--mu); font-weight:800; text-transform:uppercase;">ADBLUE / DEF LEVEL</div>
+            <div style="font-size:8px; color:var(--mu); font-weight:800; text-transform:uppercase;">${isEv ? 'EMISSIONS / DEF' : 'ADBLUE / DEF LEVEL'}</div>
             <div style="font-size:14px; font-weight:900; color:var(--blu); font-family:var(--font-mono); margin-top:2px;">
-              ${isEv ? 'N/A <span style="font-size:9px; color:var(--mu);">EV</span>' : `${t.fluids.adBlue ?? 100}% <span style="font-size:9px; color:var(--mu);">DEF</span>`}
+              ${isEv ? 'ZERO <span style="font-size:9px; color:var(--mu);">BEV</span>' : `${t.fluids.adBlue ?? 100}% <span style="font-size:9px; color:var(--mu);">DEF</span>`}
             </div>
           </div>
           <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 10px;">
-            <div style="font-size:8px; color:var(--mu); font-weight:800; text-transform:uppercase;">COOLANT TEMPERATURE</div>
+            <div style="font-size:8px; color:var(--mu); font-weight:800; text-transform:uppercase;">${isEv ? 'BATTERY THERMAL LOOP' : 'COOLANT TEMPERATURE'}</div>
             <div style="font-size:14px; font-weight:900; color:${telem.coolantTempC > 92 ? '#f97316' : 'var(--grn)'}; font-family:var(--font-mono); margin-top:2px;">
-              ${telem.coolantTempC}°C <span style="font-size:9px; color:var(--mu);">Thermal</span>
+              ${isEv ? Math.max(24, Math.round(28 + telem.throttlePct * 0.14)) : telem.coolantTempC}°C <span style="font-size:9px; color:var(--mu);">Thermal</span>
             </div>
           </div>
           <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 10px;">
-            <div style="font-size:8px; color:var(--mu); font-weight:800; text-transform:uppercase;">TURBO MANIFOLD BOOST</div>
+            <div style="font-size:8px; color:var(--mu); font-weight:800; text-transform:uppercase;">${isEv ? 'E-MOTOR TORQUE LOAD' : 'TURBO MANIFOLD BOOST'}</div>
             <div style="font-size:14px; font-weight:900; color:var(--tx); font-family:var(--font-mono); margin-top:2px;">
-              ${telem.turboBoostBar} <span style="font-size:9px; color:var(--mu);">bar</span>
+              ${isEv ? `${telem.throttlePct} <span style="font-size:9px; color:var(--mu);">%</span>` : `${telem.turboBoostBar} <span style="font-size:9px; color:var(--mu);">bar</span>`}
             </div>
           </div>
           <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 10px;">
             <div style="font-size:8px; color:var(--mu); font-weight:800; text-transform:uppercase;">FOUNDATION BRAKE TEMP</div>
             <div style="font-size:14px; font-weight:900; color:${telem.brakeTempC > 180 ? '#ef4444' : telem.brakeTempC > 120 ? '#f59e0b' : 'var(--tx)'}; font-family:var(--font-mono); margin-top:2px;">
-              ${telem.brakeTempC}°C <span style="font-size:9px; color:var(--mu);">${telem.retarderActive ? 'RETARDER' : 'NORMAL'}</span>
+              ${telem.brakeTempC}°C <span style="font-size:9px; color:var(--mu);">${telem.retarderActive ? (isEv ? 'REGEN' : 'RETARDER') : 'NORMAL'}</span>
             </div>
           </div>
           <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 10px;">
-            <div style="font-size:8px; color:var(--mu); font-weight:800; text-transform:uppercase;">OIL MANIFOLD PRESSURE</div>
+            <div style="font-size:8px; color:var(--mu); font-weight:800; text-transform:uppercase;">${isEv ? 'HV PACK VOLTAGE' : 'OIL MANIFOLD PRESSURE'}</div>
             <div style="font-size:14px; font-weight:900; color:var(--tx); font-family:var(--font-mono); margin-top:2px;">
-              ${telem.oilPressureBar} <span style="font-size:9px; color:var(--mu);">bar</span>
+              ${isEv ? `${Math.round(680 + fuelPct * 1.4)} <span style="font-size:9px; color:var(--mu);">V</span>` : `${telem.oilPressureBar} <span style="font-size:9px; color:var(--mu);">bar</span>`}
             </div>
           </div>
         </div>
