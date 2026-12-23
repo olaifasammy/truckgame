@@ -7,7 +7,10 @@ import { refuel, inspect, transport, expediteTruckDelivery, expediteTrailerDeliv
 import { upgradeGarage, upgradeGarageCost } from '../systems/offices';
 import { openJobSelector, renderJobSelectorOverlay, activeJobSelectorTruckId } from './garage/job-selector';
 import { renderRenameModal } from './garage/rename-modal';
-import { focusDriver } from './drivers/actions';
+import { recordModalDriverId, transferModalDriverId } from './drivers/actions';
+import { renderDriverRecordModal } from './drivers/recordModal';
+import { renderTransferModal } from './drivers/transferModal';
+import { closeGarageDriverModal, getGarageDriverModalId, openGarageDriverModal, renderGarageDriverModal } from './garage/driver-card-modal';
 import { renderTelematicsOverlay } from './telematics-modal';
 import { getTruckTelematics, getDrivingStateBadge } from '../domain/trucks/trucks.telematics';
 import { FleetService } from '../application/services/fleet';
@@ -44,6 +47,7 @@ export function setGarageRegionFilter(r: RegionName) {
   garagePage = 1;
   activeJobsPage = 1;
   unstationedPage = 1;
+  closeGarageDriverModal(true);
   refresh();
 }
 
@@ -57,6 +61,7 @@ export function focusGarageTruck(id: number, region?: RegionName) {
   garagePage = 1;
   openId = id;
   panel = null;
+  closeGarageDriverModal(true);
 }
 
 const getLocInfo = (locKey: string) => {
@@ -309,8 +314,7 @@ action('expedite-delivery', d => {
 
 action('goto-driver-profile', d => {
   const id = +(d as any).id;
-  focusDriver(id);
-  set(S => { S.tab = 'drivers'; });
+  openGarageDriverModal(id);
 });
 
 export default {
@@ -702,6 +706,13 @@ export default {
       ${renderHitchModal(S)}
       ${renderRenameModal(S)}
       ${renderTelematicsOverlay(S)}
+      ${renderGarageDriverModal(S)}
+      ${(() => {
+        if (getGarageDriverModalId() === null || (selectedHub && hubViewMode === 'drivers')) return '';
+        const recDriver = recordModalDriverId ? (S.drivers || []).find((d: any) => d.id === recordModalDriverId) : null;
+        const trfDriver = transferModalDriverId ? (S.drivers || []).find((d: any) => d.id === transferModalDriverId) : null;
+        return `${recDriver ? renderDriverRecordModal(recDriver, S) : ''}${renderTransferModal(trfDriver)}`;
+      })()}
     `;
   }
 };

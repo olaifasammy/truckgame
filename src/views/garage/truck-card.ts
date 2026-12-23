@@ -143,7 +143,11 @@ function panelHtml(S: GameState, t: Truck, busy: boolean, panel: string | null) 
                 ${ownedHubsInRegion.map(c => {
                   const loc = LOCATIONS[c];
                   const info = transportInfo(S, t, c);
-                  return `<option value="${c}">${loc?.name || c} — ${info.km}km (ETA: ${dur(info.ms)})</option>`;
+                  const isEv = isElectricTruckModel(TRUCK_MODELS[t.modelId]);
+                  const fuelTag = info.needsEnRouteRefuel
+                    ? (isEv ? ' · En-route charge' : ' · En-route refuel')
+                    : '';
+                  return `<option value="${c}">${loc?.name || c} — ${info.km}km (ETA: ${dur(info.ms)})${fuelTag}</option>`;
                 }).join('')}
               </select>
               <button class="btn gold" style="width:100%; padding:10px; font-size:11px; font-weight:900; letter-spacing:0.5px;" data-act="move" data-id="${t.id}" onclick="this.dataset.city = document.getElementById('transfer-city-${t.id}').value">
@@ -161,7 +165,7 @@ function panelHtml(S: GameState, t: Truck, busy: boolean, panel: string | null) 
         </div>
 
         <div style="font-size:8px; color:var(--mu); font-family:var(--font-mono); margin-top:6px; text-align:center; padding:0 12px; line-height:1.4;">
-          ✓ Intra-regional relocation only · Payout includes deadhead fuel compensation · Fleet maintenance active at destination hub
+          ✓ Intra-regional relocation only · Low-fuel rigs depart immediately and refuel automatically en-route · Fleet maintenance active at destination hub
         </div>
 
         <div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--line);">

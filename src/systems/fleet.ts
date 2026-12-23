@@ -206,7 +206,9 @@ export function transportInfo(S: any, t: any, city: string) {
 
   const model = TRUCK_MODELS[t.modelId];
   const isEv = isElectricTruckModel(model);
-  let insufficientFuel = (t.fluids?.fuel ?? 0) < fuelNeeded;
+  const currentFuel = Math.max(0, t.fluids?.fuel ?? 0);
+  const needsEnRouteRefuel = currentFuel < fuelNeeded;
+  let insufficientFuel = false;
 
   if (isEv) {
     const evPlan = evaluateEvRoutePlan(S, t, t.loc, city, km, 0);
@@ -215,12 +217,14 @@ export function transportInfo(S: any, t: any, city: string) {
     // (en-route MCS or roadside mobile rescue charging handles low-SoC recovery)
     insufficientFuel = !evPlan.canComplete && !destCanChargeOrHub;
   }
-  
-  const why = t.status !== 'idle' ? 'busy' 
+  // Diesel/ICE trucks can always depart on relocation trips even on minimal/reserve fuel:
+  // trucks.journey.ts automatically pulls into highway travel plazas to refuel en-route.
+
+  const why = t.status !== 'idle' ? 'busy'
     : isCrossContinent ? 'region'
-    : insufficientFuel ? 'fuel' 
+    : insufficientFuel ? 'fuel'
     : avgHealth < 20 ? 'cond' : null;
-  return { km, fuel: fuelNeeded, ms: tripMs(km, st.topSpeed), why };
+  return { km, fuel: fuelNeeded, ms: tripMs(km, st.topSpeed), why, needsEnRouteRefuel };
 }
 
 export const transport = (id: number, city: string) => set(S => {
