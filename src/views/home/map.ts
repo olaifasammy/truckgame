@@ -260,7 +260,7 @@ function attachPointerControls(canvas: HTMLCanvasElement) {
 
 function pinIconSvg(id: string): string {
   switch (id) {
-    case 'COMPANY_HQ':
+    case 'DISPATCH_HUB':
       return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="11" height="18" rx="1"/><path d="M15 9h5v12h-5"/><path d="M8 7h3M8 11h3M8 15h3M17 13h1M17 17h1"/></svg>`;
     case 'CITY_HALL':
       return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1M10 21v-3h4v3"/></svg>`;
@@ -280,7 +280,7 @@ function pinIconSvg(id: string): string {
       return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20c2 0 2-1.5 4-1.5s2 1.5 4 1.5 2-1.5 4-1.5 2 1.5 4 1.5 2-1.5 4-1.5"/><path d="M4 15l1.5-5h13L20 15M8 10V6h8v4M12 6V3"/></svg>`;
     case 'BID_HOUSE':
       return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4l6 6-2 2-6-6 2-2zM8 10l6 6-2 2-6-6 2-2zM4 20l6-6M13 7l-6 6"/></svg>`;
-    case 'DISPATCH_HUB':
+    case 'COMPANY_HQ':
       return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H12a3 3 0 0 0 3-3V9a3 3 0 0 1 3-3"/></svg>`;
     default:
       return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>`;
@@ -658,6 +658,10 @@ action('map3dOrbitRight', () => {
   updateCameraPosition();
 });
 
+action('openWelcomeHome', () => {
+  (window as any).__openWelcomeHome?.();
+});
+
 action('toggleMapExpand', () => {
   homeState.mapExpanded = !homeState.mapExpanded;
   refresh();
@@ -724,7 +728,7 @@ export function renderMap(S: any): string {
               <button class="btn alt" style="width:36px; height:36px; padding:0; font-size:14px; font-weight:900; border-radius:999px; background:rgba(8,17,36,0.92); border:1px solid rgba(148,163,184,0.3); box-shadow:0 4px 12px rgba(0,0,0,0.4);" data-act="map3dZoomOut" title="Zoom Out">&minus;</button>
             ` : ''}
             <button class="btn alt" style="width:36px; height:36px; padding:0; font-size:11px; font-weight:900; border-radius:999px; background:rgba(8,17,36,0.92); box-shadow:0 4px 12px rgba(0,0,0,0.4);" data-act="tab" data-id="settings" title="Map & App Settings">${ic('settings')}</button>
-            <button class="btn gold" style="width:36px; height:36px; padding:0; font-size:11px; font-weight:900; border-radius:999px; box-shadow:0 4px 12px rgba(0,0,0,0.4);" data-act="map3dResetCam" title="Reset Camera">${ic('map')}</button>
+            <button class="btn gold" style="width:36px; height:36px; padding:0; font-size:11px; font-weight:900; border-radius:999px; box-shadow:0 4px 12px rgba(0,0,0,0.4);" data-act="openWelcomeHome" title="Home">${ic('home')}</button>
           </div>
         </div>
 

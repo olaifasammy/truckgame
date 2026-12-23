@@ -16,13 +16,13 @@ export function getCityBuildings(companyName: string): CityBuilding3D[] {
   return [
     {
       id: 'COMPANY_HQ',
-      name: companyName || 'NexHaul HQ',
-      district: 'Freight Terminal · West Gate',
-      description: 'Your trucking company headquarters and logistics compound. Manage fleet, corporate progression, and operating regions.',
+      name: 'Dispatch & Garage',
+      district: 'Cross-Dock Terminal · West Gate',
+      description: 'Fleet garage, active truck dispatch, route assignments, fuel bunkers, and 6-bay cross-dock loading.',
       nx: 0.343,
       nz: 0.500,
-      pinColor: '#ffd700',
-      targetTab: 'company',
+      pinColor: '#22c55e',
+      targetTab: 'garage',
       hasNotification: true,
     },
     {
@@ -109,13 +109,13 @@ export function getCityBuildings(companyName: string): CityBuilding3D[] {
     },
     {
       id: 'DISPATCH_HUB',
-      name: 'Dispatch & Garage',
-      district: 'Northeast Exchange',
-      description: 'Fleet garage, active truck dispatch, route assignments, fuel bunkers, and freight contracts.',
+      name: companyName || 'NexHaul HQ',
+      district: 'Northeast Command Center',
+      description: 'Your trucking company headquarters and logistics compound. Manage fleet, corporate progression, and operating regions.',
       nx: 0.830,
       nz: 0.342,
-      pinColor: '#22c55e',
-      targetTab: 'garage',
+      pinColor: '#ffd700',
+      targetTab: 'company',
     },
     {
       id: 'DRIVER_HALL',

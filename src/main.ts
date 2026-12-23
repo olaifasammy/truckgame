@@ -487,9 +487,12 @@ try {
         const lastActive = parseInt(localStorage.getItem('last_active') || '0', 10);
         const elapsed = now - lastActive;
 
-        // If user was away on another tab or minimized for more than 3 seconds, run immediate catch-up
-        if (elapsed > 3000) {
+        // When returning to foreground, run immediate catch-up & sync live map visuals
+        if (elapsed > 1500) {
           runSimulationTick();
+          if (st.tab === 'home') {
+            set(() => {});
+          }
         }
       }
     });

@@ -91,7 +91,7 @@ export function generateCityWorldData(): CityWorldData {
     GOVERNMENT:     { id: 'GOVERNMENT',     pinX: 374, pinY: 373, x: 320, y: 302, w: 108, h: 144 },
     DISPATCH_HUB:   { id: 'DISPATCH_HUB',   pinX: 497, pinY: 373, x: 440, y: 302, w: 114, h: 144 },
 
-    COMPANY_HQ:     { id: 'COMPANY_HQ',     pinX: 213, pinY: 572, x: 146, y: 486, w: 134, h: 172 },
+    COMPANY_HQ:     { id: 'COMPANY_HQ',     pinX: 162, pinY: 644, x: 146, y: 486, w: 134, h: 172 },
     BANK:           { id: 'BANK',           pinX: 374, pinY: 572, x: 320, y: 486, w: 108, h: 172 },
 
     SPARE_PARTS:    { id: 'SPARE_PARTS',    pinX: 213, pinY: 790, x: 146, y: 698, w: 134, h: 184 },

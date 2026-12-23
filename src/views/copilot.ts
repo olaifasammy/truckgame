@@ -8,7 +8,7 @@ let copilotMessages: CopilotMessage[] = [
   {
     id: 'msg-welcome',
     sender: 'assistant',
-    text: 'NexHaul Copilot ready. Tap a quick action below or enter any command such as "list hubs", "dispatch hub lagos", "staff idle trucks", or "daily pnl".',
+    text: 'NexHaul Copilot ready. Tap a quick action below or enter any command such as "list hubs", "dispatch hub lagos", "staff idle trucks", "show auctions", or "daily pnl".',
     timestamp: Date.now(),
     actions: [
       { label: 'List Hubs', prompt: 'list hubs' },
@@ -158,6 +158,23 @@ action('copilot-clear-key', () => {
   refresh();
 });
 
+action('copilot-clear-chat', () => {
+  copilotMessages = [
+    {
+      id: `msg-welcome-${Date.now()}`,
+      sender: 'assistant',
+      text: 'Chat cleared. NexHaul Copilot is ready for your next command.',
+      timestamp: Date.now(),
+      actions: [
+        { label: 'List Hubs', prompt: 'list hubs' },
+        { label: 'Dispatch Idle Fleet', prompt: 'dispatch all idle trucks' },
+        { label: 'Daily P&L', prompt: 'daily pnl' }
+      ]
+    }
+  ];
+  refresh();
+});
+
 export default {
   id: 'copilot',
   icon: 'cpu',
@@ -192,6 +209,14 @@ export default {
           </div>
 
           <div class="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              data-act="copilot-clear-chat"
+              title="Clear Chat"
+              class="min-h-[36px] px-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-semibold text-slate-300 cursor-pointer whitespace-nowrap"
+            >
+              Clear
+            </button>
             <button
               type="button"
               data-act="tab"

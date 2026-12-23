@@ -142,6 +142,110 @@ function drawBreakwaterJetties(c: CanvasRenderingContext2D) {
   drawJetty(64, 1244, 12, 1170);
 }
 
+function createNoisePattern(
+  c: CanvasRenderingContext2D,
+  baseR: number,
+  baseG: number,
+  baseB: number,
+  variance: number,
+  size = 96
+): CanvasPattern | string {
+  const tile = document.createElement('canvas');
+  tile.width = size;
+  tile.height = size;
+  const tc = tile.getContext('2d');
+  if (!tc) return `rgb(${baseR},${baseG},${baseB})`;
+  const img = tc.createImageData(size, size);
+  const d = img.data;
+  let seed = (baseR * 73 + baseG * 151 + baseB * 211) | 0;
+  for (let i = 0; i < d.length; i += 4) {
+    seed = (seed * 1664525 + 1013904223) | 0;
+    const n = ((seed >>> 16) & 0xff) / 255 - 0.5;
+    const delta = n * variance;
+    d[i] = Math.max(0, Math.min(255, baseR + delta));
+    d[i + 1] = Math.max(0, Math.min(255, baseG + delta));
+    d[i + 2] = Math.max(0, Math.min(255, baseB + delta));
+    d[i + 3] = 255;
+  }
+  tc.putImageData(img, 0, 0);
+  return c.createPattern(tile, 'repeat') || `rgb(${baseR},${baseG},${baseB})`;
+}
+
+function drawTreeCluster(c: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  c.save();
+  // Ground shadow
+  c.fillStyle = 'rgba(15, 23, 42, 0.34)';
+  c.beginPath();
+  c.arc(x + r * 0.35, y + r * 0.42, r * 1.02, 0, Math.PI * 2);
+  c.fill();
+  // Outer canopy
+  const g = c.createRadialGradient(x - r * 0.28, y - r * 0.28, r * 0.15, x, y, r);
+  g.addColorStop(0, '#5a8f49');
+  g.addColorStop(0.65, '#3b6b33');
+  g.addColorStop(1, '#234521');
+  c.fillStyle = g;
+  c.beginPath();
+  c.arc(x, y, r, 0, Math.PI * 2);
+  c.fill();
+  c.restore();
+}
+
+function drawSolarArray(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, cols: number, rows: number) {
+  c.save();
+  const gap = 2;
+  const cw = (w - gap * (cols - 1)) / cols;
+  const ch = (h - gap * (rows - 1)) / rows;
+  for (let r = 0; r < rows; r++) {
+    for (let col = 0; col < cols; col++) {
+      const px = x + col * (cw + gap);
+      const py = y + r * (ch + gap);
+      c.fillStyle = '#0f294a';
+      c.fillRect(px, py, cw, ch);
+      c.strokeStyle = '#64748b';
+      c.lineWidth = 0.6;
+      c.strokeRect(px, py, cw, ch);
+      c.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+      c.beginPath();
+      c.moveTo(px + cw * 0.5, py);
+      c.lineTo(px + cw * 0.5, py + ch);
+      c.stroke();
+    }
+  }
+  c.restore();
+}
+
+function drawHvacUnit(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
+  c.save();
+  c.fillStyle = 'rgba(15, 23, 42, 0.28)';
+  c.fillRect(x + 1.5, y + 1.5, w, h);
+  c.fillStyle = '#cbd5e1';
+  c.fillRect(x, y, w, h);
+  c.strokeStyle = '#64748b';
+  c.lineWidth = 0.7;
+  c.strokeRect(x, y, w, h);
+  c.fillStyle = '#334155';
+  c.beginPath();
+  c.arc(x + w / 2, y + h / 2, Math.min(w, h) * 0.32, 0, Math.PI * 2);
+  c.fill();
+  c.restore();
+}
+
+function drawYardLightPole(c: CanvasRenderingContext2D, x: number, y: number) {
+  c.save();
+  const glow = c.createRadialGradient(x, y, 1, x, y, 18);
+  glow.addColorStop(0, 'rgba(254, 240, 138, 0.26)');
+  glow.addColorStop(1, 'rgba(254, 240, 138, 0)');
+  c.fillStyle = glow;
+  c.beginPath();
+  c.arc(x, y, 18, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = '#e2e8f0';
+  c.beginPath();
+  c.arc(x, y, 1.8, 0, Math.PI * 2);
+  c.fill();
+  c.restore();
+}
+
 function drawTerminalIslandBase(c: CanvasRenderingContext2D) {
   c.save();
   roundedRect(c, ISLAND_LEFT + 4, ISLAND_TOP + 6, ISLAND_RIGHT - ISLAND_LEFT, ISLAND_BOTTOM - ISLAND_TOP, 18);
@@ -167,19 +271,26 @@ function drawTerminalIslandBase(c: CanvasRenderingContext2D) {
   c.closePath();
 
   const concrete = c.createLinearGradient(ISLAND_LEFT, ISLAND_TOP, ISLAND_RIGHT, ISLAND_BOTTOM);
-  concrete.addColorStop(0, '#c8d0d8');
-  concrete.addColorStop(0.5, '#bdc6cf');
-  concrete.addColorStop(1, '#b1bac4');
+  concrete.addColorStop(0, '#aeb7c0');
+  concrete.addColorStop(0.5, '#a1abb5');
+  concrete.addColorStop(1, '#949fa9');
   c.fillStyle = concrete;
   c.fill();
 
-  c.strokeStyle = '#8b95a0';
-  c.lineWidth = 3;
+  // Realistic weathered concrete & tarmac grain overlay
+  c.fillStyle = createNoisePattern(c, 162, 171, 180, 18, 96);
+  c.globalAlpha = 0.32;
+  c.fill();
+  c.globalAlpha = 1;
+
+  c.strokeStyle = '#64748b';
+  c.lineWidth = 3.5;
   c.stroke();
 
   c.clip();
-  c.strokeStyle = 'rgba(71, 85, 105, 0.14)';
-  c.lineWidth = 0.8;
+  // Concrete expansion slab joints
+  c.strokeStyle = 'rgba(51, 65, 85, 0.16)';
+  c.lineWidth = 0.85;
   for (let gx = ISLAND_LEFT; gx <= CAMPUS_RIGHT; gx += 28) {
     c.beginPath();
     c.moveTo(gx, ISLAND_TOP);
@@ -193,10 +304,24 @@ function drawTerminalIslandBase(c: CanvasRenderingContext2D) {
     c.stroke();
   }
 
-  // Natural green highway embankment shoulder outside east compound fence
-  c.fillStyle = '#6f8567';
+  // Landscaped green perimeter berms & highway embankment shoulder
+  const grassPat = createNoisePattern(c, 84, 114, 74, 24, 64);
+  c.fillStyle = grassPat;
   c.fillRect(CAMPUS_RIGHT + 2, ISLAND_TOP, ISLAND_RIGHT - CAMPUS_RIGHT, ISLAND_BOTTOM - ISLAND_TOP);
+  c.fillRect(ISLAND_LEFT, ISLAND_TOP, CAMPUS_RIGHT - ISLAND_LEFT, 16);
+  c.fillRect(ISLAND_LEFT, CAMPUS_BOTTOM, CAMPUS_RIGHT - ISLAND_LEFT, ISLAND_BOTTOM - CAMPUS_BOTTOM);
   c.restore();
+
+  // Perimeter landscaped trees along highway embankment & north/south berms
+  for (let ty = ISLAND_TOP + 24; ty < ISLAND_BOTTOM - 24; ty += 56) {
+    if (Math.abs(ty - GATE_IN_Y) > 28 && Math.abs(ty - GATE_OUT_Y) > 28) {
+      drawTreeCluster(c, CAMPUS_RIGHT + 14, ty, 7.5 + (ty % 3));
+    }
+  }
+  for (const tx of [165, 235, 315, 395, 485, 550]) {
+    drawTreeCluster(c, tx, ISLAND_TOP + 9, 6.5);
+    drawTreeCluster(c, tx, ISLAND_BOTTOM - 10, 6.8);
+  }
 
   const drawPortApronPad = (x: number, y: number, w: number, h: number) => {
     c.save();
@@ -318,7 +443,8 @@ function drawHaulwaysAndGates(c: CanvasRenderingContext2D) {
     );
   }
 
-  c.fillStyle = '#363b42';
+  const asphaltPat = createNoisePattern(c, 50, 55, 63, 18, 96);
+  c.fillStyle = asphaltPat;
   for (const hy of H_HAUL_LANES) {
     c.fillRect(
       RING_LEFT - HAUL_V_WIDTH / 2,
@@ -335,6 +461,42 @@ function drawHaulwaysAndGates(c: CanvasRenderingContext2D) {
       RING_BOTTOM - RING_TOP + HAUL_H_WIDTH
     );
   }
+
+  // Realistic tire-wear darkening tracks in compound haulway lanes
+  c.fillStyle = 'rgba(15, 23, 42, 0.18)';
+  for (const hy of H_HAUL_LANES) {
+    c.fillRect(RING_LEFT, hy - 6, RING_RIGHT - RING_LEFT, 3);
+    c.fillRect(RING_LEFT, hy + 3, RING_RIGHT - RING_LEFT, 3);
+  }
+  for (const vx of V_HAUL_LANES) {
+    c.fillRect(vx - 6, RING_TOP, 3, RING_BOTTOM - RING_TOP);
+    c.fillRect(vx + 3, RING_TOP, 3, RING_BOTTOM - RING_TOP);
+  }
+
+  // Paved compound apron spurs connecting every facility pad directly to the road grid
+  c.fillStyle = asphaltPat;
+  // Cross-dock truck court & central spine connector
+  c.fillRect(272, 492, 32, 166);
+  // Fuel island drive-through apron
+  c.fillRect(310, 486, 120, 172);
+  // Maintenance & truck wash bay aprons
+  c.fillRect(148, 808, 134, 72);
+  // Pedestrian zebra crosswalks at major compound junctions
+  c.fillStyle = 'rgba(248, 250, 252, 0.72)';
+  for (const cx of [300, 434]) {
+    for (const cy of [462, 678]) {
+      for (let s = -9; s <= 9; s += 4.5) {
+        c.fillRect(cx + s, cy - 3.5, 2.2, 7);
+      }
+    }
+  }
+  // Asphalt ground stencils
+  c.fillStyle = 'rgba(250, 204, 21, 0.78)';
+  c.font = 'bold 5.5px sans-serif';
+  c.textAlign = 'center';
+  c.fillText('15 MPH', 300, 430);
+  c.fillText('CAT SCALE', 540, GATE_IN_Y - 12);
+  c.fillText('OUTBOUND', 540, GATE_OUT_Y - 12);
 
   c.strokeStyle = 'rgba(250, 204, 21, 0.72)';
   c.lineWidth = 1.25;
@@ -671,12 +833,23 @@ function drawHqCompoundFacilities(c: CanvasRenderingContext2D, world: CityWorldD
   c.fill();
   drawYardApronStalls(c, world.dockBays, 38, 15, 'rgba(250, 204, 21, 0.72)', { concretePad: true });
 
-  // Corrugated Cross-Dock Warehouse Building
+  // Corrugated Cross-Dock Warehouse Building with realistic skylights, HVAC & Solar Array
   const dw = DOCK_WAREHOUSE_RECT;
   drawShadowBox(c, dw.x, dw.y, dw.w, dw.h, '#4b5563', '#cbd5e1', 3);
   c.fillStyle = '#64748b';
   for (let i = 0; i < 4; i++) {
     c.fillRect(dw.x + 4 + i * 11, dw.y + 5, 8, dw.h - 10);
+  }
+  drawSolarArray(c, dw.x + 6, dw.y + 8, 40, 28, 3, 2);
+  drawHvacUnit(c, dw.x + 10, dw.y + 42, 12, 12);
+  drawHvacUnit(c, dw.x + 28, dw.y + 42, 12, 12);
+  drawSolarArray(c, dw.x + 6, dw.y + 84, 40, 26, 3, 2);
+
+  // Yard Light Poles along Compound Haulways & Dock Apron
+  for (const lx of [130, 300, 434, 560]) {
+    for (const ly of [280, 464, 680, 900, 1100]) {
+      drawYardLightPole(c, lx, ly);
+    }
   }
   c.fillStyle = 'rgba(226, 232, 240, 0.48)';
   c.save();

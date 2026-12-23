@@ -6,8 +6,8 @@ import { NotificationType } from '../../systems/notify';
 export function vehiclePurchaseTemplate(unitId: number | string, modelName: string, price: number, destination: string, transitTimeMins: number = 15) {
   return {
     title: 'EQUIPMENT PURCHASE CONFIRMED',
-    msg: `Acquired ${modelName} (Unit #${unitId}) for $${price.toLocaleString()}. In transit to ${destination} Depot (Est. ${transitTimeMins} mins).`,
-    body: `Invoice & Delivery Specification:\n---\nAsset: ${modelName}\nUnit ID: #${unitId}\nPurchase Price: $${price.toLocaleString()}\nRegistration: Commercial Heavy Duty\nDelivery Destination: ${destination} Depot\nTransit Status: Factory-to-Depot Transport En Route\nEstimated Delivery Time: ~${transitTimeMins} Minutes\n\nTrack progress anytime in the Garage tab under ${destination} Depot. Thank you for choosing NexHaul Fleet Solutions.`,
+    msg: `Acquired ${modelName} (Unit #${unitId}) for $${price.toLocaleString()}. In transit to ${destination} Dispatch Yard (Est. ${transitTimeMins} mins).`,
+    body: `Invoice & Delivery Specification:\n---\nAsset: ${modelName}\nUnit ID: #${unitId}\nPurchase Price: $${price.toLocaleString()}\nRegistration: Commercial Heavy Duty\nDelivery Destination: ${destination} Dispatch & Garage Yard\nTransit Status: Factory-to-Yard Transport En Route\nEstimated Delivery Time: ~${transitTimeMins} Minutes\n\nTrack delivery progress in Dispatch & Garage under ${destination}. Thank you for operating with NexHaul Fleet Solutions.`,
     type: 'ops' as NotificationType,
     priority: 1 as 0 | 1 | 2
   };
@@ -16,8 +16,8 @@ export function vehiclePurchaseTemplate(unitId: number | string, modelName: stri
 export function vehicleDeliveryTemplate(unitId: number | string, modelName: string, location: string) {
   return {
     title: 'EQUIPMENT ARRIVED',
-    msg: `Unit #${unitId} (${modelName}) has arrived at ${location}.`,
-    body: `Logistics Update:\n---\nUnit #${unitId} has successfully completed its delivery transit.\nThe vehicle is now stationed at ${location} and is available for immediate dispatch.\n\nCondition: 100% (New)\nFuel: 100%`,
+    msg: `Unit #${unitId} (${modelName}) has arrived at ${location} Dispatch Yard.`,
+    body: `Logistics Update:\n---\nUnit #${unitId} has completed its delivery transit.\nThe unit is now staged at ${location} Dispatch & Garage and is ready for immediate commercial assignment.\n\nCondition: 100% (New)\nFuel: 100%`,
     type: 'ops' as NotificationType,
     priority: 1 as 0 | 1 | 2
   };
@@ -74,10 +74,11 @@ export function weeklyAccountingTemplate(data: {
   trips: number;
   km: number;
 }) {
+  const efficiencyPct = data.expenses > 0 ? ((data.revenue / data.expenses) * 100).toFixed(1) : '100.0';
   return {
     title: 'WEEKLY PERFORMANCE AUDIT',
     msg: `Weekly Summary: Net profit $${data.net.toLocaleString()} from ${data.trips} trips.`,
-    body: `Executive Weekly Brief:\n---\nTotal Revenue: $${data.revenue.toLocaleString()}\nTotal Operating Costs: -$${data.expenses.toLocaleString()}\nNet Profit/Loss: $${data.net.toLocaleString()}\n\nOPERATIONAL STATS\n- Consignments Completed: ${data.trips}\n- Total Distance: ${data.km.toLocaleString()} km\n- Fleet Efficiency: ${((data.revenue / data.expenses) * 100).toFixed(1)}%\n\nPerformance is within expected commercial parameters.`,
+    body: `Executive Weekly Brief:\n---\nTotal Revenue: $${data.revenue.toLocaleString()}\nTotal Operating Costs: -$${data.expenses.toLocaleString()}\nNet Profit/Loss: $${data.net.toLocaleString()}\n\nOPERATIONAL STATS\n- Consignments Completed: ${data.trips}\n- Total Distance: ${data.km.toLocaleString()} km\n- Fleet Efficiency: ${efficiencyPct}%\n\nPerformance is within expected commercial parameters.`,
     type: 'finance' as NotificationType,
     priority: 1 as 0 | 1 | 2
   };

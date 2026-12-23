@@ -40,7 +40,7 @@ export function getDailyAccountingMessage(S: any, data: DailyAccountingTemplateD
   const netResult = totalInflow + totalOutflow;
 
   const title = `ENTERPRISE ACCOUNTING AUDIT — DAY ${data.dayNumber}`;
-  const msg = `📊 Ledger Balance P&L (Day ${data.dayNumber}): Gross +$${totalInflow.toLocaleString()} | Net: ${netResult >= 0 ? '+' : ''}$${netResult.toLocaleString()}`;
+  const msg = `Ledger Balance P&L (Day ${data.dayNumber}): Gross +$${totalInflow.toLocaleString()} | Net: ${netResult >= 0 ? '+' : ''}$${netResult.toLocaleString()}`;
 
   const body = `CONSOLIDATED INCOME STATEMENT (REAL-TIME LEDGER)
 Fiscal Period: Day ${data.dayNumber} (Last 12 Real-World Hours)

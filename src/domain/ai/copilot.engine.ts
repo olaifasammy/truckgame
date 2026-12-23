@@ -378,6 +378,18 @@ function processLocalIntent(S: any, prompt: string): LocalIntentResult {
     return runTool(S, 'toggle_ai_crypto_bot', { enabled: enable });
   }
 
+  if (/\bhelp\b|\bcommands?\b|\bwhat can you do\b/.test(p)) {
+    return {
+      reply: `NexHaul AI Copilot Commands:\n• Hubs: "list hubs", "buy hub rotterdam", "hub jobs", "unlock region europe"\n• Dispatch: "dispatch all idle trucks", "dispatch hub lagos", "show auctions", "show tenders"\n• Fleet & Parts: "fleet status", "suggest trucks", "buy trailer box", "service idle fleet"\n• Drivers & DOT: "drivers", "staff idle trucks", "hire driver", "register all vehicles", "buy license adr_hazmat"\n• Finance: "daily pnl", "loan status", "take loan 50000", "enable crypto bot"`,
+      actions: [
+        { label: 'List Hubs', prompt: 'list hubs' },
+        { label: 'Dispatch Idle Fleet', prompt: 'dispatch all idle trucks' },
+        { label: 'Fleet Status', prompt: 'fleet status' },
+        { label: 'Daily P&L', prompt: 'daily pnl' }
+      ]
+    };
+  }
+
   return {
     reply: `I can manage your entire NexHaul operation! Try one of the quick buttons above or commands like:\n• "list hubs" / "buy hub rotterdam" / "show jobs in lagos"\n• "dispatch hub lagos" / "dispatch all idle trucks" / "show auctions"\n• "staff idle trucks" / "hire driver in europe" / "service idle fleet"\n• "buy scania_r500 with box in lagos" / "daily pnl" / "loan status"`,
     actions: [
@@ -389,7 +401,7 @@ function processLocalIntent(S: any, prompt: string): LocalIntentResult {
   };
 }
 
-const GEMINI_MODELS = ['gemini-3.5-flash-lite'] as const;
+const GEMINI_MODELS = ['gemini-3.1-flash-lite'] as const;
 
 export function buildGeminiFunctionDeclarations() {
   return COPILOT_TOOLS.map(t => {
@@ -431,7 +443,7 @@ export async function processCopilotMessage(
   }
 
   try {
-    const systemPrompt = `You are the NexHaul Logistics AI Co-Pilot. You manage the player's entire trucking & hub empire: hubs, hub freight boards, dispatch, live auctions, 30-day tenders, trucks, trailers, drivers, licenses, maintenance, loans, and finance.
+    const systemPrompt = `You are the NexHaul Logistics AI Co-Pilot. You manage the player's entire trucking & hub empire across the Dashboard (2D/3D City & 3D Globe), Dispatch & Garage, Town Hall (VIP Bid Auctions), Government (DOT, DMV, Licenses, Tenders), Dealership & Trailer Depot, Parts Market, and Finance.
 When the user gives a multi-step command (e.g. buy trucks, hire drivers, and dispatch them), execute EVERY step sequentially using your tools before giving your final reply. Use get_dealership_catalog / list_hubs to check models and owned hubs if needed, buy_truck with quantity for batch purchases, staff_idle_trucks to hire & assign drivers, and auto_dispatch_hub to dispatch trucks. Be concise and report actual results from the tool outputs.`;
 
     const functionDeclarations = buildGeminiFunctionDeclarations();
