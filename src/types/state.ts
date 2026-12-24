@@ -7,6 +7,10 @@ export interface GameState {
   xp: number;
   companyTier: number;
   garageLevel?: number;
+  simulationDay?: number;
+  simClockMs?: number;
+  lastAccountingDayTimestamp?: number;
+  hubJobsNextRefreshAt?: Record<string, number>;
   fleet: Truck[];
   drivers: Driver[];
   active: ActiveJob[];

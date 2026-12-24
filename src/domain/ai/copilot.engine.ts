@@ -119,7 +119,7 @@ function processLocalIntent(S: any, prompt: string): LocalIntentResult {
       if (!res.success) return res.message;
       if (hub && res.data?.opened) {
         const openedLines = res.data.opened
-          .map((r: any) => `• ${r.destName} (Lv.${r.level}): ${r.paused ? `PAUSED (${r.resetIn})` : `${r.remainingLoads}/${r.dailyLoads} left`}`)
+          .map((r: any) => `• ${r.destName} (Lv.${r.level}): ${r.paused ? `PAUSED (${r.resetIn})` : `${r.remainingTonnage}/${r.dailyTonnage}t left`}`)
           .join('\n');
         const candLines = (res.data.candidates || [])
           .map((c: any) => `• ${c.destName} (${c.km}km) — $${c.cost.toLocaleString()}`)

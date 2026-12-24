@@ -2,6 +2,8 @@ import { ic } from '../../core/icons';
 import { dur } from '../../core/ui';
 import { TRUCK_MODELS } from '../../domain/trucks/trucks.data';
 import { getEvBatteryCapacityKwh, isElectricTruckModel } from '../../domain/trucks/ev-charging';
+import { isHydrogenTruckModel } from '../../domain/trucks/hydrogen';
+import { renderConvoyStrip } from './convoyStrip';
 import { LOCATIONS } from '../../data/world';
 import { stats } from '../../systems/calc';
 import { transportInfo } from '../../systems/fleet';
@@ -23,7 +25,7 @@ export interface TruckCardViewState {
 const bar = (label: string, value: number, barColor: string, formattedText: string, isAlert?: boolean) => {
   return `
     <div style="margin-bottom:8px;">
-      <div style="display:flex; justify-content:space-between; margin-bottom:3px; font-size:9px; font-family:var(--font-mono);">
+      <div style="display:flex; justify-content:space-between; margin-bottom:3px; font-size:10.5px; font-family:var(--font-mono);">
         <span style="color:var(--mu); font-weight:700;">${label}</span>
         <span style="color:${isAlert ? 'var(--red)' : 'var(--tx)'}; font-family:var(--font-mono); font-weight:800;">${formattedText}</span>
       </div>
@@ -36,9 +38,9 @@ const bar = (label: string, value: number, barColor: string, formattedText: stri
 
 const cell = (label: string, value: string, subvalue?: string) => `
   <div style="background:var(--bg); padding:6px 8px; border-radius:6px; border:1px solid var(--line); min-width:0; display:flex; flex-direction:column; justify-content:center;">
-    <div style="font-size:7px; text-transform:uppercase; color:var(--mu); letter-spacing:0.4px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${label}</div>
+    <div style="font-size:10.5px; text-transform:uppercase; color:var(--mu); letter-spacing:0.4px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${label}</div>
     <div style="font-size:10px; font-weight:800; color:var(--tx); font-family:var(--font-mono); margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${value}</div>
-    ${subvalue ? `<div style="font-size:7px; color:var(--mu); margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${subvalue}</div>` : ''}
+    ${subvalue ? `<div style="font-size:10.5px; color:var(--mu); margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${subvalue}</div>` : ''}
   </div>
 `;
 
@@ -49,20 +51,20 @@ function panelHtml(S: GameState, t: Truck, busy: boolean, panel: string | null) 
       <div style="margin-top:14px; padding-top:14px; border-top:1px solid var(--line); background:var(--bg); padding:12px; border-radius:8px; border:1px solid var(--line);">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
           <span style="font-size:10px; font-weight:800; color:var(--gold); text-transform:uppercase; letter-spacing:0.5px;">COMMERCIAL DRIVER ROSTER & DISPATCH</span>
-          <span style="font-size:9px; color:var(--mu); font-family:var(--font-mono);">CDL CLASS-A LICENSED</span>
+          <span style="font-size:10.5px; color:var(--mu); font-family:var(--font-mono);">CDL CLASS-A LICENSED</span>
         </div>
         ${assignedDriver ? `
           <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px; margin-bottom:10px; background:rgba(13, 148, 136,0.08); border:1px solid rgba(13, 148, 136,0.35); border-radius:8px;">
             <div>
-              <div style="font-size:9px; font-weight:800; color:var(--gold); text-transform:uppercase;">CURRENTLY IN COMMAND</div>
+              <div style="font-size:10.5px; font-weight:800; color:var(--gold); text-transform:uppercase;">CURRENTLY IN COMMAND</div>
               <div style="font-size:13px; font-weight:900; color:var(--tx); margin-top:2px;">${assignedDriver.name}</div>
-              <div style="font-size:9px; color:var(--mu); font-family:var(--font-mono);">Skill Level ${assignedDriver.skill}/5 · Fatigue ${Math.round(assignedDriver.fatigue || 0)}%</div>
+              <div style="font-size:10.5px; color:var(--mu); font-family:var(--font-mono);">Skill Level ${assignedDriver.skill}/5 · Fatigue ${Math.round(assignedDriver.fatigue || 0)}%</div>
             </div>
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              <button class="btn gold" style="padding:6px 10px; font-size:9px; font-weight:900;" data-act="goto-driver-profile" data-id="${assignedDriver.id}">
+              <button class="btn gold" style="padding:6px 10px; font-size:10.5px; font-weight:900;" data-act="goto-driver-profile" data-id="${assignedDriver.id}">
                 VIEW DRIVER CARD
               </button>
-              <button class="btn alt" style="padding:6px 10px; font-size:9px; font-weight:800; color:var(--red); border-color:rgba(239,68,68,0.3);" data-act="assign" data-id="${t.id}" data-driver="" ${busy ? 'disabled' : ''}>
+              <button class="btn alt" style="padding:6px 10px; font-size:10.5px; font-weight:800; color:var(--red); border-color:rgba(239,68,68,0.3);" data-act="assign" data-id="${t.id}" data-driver="" ${busy ? 'disabled' : ''}>
                 RELIEVE
               </button>
             </div>
@@ -93,15 +95,15 @@ function panelHtml(S: GameState, t: Truck, busy: boolean, panel: string | null) 
             <div style="display:flex; align-items:center; justify-content:space-between; padding:8px 10px; margin-bottom:6px; background:var(--bg); border:1px solid var(--line); border-radius:6px;">
               <div style="cursor:pointer;" data-act="goto-driver-profile" data-id="${d.id}">
                 <div style="font-size:12px; font-weight:800; color:var(--tx);">${d.name}</div>
-                <div style="font-size:9px; color:var(--mu); font-family:var(--font-mono); margin-top:1px;">
+                <div style="font-size:10.5px; color:var(--mu); font-family:var(--font-mono); margin-top:1px;">
                   Skill Level ${d.skill}/5 · Off-Duty Standby
                 </div>
               </div>
               <div style="display:flex; gap:6px; align-items:center;">
-                <button class="btn alt" style="padding:4px 8px; font-size:9px; font-weight:800;" data-act="goto-driver-profile" data-id="${d.id}">
+                <button class="btn alt" style="padding:4px 8px; font-size:10.5px; font-weight:800;" data-act="goto-driver-profile" data-id="${d.id}">
                   VIEW
                 </button>
-                <button class="btn alt" style="padding:4px 10px; font-size:9px; font-weight:800;" data-act="assign" data-id="${t.id}" data-driver="${d.id}" ${busy ? 'disabled' : ''}>
+                <button class="btn alt" style="padding:4px 10px; font-size:10.5px; font-weight:800;" data-act="assign" data-id="${t.id}" data-driver="${d.id}" ${busy ? 'disabled' : ''}>
                   ASSIGN
                 </button>
               </div>
@@ -128,13 +130,13 @@ function panelHtml(S: GameState, t: Truck, busy: boolean, panel: string | null) 
       <div style="margin-top:14px; padding-top:14px; border-top:1px solid var(--line); background:var(--bg); padding:12px; border-radius:8px; border:1px solid var(--line);">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
           <span style="font-size:10px; font-weight:800; color:var(--gold); text-transform:uppercase; letter-spacing:0.5px;">TERMINAL DEADHEAD / RELOCATION</span>
-          <span style="font-size:9px; color:var(--mu); font-family:var(--font-mono);">BILL OF LADING TRANSIT</span>
+          <span style="font-size:10.5px; color:var(--mu); font-family:var(--font-mono);">BILL OF LADING TRANSIT</span>
         </div>
 
         <div style="margin-bottom:12px; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:12px;">
-          <div style="font-size:9px; font-weight:800; color:var(--mu); text-transform:uppercase; margin-bottom:8px; display:flex; align-items:center; gap:6px;">
+          <div style="font-size:10.5px; font-weight:800; color:var(--mu); text-transform:uppercase; margin-bottom:8px; display:flex; align-items:center; gap:6px;">
             <span>📍 SELECT DESTINATION TERMINAL</span>
-            <span style="font-size:7px; color:var(--gold); background:rgba(13, 148, 136,0.1); padding:2px 6px; border-radius:4px;">OWNED HUBS ONLY</span>
+            <span style="font-size:10.5px; color:var(--gold); background:rgba(13, 148, 136,0.1); padding:2px 6px; border-radius:4px;">OWNED HUBS ONLY</span>
           </div>
           
           ${ownedHubsInRegion.length > 0 ? `
@@ -150,21 +152,21 @@ function panelHtml(S: GameState, t: Truck, busy: boolean, panel: string | null) 
                   return `<option value="${c}">${loc?.name || c} — ${info.km}km (ETA: ${dur(info.ms)})${fuelTag}</option>`;
                 }).join('')}
               </select>
-              <button class="btn gold" style="width:100%; padding:10px; font-size:11px; font-weight:900; letter-spacing:0.5px;" data-act="move" data-id="${t.id}" onclick="this.dataset.city = document.getElementById('transfer-city-${t.id}').value">
+              <button class="btn gold" style="width:100%; padding:10px; font-size:11px; font-weight:900; letter-spacing:0.5px;" data-act="move" data-id="${t.id}" data-select-id="transfer-city-${t.id}">
                 CONFIRM RELOCATION & DISPATCH
               </button>
             </div>
           ` : `
             <div style="padding:16px; text-align:center; background:rgba(239,68,68,0.05); border:1px dashed rgba(239,68,68,0.3); border-radius:8px;">
               <div style="font-size:11px; font-weight:800; color:var(--red);">NO OTHER HUBS IN ${truckRegion?.toUpperCase()}</div>
-              <div style="font-size:9px; color:var(--mu); margin-top:4px; line-height:1.4;">
+              <div style="font-size:10.5px; color:var(--mu); margin-top:4px; line-height:1.4;">
                 To relocate this tractor via highway, you must first purchase another hub terminal in the same region.
               </div>
             </div>
           `}
         </div>
 
-        <div style="font-size:8px; color:var(--mu); font-family:var(--font-mono); margin-top:6px; text-align:center; padding:0 12px; line-height:1.4;">
+        <div style="font-size:10.5px; color:var(--mu); font-family:var(--font-mono); margin-top:6px; text-align:center; padding:0 12px; line-height:1.4;">
           ✓ Intra-regional relocation only · Low-fuel/battery rigs depart immediately and refuel or charge automatically en-route · Fleet maintenance active at destination hub
         </div>
 
@@ -176,7 +178,7 @@ function panelHtml(S: GameState, t: Truck, busy: boolean, panel: string | null) 
                 CROSS-SEA / INTERCONTINENTAL RO-RO SHIPPING
               </span>
             </div>
-            ${originPort ? `<span style="font-size:8px; color:var(--gold); font-family:var(--font-mono);">FROM: ${originPort.portName}</span>` : ''}
+            ${originPort ? `<span style="font-size:10.5px; color:var(--gold); font-family:var(--font-mono);">FROM: ${originPort.portName}</span>` : ''}
           </div>
 
           ${overseasHubs.length > 0 ? `
@@ -190,15 +192,15 @@ function panelHtml(S: GameState, t: Truck, busy: boolean, panel: string | null) 
                   <div style="background:var(--bg); border:1px solid rgba(56,189,248,0.3); border-radius:6px; padding:8px 10px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
                     <div>
                       <div style="font-size:11px; font-weight:800; color:var(--tx);">
-                        ${h.name} <span style="font-size:8px; color:var(--blu); font-family:var(--font-mono);">[${h.region.toUpperCase()}]</span>
+                        ${h.name} <span style="font-size:10.5px; color:var(--blu); font-family:var(--font-mono);">[${h.region.toUpperCase()}]</span>
                       </div>
-                      <div style="font-size:9px; color:var(--mu); font-family:var(--font-mono); margin-top:2px;">
+                      <div style="font-size:10.5px; color:var(--mu); font-family:var(--font-mono); margin-top:2px;">
                         ${q.vesselName} · ${q.seaMiles} Sea Miles · ETA ${etaLabel}
                       </div>
                     </div>
                     <div style="text-align:right; flex-shrink:0;">
                       <div style="font-size:11px; font-weight:800; color:var(--gold); font-family:var(--font-mono);">$${q.totalCost.toLocaleString()}</div>
-                      <button class="btn alt" style="padding:4px 8px; font-size:9px; font-weight:800; color:var(--blu); border-color:rgba(56,189,248,0.5); margin-top:2px; ${!canAfford ? 'opacity:0.5;' : ''}" data-act="book-roro-shipping" data-id="${t.id}" data-city="${h.city}" ${!canAfford ? 'disabled' : ''}>
+                      <button class="btn alt" style="padding:4px 8px; font-size:10.5px; font-weight:800; color:var(--blu); border-color:rgba(56,189,248,0.5); margin-top:2px; ${!canAfford ? 'opacity:0.5;' : ''}" data-act="book-roro-shipping" data-id="${t.id}" data-city="${h.city}" ${!canAfford ? 'disabled' : ''}>
                         🚢 SHIP TO HUB
                       </button>
                     </div>
@@ -207,7 +209,7 @@ function panelHtml(S: GameState, t: Truck, busy: boolean, panel: string | null) 
               }).join('')}
             </div>
           ` : `
-            <div style="padding:8px; background:rgba(56,189,248,0.06); border:1px dashed rgba(56,189,248,0.2); border-radius:6px; font-size:9px; color:var(--mu); font-family:var(--font-mono); line-height:1.4;">
+            <div style="padding:8px; background:rgba(56,189,248,0.06); border:1px dashed rgba(56,189,248,0.2); border-radius:6px; font-size:10.5px; color:var(--mu); font-family:var(--font-mono); line-height:1.4;">
               No owned hubs in other regions or across the sea yet. Purchase a hub in another region in the Network view to ship trucks overseas.
             </div>
           `}
@@ -249,14 +251,14 @@ function body(S: GameState, t: Truck, m: any, a: any, now: number) {
           <div style="width:${progress}%; height:100%; background:${isRoRo ? 'linear-gradient(90deg, #0284c7, var(--blu))' : 'var(--gold)'}; border-radius:4px; transition:width 1s linear;"></div>
         </div>
         
-        <div style="font-size:9px; color:var(--mu); margin-top:12px; line-height:1.4;">
+        <div style="font-size:10.5px; color:var(--mu); margin-top:12px; line-height:1.4;">
           ${isRoRo 
             ? 'Ocean car-carrier vessel is navigating international deepwater sea lanes. Upon arrival, unit will complete customs discharge and dock at destination terminal.' 
             : 'Professional merchandise transport is currently repositioning this unit from the manufacturer regional distribution hub to your local terminal.'}
         </div>
 
         <div style="margin-top:14px;">
-          <button data-act="expedite-delivery" data-id="${t.id}" style="width:100%; padding:10px; background:var(--gold); color:#000; border:none; border-radius:8px; font-weight:900; font-size:11px; font-family:var(--font-mono); cursor:pointer; text-transform:uppercase;">
+          <button data-act="expedite-delivery" data-id="${t.id}" style="width:100%; padding:10px; background:var(--gold); color:#0b1120; border:none; border-radius:8px; font-weight:900; font-size:11px; font-family:var(--font-mono); cursor:pointer; text-transform:uppercase;">
             ⚡ EXPEDITE DELIVERY VIA AIR FREIGHT CHARTER ($${Math.max(1500, Math.ceil(remaining / 60000) * 200).toLocaleString()})
           </button>
         </div>
@@ -266,8 +268,9 @@ function body(S: GameState, t: Truck, m: any, a: any, now: number) {
 
   const st = stats(S, t);
   const isEv = isElectricTruckModel(m);
+  const isH2 = isHydrogenTruckModel(m);
   const drv = (S?.drivers || []).find((x: any) => x.id === t?.driverId);
-  const pct = a ? Math.min(100, (now - a.start) / (a.end - a.start) * 100) : 0;
+  const pct = a ? Math.min(100, Math.max(0, (now - a.start) / Math.max(1, a.end - a.start) * 100)) : 0;
   const telem = getTruckTelematics(t, a, drv, now);
   
   const healthValues = Object.values(t.components).map((c: any) => c.health);
@@ -282,44 +285,32 @@ function body(S: GameState, t: Truck, m: any, a: any, now: number) {
   };
 
   return `
-    <div style="margin-top:14px; padding-top:14px; border-top:1px solid var(--line);">
-      ${a ? `
-        <div style="background:var(--s1); border:1px solid ${telem.stateBadgeColor}80; border-radius:8px; padding:10px 12px; margin-bottom:12px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-            <div>
-              <div style="display:flex; align-items:center; gap:6px;">
-                <div style="font-size:9px; color:var(--blu); font-weight:800; letter-spacing:0.5px; text-transform:uppercase;">
-                  ACTIVE TRANSIT · ${telem.phase.toUpperCase()}
-                </div>
-                ${getDrivingStateBadge(telem.state, true, isEv)}
-              </div>
-              <div style="font-size:12px; font-weight:800; color:var(--tx); margin-top:2px;">
-                ${a.cargo} · ${a.from} → ${a.to}
-              </div>
-            </div>
-            <div style="text-align:right;">
-              <div style="font-size:9px; color:var(--mu);">SPEED · ETA</div>
-              <div style="font-size:12px; font-weight:800; color:var(--gold); font-family:var(--font-mono); display:flex; align-items:center; justify-content:flex-end; gap:4px;">
-                <span data-truck-speed="${t.id}" style="color:var(--grn);">${telem.speedKmh > 0 ? `${telem.speedKmh} km/h` : ''}</span>
-                <span data-eta="${a.end}">${dur(Math.max(0, a.end - now))}</span>
-              </div>
-            </div>
-          </div>
-          <div class="bar" style="height:6px; background:var(--s2); border-radius:3px; overflow:hidden;" data-start="${a.start}" data-end="${a.end}">
-            <div style="width:${pct}%; height:100%; background:var(--blu); border-radius:3px; transition:width 0.5s linear;"></div>
-          </div>
-          <div style="display:flex; gap:6px; margin-top:8px;">
-            <button class="btn alt" style="flex:1; padding:6px 10px; font-size:10px; font-weight:800; color:var(--blu); border-color:rgba(56,189,248,0.4); display:flex; align-items:center; justify-content:center; gap:6px;" data-act="open-telematics" data-id="${t.id}" data-truck-telem-btn="${t.id}">
-              <span>🛰️</span> LIVE TELEMATICS · ${telem.stateLabel} (${telem.speedKmh} KM/H)
-            </button>
-            <button class="btn" style="padding:6px 10px; font-size:9px; font-weight:900; background:rgba(239,68,68,0.1); color:#ef4444; border:1px solid rgba(239,68,68,0.2); letter-spacing:0.5px;" data-act="recall-truck" data-id="${t.id}">
-              RECALL
-            </button>
-          </div>
-        </div>
-      ` : `
-        <button class="btn alt" style="width:100%; margin-bottom:12px; padding:6px 10px; font-size:10px; font-weight:800; color:var(--blu); border-color:rgba(56,189,248,0.3); display:flex; align-items:center; justify-content:center; gap:6px;" data-act="open-telematics" data-id="${t.id}">
-          <span>🛰️</span> OPEN TELEMETRICS & DASHCAM DIAGNOSTICS · ${telem.stateLabel}
+    <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--line);">
+      ${a ? renderConvoyStrip({
+        truckId: t.id,
+        from: a.from,
+        to: a.to,
+        km: a.km || 0,
+        cargo: a.cargo || 'Commercial Freight',
+        isFlash: Boolean(a.isFlash || a.kind === 'Flash'),
+        isDeadhead: Boolean(a.kind === 'move' || a.stage === 'deadhead'),
+        isEv,
+        isH2,
+        pct,
+        start: a.start,
+        end: a.end,
+        now,
+        speedKmh: telem.speedKmh,
+        state: telem.state,
+        stateLabel: telem.stateLabel,
+        stateBadgeColor: telem.stateBadgeColor,
+        phase: telem.phase,
+        stopTimeRemainingMs: telem.stopTimeRemainingMs,
+        stageEndsAt: a.stageEndsAt,
+        driverName: drv?.name,
+      }) : `
+        <button class="btn alt" style="width:100%; margin-bottom:12px; padding:7px 10px; font-size:10.5px; font-weight:800; color:var(--blu); border-color:rgba(56,189,248,0.3); display:flex; align-items:center; justify-content:center; gap:6px;" data-act="open-telematics" data-id="${t.id}">
+          <span>🛰️</span> Telematics &amp; Dashcam Diagnostics · ${telem.stateLabel}
         </button>
       `}
 
@@ -337,8 +328,8 @@ function body(S: GameState, t: Truck, m: any, a: any, now: number) {
 
       <div style="background:var(--bg); border:1px solid var(--line); padding:10px 12px; border-radius:8px;">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-          <span style="color:var(--gold); font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px;">SYSTEMS DIAGNOSTICS & COMPONENT HEALTH</span>
-          <span style="font-size:8px; font-family:var(--font-mono); color:${avgCond < 85 ? 'var(--gold)' : 'var(--mu)'};">AVG HEALTH: ${avgCond}%</span>
+          <span style="color:var(--gold); font-size:10.5px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px;">SYSTEMS DIAGNOSTICS & COMPONENT HEALTH</span>
+          <span style="font-size:10.5px; font-family:var(--font-mono); color:${avgCond < 85 ? 'var(--gold)' : 'var(--mu)'};">AVG HEALTH: ${avgCond}%</span>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
           <div>
@@ -372,36 +363,92 @@ export function renderTruckCard(S: GameState, t: Truck, viewState: TruckCardView
   };
 
   const isEv = isElectricTruckModel(m);
+  const isH2 = isHydrogenTruckModel(m);
   const energyCap = isEv ? getEvBatteryCapacityKwh(m) : m.tankSize;
+  const energyPct = energyCap > 0 ? Math.min(100, Math.max(0, Math.round((t.fluids.fuel / energyCap) * 100))) : 100;
   const checkParts = isEv
     ? ['engine', 'transmission', 'brakes', 'tires', 'suspension']
     : ['engine', 'transmission', 'brakes', 'tires', 'suspension', 'exhaust'];
-  const needsService = checkParts.some(k => getCompHealth(k) < 75) || (energyCap > 0 && (t.fluids.fuel / energyCap) < 0.25);
+  const avgHealth = Math.round(checkParts.reduce((s, k) => s + getCompHealth(k), 0) / checkParts.length);
+  const needsService = checkParts.some(k => getCompHealth(k) < 75) || energyPct < 25;
+
+  const powerTypeBadge = isEv
+    ? `<span style="font-size:10px; font-weight:900; color:#38bdf8; background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.3); padding:1px 6px; border-radius:999px; font-family:var(--font-mono);">⚡ EV</span>`
+    : isH2
+      ? `<span style="font-size:10px; font-weight:900; color:#22d3ee; background:rgba(34,211,238,0.12); border:1px solid rgba(34,211,238,0.3); padding:1px 6px; border-radius:999px; font-family:var(--font-mono);">💧 H₂</span>`
+      : `<span style="font-size:10px; font-weight:900; color:#f59e0b; background:rgba(245,158,11,0.1); border:1px solid rgba(245,158,11,0.25); padding:1px 6px; border-radius:999px; font-family:var(--font-mono);">⛽ DIESEL</span>`;
+
+  const statusPill = t.status === 'delivering'
+    ? `<span style="font-size:10px; font-weight:900; color:#38bdf8; background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.3); padding:2px 8px; border-radius:999px; font-family:var(--font-mono);">TRANSIT</span>`
+    : a
+      ? `<span style="font-size:10px; font-weight:900; color:#ffd700; background:rgba(255,215,0,0.12); border:1px solid rgba(255,215,0,0.3); padding:2px 8px; border-radius:999px; font-family:var(--font-mono);">ON ROAD</span>`
+      : `<span style="font-size:10px; font-weight:900; color:#10b981; background:rgba(16,185,129,0.12); border:1px solid rgba(16,185,129,0.3); padding:2px 8px; border-radius:999px; font-family:var(--font-mono);">READY</span>`;
+
+  const summaryProgress = a ? Math.min(100, Math.max(0, ((now - a.start) / Math.max(1, a.end - a.start)) * 100)) : 0;
 
   return `
-    <div class="card" style="margin-bottom:10px; border:1px solid ${open ? 'var(--gold)' : needsService ? 'rgba(13, 148, 136,0.3)' : 'var(--line)'};">
-      <div style="display:flex; justify-content:space-between; align-items:center; cursor:pointer;" data-act="truck-toggle" data-id="${t.id}">
-        <div style="display:flex; align-items:center; gap:12px;">
-          <div style="width:40px; height:40px; background:var(--bg); border:1px solid var(--line); border-radius:8px; display:grid; place-items:center; flex-shrink:0;">
-             ${getManufacturerLogoSvg(m.brand, 32, 20)}
+    <div class="card" style="margin-bottom:10px; padding:12px 13px; border:1px solid ${open ? 'var(--gold)' : needsService ? 'rgba(245,158,11,0.42)' : 'var(--line)'}; background:linear-gradient(165deg, rgba(19,26,42,0.98), rgba(11,17,32,0.98));">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer;" data-act="truck-toggle" data-id="${t.id}">
+        <div style="display:flex; align-items:center; gap:11px; min-width:0; flex:1;">
+          <div style="width:44px; height:44px; background:#090f1d; border:1px solid rgba(255,215,0,0.22); border-radius:10px; display:grid; place-items:center; flex-shrink:0;">
+             ${getManufacturerLogoSvg(m.brand, 34, 22)}
           </div>
-          <div>
-            <div style="display:flex; align-items:center; gap:6px;">
-              <span style="font-size:14px; font-weight:900; color:var(--tx); cursor:pointer;" data-act="rename-truck" data-id="${t.id}">${t.name || m.name}</span>
-              <span style="font-size:11px; font-weight:900; color:var(--gold); font-family:var(--font-mono); background:rgba(245,158,11,0.12); padding:1px 6px; border-radius:4px; border:1px solid rgba(245,158,11,0.25);">${getTruckCode(t)}</span>
+          <div style="min-width:0; flex:1;">
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <span style="font-size:14px; font-weight:900; color:#f8fafc; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" data-act="rename-truck" data-id="${t.id}">${t.name || m.name}</span>
+              <span style="font-size:10.5px; font-weight:900; color:var(--gold); font-family:var(--font-mono); background:rgba(245,158,11,0.12); padding:1px 6px; border-radius:4px; border:1px solid rgba(245,158,11,0.25);">${getTruckCode(t)}</span>
+              ${powerTypeBadge}
             </div>
-            <div style="font-size:9px; color:var(--mu); font-family:var(--font-mono); margin-top:2px;">
-              ${t.regNo ? `🚘 <b>${t.regNo}</b>` : '<span style="color:#ef4444;">⚠️ UNREGISTERED</span>'} · ${t.loc} DEPOT · ${m.axle} ${m.engine.hp}HP
+            <div style="font-size:10.5px; color:#94a3b8; font-family:var(--font-mono); margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+              ${t.regNo ? `<b style="color:#e2e8f0;">${t.regNo}</b>` : '<span style="color:#ef4444;">⚠️ UNREGISTERED</span>'} · ${t.loc} · ${m.axle} ${m.engine.hp}HP
             </div>
           </div>
         </div>
-        <div style="text-align:right; display:flex; align-items:center; gap:12px;">
-           <div style="font-size:10px; font-weight:800; color:${busy ? 'var(--blu)' : 'var(--grn)'}; text-transform:uppercase; font-family:var(--font-mono);">
-            ${t.status === 'delivering' ? 'TRANSIT' : busy ? 'ACTIVE' : 'IDLE'}
-          </div>
+        <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+          ${statusPill}
           <div style="color:var(--mu); transform:rotate(${open ? '90deg' : '0deg'}); transition:transform 0.2s;">${ic('chev')}</div>
         </div>
       </div>
+
+      <!-- Compact At-a-Glance Visual Bar (Fuel + Health + Driver / Live Convoy) -->
+      <div style="margin-top:10px; padding-top:9px; border-top:1px solid rgba(148,163,184,0.12); display:grid; grid-template-columns:1fr 1fr auto; align-items:center; gap:10px;">
+        <div>
+          <div style="display:flex; justify-content:space-between; font-size:10px; font-family:var(--font-mono); color:#94a3b8; margin-bottom:3px;">
+            <span>${isEv ? 'CHARGE' : isH2 ? 'H₂ TANK' : 'FUEL'}</span>
+            <b style="color:${energyPct < 25 ? '#ef4444' : '#e2e8f0'};">${energyPct}%</b>
+          </div>
+          <div style="height:5px; background:rgba(255,255,255,0.08); border-radius:999px; overflow:hidden;">
+            <div style="width:${energyPct}%; height:100%; background:${energyPct < 25 ? '#ef4444' : isEv ? '#38bdf8' : isH2 ? '#22d3ee' : '#ffd700'}; border-radius:999px;"></div>
+          </div>
+        </div>
+        <div>
+          <div style="display:flex; justify-content:space-between; font-size:10px; font-family:var(--font-mono); color:#94a3b8; margin-bottom:3px;">
+            <span>HEALTH</span>
+            <b style="color:${avgHealth < 70 ? '#f59e0b' : '#10b981'};">${avgHealth}%</b>
+          </div>
+          <div style="height:5px; background:rgba(255,255,255,0.08); border-radius:999px; overflow:hidden;">
+            <div style="width:${avgHealth}%; height:100%; background:${avgHealth < 60 ? '#ef4444' : avgHealth < 80 ? '#f59e0b' : '#10b981'}; border-radius:999px;"></div>
+          </div>
+        </div>
+        ${!open && !busy && t.driverId ? `
+          <button class="btn gold" style="padding:6px 10px; min-height:30px; font-size:10.5px; font-weight:900; border-radius:8px; white-space:nowrap;" data-act="dispatch" data-id="${t.id}">
+            Dispatch →
+          </button>
+        ` : `
+          <span style="font-size:10.5px; font-family:var(--font-mono); color:${assignedDriver ? '#e2e8f0' : '#f59e0b'}; font-weight:700; white-space:nowrap;">
+            ${a ? `⏳ <span data-eta="${a.end}">${dur(Math.max(0, a.end - now))}</span>` : assignedDriver ? `👤 ${assignedDriver.name.split(' ')[0]}` : 'No Driver'}
+          </span>
+        `}
+      </div>
+      ${!open && a ? `
+        <div style="margin-top:7px; display:flex; align-items:center; gap:8px; font-size:10px; font-family:var(--font-mono); color:#94a3b8;">
+          <span style="color:#cbd5e1; white-space:nowrap;">${a.from}</span>
+          <div style="flex:1; height:4px; background:rgba(255,255,255,0.08); border-radius:999px; overflow:hidden;">
+            <div style="width:${summaryProgress}%; height:100%; background:linear-gradient(90deg,#0284c7,#38bdf8);"></div>
+          </div>
+          <span style="color:#ffd700; white-space:nowrap;">${a.to}</span>
+        </div>
+      ` : ''}
 
       ${open ? `
         <div style="margin-top:14px; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px; position:relative; min-height:80px; display:flex; align-items:center; justify-content:center;">
@@ -409,16 +456,16 @@ export function renderTruckCard(S: GameState, t: Truck, viewState: TruckCardView
         </div>
 
         <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin-top:12px;">
-          <button class="btn ${viewState.panel === 'driver' ? 'gold' : 'alt'}" style="padding:8px 4px; font-size:9px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" data-act="panel" data-kind="driver" title="${assignedDriver ? assignedDriver.name : 'Assign Driver'}">
+          <button class="btn ${viewState.panel === 'driver' ? 'gold' : 'alt'}" style="padding:8px 4px; font-size:10.5px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" data-act="panel" data-kind="driver" title="${assignedDriver ? assignedDriver.name : 'Assign Driver'}">
             ${ic('user')} ${assignedDriver ? assignedDriver.name : 'DRIVER'}
           </button>
-          <button class="btn alt" style="padding:8px 4px; font-size:9px; font-weight:800;" data-act="open-hitch-modal" data-id="${t.id}" ${busy ? 'disabled' : ''}>
+          <button class="btn alt" style="padding:8px 4px; font-size:10.5px; font-weight:800;" data-act="open-hitch-modal" data-id="${t.id}" ${busy ? 'disabled' : ''}>
             🔗 HITCH
           </button>
-          <button class="btn ${viewState.panel === 'move' ? 'gold' : 'alt'}" style="padding:8px 4px; font-size:9px; font-weight:800;" data-act="panel" data-kind="move" ${busy ? 'disabled' : ''}>
+          <button class="btn ${viewState.panel === 'move' ? 'gold' : 'alt'}" style="padding:8px 4px; font-size:10.5px; font-weight:800;" data-act="panel" data-kind="move" ${busy ? 'disabled' : ''}>
             📍 MOVE
           </button>
-          <button class="btn gold" style="padding:8px 4px; font-size:9px; font-weight:900;" data-act="dispatch" data-id="${t.id}" ${busy || !t.driverId ? 'disabled' : ''}>
+          <button class="btn gold" style="padding:8px 4px; font-size:10.5px; font-weight:900;" data-act="dispatch" data-id="${t.id}" ${busy || !t.driverId ? 'disabled' : ''}>
             🚀 DISPATCH
           </button>
         </div>
@@ -428,14 +475,14 @@ export function renderTruckCard(S: GameState, t: Truck, viewState: TruckCardView
 
         <div style="margin-top:14px; border-top:1px solid rgba(239,68,68,0.1); padding-top:10px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:6px;">
           <div style="display:flex; gap:6px;">
-            <button class="btn alt" style="padding:6px 10px; font-size:9px; font-weight:800; color:var(--gold); border-color:rgba(245,158,11,0.35);" data-act="repair" data-id="${t.id}" ${busy ? 'disabled' : ''}>
+            <button class="btn alt" style="padding:6px 10px; font-size:10.5px; font-weight:800; color:var(--gold); border-color:rgba(245,158,11,0.35);" data-act="repair" data-id="${t.id}" ${busy ? 'disabled' : ''}>
               🔧 REPAIR
             </button>
-            <button class="btn alt" style="padding:6px 10px; font-size:9px; font-weight:800; color:var(--blu); border-color:rgba(56,189,248,0.35);" data-act="upgrade-truck" data-id="${t.id}" ${busy ? 'disabled' : ''}>
+            <button class="btn alt" style="padding:6px 10px; font-size:10.5px; font-weight:800; color:var(--blu); border-color:rgba(56,189,248,0.35);" data-act="upgrade-truck" data-id="${t.id}" ${busy ? 'disabled' : ''}>
               ⚡ UPGRADE
             </button>
           </div>
-          <button class="btn" style="padding:6px 12px; font-size:9px; font-weight:900; color:#ef4444; background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.2);" data-act="sell-truck" data-id="${t.id}" ${busy ? 'disabled' : ''}>
+          <button class="btn" style="padding:6px 12px; font-size:10.5px; font-weight:900; color:#ef4444; background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.2);" data-act="sell-truck" data-id="${t.id}" ${busy ? 'disabled' : ''}>
             LIQUIDATE VEHICLE ASSET (SELL)
           </button>
         </div>

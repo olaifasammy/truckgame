@@ -1,5 +1,6 @@
 import { TRAIT_REGISTRY } from '../../domain/drivers/drivers.names';
 import { hireFee } from './helpers';
+import { renderDriverPortraitSvg } from './portraitSvg';
 
 function getInitials(name: string): string {
   const parts = String(name || 'DR').trim().split(/\s+/);
@@ -17,8 +18,8 @@ export function renderPoolCard(d: any): string {
   return `
     <article class="rounded-2xl bg-[#11192b] border border-slate-800 p-3.5 flex items-center justify-between gap-3">
       <div class="flex items-center gap-3 min-w-0 flex-1">
-        <div class="w-11 h-11 rounded-xl bg-amber-400/10 border border-amber-400/35 text-amber-300 grid place-items-center shrink-0 font-extrabold text-[13.5px]">
-          ${initials}
+        <div class="w-12 h-12 rounded-xl border border-amber-400/40 overflow-hidden shrink-0 shadow-inner">
+          ${renderDriverPortraitSvg(d.name, '#ffd700')}
         </div>
         <div class="min-w-0 flex-1">
           <h3 class="m-0 text-[14px] font-extrabold text-slate-100 truncate">${d.name}</h3>

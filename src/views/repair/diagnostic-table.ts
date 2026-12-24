@@ -36,6 +36,18 @@ action('set-diag-sort', d => {
   refresh();
 });
 
+action('diag-sort-select', d => {
+  diagSort = ((d as any).value || 'wear') as DiagSort;
+  diagPage = 1;
+  refresh();
+});
+
+action('diag-search-input', d => {
+  diagSearch = (d as any).value || '';
+  diagPage = 1;
+  refresh();
+});
+
 action('diag-page-prev', () => {
   if (diagPage > 1) {
     diagPage--;
@@ -143,15 +155,15 @@ export function renderDiagnosticTable(S: any, repairsQueue: any[], lastScanTimes
             <div style="font-size:12px; font-weight:900; color:var(--tx); letter-spacing:0.5px;">
               FLEET OBD-II TELEMETRY SCANNER
             </div>
-            <div style="font-size:9px; color:var(--mu); font-family:var(--font-mono); margin-top:2px;">
+            <div style="font-size:10.5px; color:var(--mu); font-family:var(--font-mono); margin-top:2px;">
               Monitoring ${fleet.length} active tractor power units ${regionFilter !== 'All' ? `stationed in ${regionFilter}` : ''} · Showing ${totalItems} matched
             </div>
           </div>
           <div style="display:flex; align-items:center; gap:8px;">
-            <span style="font-size:9px; color:var(--mu); font-family:var(--font-mono);">
+            <span style="font-size:10.5px; color:var(--mu); font-family:var(--font-mono);">
               Telemetry Sync: ${new Date(lastScanTimestamp).toLocaleTimeString()}
             </span>
-            <button class="btn alt" style="padding:4px 10px; font-size:9px; font-weight:800;" data-act="run-fleet-scan">
+            <button class="btn alt" style="padding:4px 10px; font-size:10.5px; font-weight:800;" data-act="run-fleet-scan">
               ${ic('activity')} RESCAN ALL
             </button>
           </div>
@@ -160,18 +172,18 @@ export function renderDiagnosticTable(S: any, repairsQueue: any[], lastScanTimes
         <!-- Filter Chips Bar -->
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-top:1px solid var(--line); padding-top:10px;">
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <button class="btn ${diagFilter === 'critical' ? 'danger' : 'alt'}" style="padding:4px 10px; font-size:9px; font-weight:800; color:${diagFilter === 'critical' ? '#fff' : '#ef4444'};" data-act="set-diag-filter" data-filter="critical">
+            <button class="btn ${diagFilter === 'critical' ? 'danger' : 'alt'}" style="padding:4px 10px; font-size:10.5px; font-weight:800; color:${diagFilter === 'critical' ? '#fff' : '#ef4444'};" data-act="set-diag-filter" data-filter="critical">
               🔴 CRITICAL (${critCount})
             </button>
-            <button class="btn ${diagFilter === 'warning' ? 'gold' : 'alt'}" style="padding:4px 10px; font-size:9px; font-weight:800; color:${diagFilter === 'warning' ? '#000' : 'var(--gold)'};" data-act="set-diag-filter" data-filter="warning">
+            <button class="btn ${diagFilter === 'warning' ? 'gold' : 'alt'}" style="padding:4px 10px; font-size:10.5px; font-weight:800; color:${diagFilter === 'warning' ? '#000' : 'var(--gold)'};" data-act="set-diag-filter" data-filter="warning">
               🟡 SERVICE DUE (${warnCount})
             </button>
           </div>
 
           <!-- Sort Selector -->
           <div style="display:flex; align-items:center; gap:6px;">
-            <span style="font-size:9px; color:var(--mu); font-family:var(--font-mono); text-transform:uppercase;">SORT BY:</span>
-            <select style="background:var(--bg); border:1px solid var(--line); color:var(--tx); font-size:9px; font-weight:700; padding:4px 8px; border-radius:6px; outline:none;" onchange="window.__actions?.get('set-diag-sort')?.({ sort: this.value })">
+            <span style="font-size:10.5px; color:var(--mu); font-family:var(--font-mono); text-transform:uppercase;">SORT BY:</span>
+            <select data-act="diag-sort-select" style="background:var(--bg); border:1px solid var(--line); color:var(--tx); font-size:10.5px; font-weight:700; padding:4px 8px; border-radius:6px; outline:none;">
               <option value="wear" ${diagSort === 'wear' ? 'selected' : ''}>⚠️ Highest Component Wear First (Recommended)</option>
               <option value="health_asc" ${diagSort === 'health_asc' ? 'selected' : ''}>Lowest Overall Health First</option>
               <option value="health_desc" ${diagSort === 'health_desc' ? 'selected' : ''}>Highest Health First</option>
@@ -189,12 +201,12 @@ export function renderDiagnosticTable(S: any, repairsQueue: any[], lastScanTimes
               type="text" 
               placeholder="Search tractor by Unit #, Model, Brand, or Location..."
               value="${diagSearch}"
-              oninput="window.__setDiagSearch?.(this.value)"
+              data-act="diag-search-input"
               style="width:100%; background:var(--bg); border:1px solid var(--line); color:var(--tx); font-size:10px; padding:6px 10px; border-radius:6px; outline:none; box-sizing:border-box;"
             />
           </div>
           ${diagSearch ? `
-            <button class="btn alt" style="padding:6px 10px; font-size:9px;" data-act="diag-clear-search">
+            <button class="btn alt" style="padding:6px 10px; font-size:10.5px;" data-act="diag-clear-search">
               CLEAR
             </button>
           ` : ''}
@@ -248,17 +260,17 @@ export function renderDiagnosticTable(S: any, repairsQueue: any[], lastScanTimes
                     <div style="display:flex; align-items:center; gap:8px;">
                       <span style="font-size:10px; font-family:var(--font-mono); color:var(--gold); font-weight:900;">UNIT #${t.id}</span>
                       <span style="font-size:12px; font-weight:900; color:var(--tx);">${t.name}</span>
-                      <span style="font-size:8px; font-weight:800; color:${statusColor}; background:${statusColor}18; border:1px solid ${statusColor}40; padding:1px 6px; border-radius:4px; font-family:var(--font-mono);">
+                      <span style="font-size:10.5px; font-weight:800; color:${statusColor}; background:${statusColor}18; border:1px solid ${statusColor}40; padding:1px 6px; border-radius:4px; font-family:var(--font-mono);">
                         ${statusBadgeText}
                       </span>
                     </div>
-                    <div style="font-size:9px; color:var(--mu); font-family:var(--font-mono); margin-top:2px;">
-                      ${tm.brand} ${tm.name} (${tm.engine.hp} HP) · Base: <b>${locInfo?.name || t.loc}</b> <span style="color:var(--gold); font-size:8px; font-weight:800;">[${resolveTruckRegion(t).toUpperCase()}]</span> · Odo: <span data-truck-odo="${t.id}" class="tabular-nums font-mono">${Math.round(t.odometer).toLocaleString()} km</span>
+                    <div style="font-size:10.5px; color:var(--mu); font-family:var(--font-mono); margin-top:2px;">
+                      ${tm.brand} ${tm.name} (${tm.engine.hp} HP) · Base: <b>${locInfo?.name || t.loc}</b> <span style="color:var(--gold); font-size:10.5px; font-weight:800;">[${resolveTruckRegion(t).toUpperCase()}]</span> · Odo: <span data-truck-odo="${t.id}" class="tabular-nums font-mono">${Math.round(t.odometer).toLocaleString()} km</span>
                     </div>
                   </div>
                   
                   <div style="text-align:right;">
-                    <div style="font-size:8px; color:var(--mu); text-transform:uppercase;">HEALTH</div>
+                    <div style="font-size:10.5px; color:var(--mu); text-transform:uppercase;">HEALTH</div>
                     <div style="font-size:14px; font-weight:900; color:${statusColor}; font-family:var(--font-mono);">${avgHealth}%</div>
                   </div>
                 </div>
@@ -269,7 +281,7 @@ export function renderDiagnosticTable(S: any, repairsQueue: any[], lastScanTimes
                 </div>
 
                 <!-- Component Wear Telemetry Readout -->
-                <div style="background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:5px 8px; margin-bottom:8px; font-size:9px; font-family:var(--font-mono);">
+                <div style="background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:5px 8px; margin-bottom:8px; font-size:10.5px; font-family:var(--font-mono);">
                   ${wornIssues.length > 0 
                     ? `<div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
                          <span style="color:var(--mu); font-weight:800;">DIAGNOSTIC FAULTS:</span>
@@ -280,10 +292,10 @@ export function renderDiagnosticTable(S: any, repairsQueue: any[], lastScanTimes
 
                 <!-- Footer & Action Row -->
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-                  <div style="font-size:9px; color:var(--mu); font-family:var(--font-mono);">
+                  <div style="font-size:10.5px; color:var(--mu); font-family:var(--font-mono);">
                     ${isUnderRepair ? '🛠️ Occupying hydraulic hoist bay' : isScheduled ? '🕒 Scheduled for repair upon hub arrival' : isBusy ? '🛣️ In transit on highway' : '📍 Staged at depot berth, ready for hoist'}
                   </div>
-                  <button class="btn ${statusTier === 'optimal' && !isScheduled ? 'alt' : 'gold'}" style="padding:5px 12px; font-size:9px; font-weight:900; letter-spacing:0.5px;" data-act="hoist-truck-to-bay" data-id="${t.id}">
+                  <button class="btn ${statusTier === 'optimal' && !isScheduled ? 'alt' : 'gold'}" style="padding:5px 12px; font-size:10.5px; font-weight:900; letter-spacing:0.5px;" data-act="hoist-truck-to-bay" data-id="${t.id}">
                     ${isUnderRepair ? 'VIEW BAY PROGRESS →' : isScheduled ? 'VIEW SCHEDULED QUEUE →' : isBusy ? 'PRE-PAY & SCHEDULE →' : statusTier === 'optimal' ? 'INSPECT SPECIFICATIONS' : 'HOIST TO REPAIR BAY →'}
                   </button>
                 </div>
@@ -296,13 +308,13 @@ export function renderDiagnosticTable(S: any, repairsQueue: any[], lastScanTimes
       <!-- Pagination Footer -->
       ${totalPages > 1 ? `
         <div style="display:flex; justify-content:space-between; align-items:center; background:var(--s1); border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin-top:4px;">
-          <button class="btn alt" style="padding:4px 10px; font-size:9px; font-weight:800;" data-act="diag-page-prev" ${diagPage <= 1 ? 'disabled style="opacity:0.4; cursor:not-allowed;"' : ''}>
+          <button class="btn alt" style="padding:4px 10px; font-size:10.5px; font-weight:800;" data-act="diag-page-prev" ${diagPage <= 1 ? 'disabled style="opacity:0.4; cursor:not-allowed;"' : ''}>
             ← PREVIOUS
           </button>
-          <div style="font-size:9px; color:var(--mu); font-family:var(--font-mono);">
+          <div style="font-size:10.5px; color:var(--mu); font-family:var(--font-mono);">
             PAGE <span style="color:var(--tx); font-weight:900;">${diagPage}</span> OF <span style="color:var(--tx); font-weight:900;">${totalPages}</span> (${totalItems} UNITS)
           </div>
-          <button class="btn alt" style="padding:4px 10px; font-size:9px; font-weight:800;" data-act="diag-page-next" ${diagPage >= totalPages ? 'disabled style="opacity:0.4; cursor:not-allowed;"' : ''}>
+          <button class="btn alt" style="padding:4px 10px; font-size:10.5px; font-weight:800;" data-act="diag-page-next" ${diagPage >= totalPages ? 'disabled style="opacity:0.4; cursor:not-allowed;"' : ''}>
             NEXT →
           </button>
         </div>

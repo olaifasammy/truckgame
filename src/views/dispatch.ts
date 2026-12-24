@@ -335,7 +335,21 @@ export default {
   }
 };
 
-// Global helper for filter changes
+action('ai-filter-change', (d) => {
+  const field = (d as any).field;
+  const rawVal = (d as any).value;
+  const checked = (d as any).checked === 'true';
+  if (field === 'minPayoutUsd') updateAiFiltersSystem({ minPayoutUsd: Math.max(0, +rawVal || 0) });
+  if (field === 'minYieldUsdPerKm') updateAiFiltersSystem({ minYieldUsdPerKm: Math.max(0, +rawVal || 0) });
+  if (field === 'maxDistanceKm') updateAiFiltersSystem({ maxDistanceKm: Math.max(100, +rawVal || 2500) });
+  if (field === 'minDriverEnergy') updateAiFiltersSystem({ minDriverEnergy: Math.max(0, Math.min(100, +rawVal || 0)) });
+  if (field === 'minFuelPct') updateAiFiltersSystem({ minFuelPct: Math.max(0, Math.min(100, +rawVal || 0)) });
+  if (field === 'requireHazmatCert') updateAiFiltersSystem({ requireHazmatCert: checked });
+  if (field === 'allowSubcontracted') updateAiFiltersSystem({ allowSubcontracted: checked });
+  refresh();
+});
+
+// Global helper for legacy callers
 (window as any).__aiFilterChange = (field: string, val: any) => {
   if (field === 'minPayoutUsd') updateAiFiltersSystem({ minPayoutUsd: Math.max(0, +val || 0) });
   if (field === 'minYieldUsdPerKm') updateAiFiltersSystem({ minYieldUsdPerKm: Math.max(0, +val || 0) });

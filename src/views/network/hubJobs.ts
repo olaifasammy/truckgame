@@ -3,9 +3,13 @@ import { getHubReachProfile, getOpenedRoutesForHub } from '../../domain/hubs/rou
 import { getHubCountry } from '../../domain/logistics/network';
 import { LOCATIONS } from '../../data/world';
 import { renderJobCard } from '../home/job-card';
+import { HUB_JOB_REFRESH_FEE, HUB_JOB_REFRESH_INTERVAL_MS } from '../../domain/freight/engine/generator';
 
 export function renderHubJobsView(S: any, hub: any): string {
   const jobs = S.hubJobs?.[hub.id] || [];
+  const nextRefreshAt = S.hubJobsNextRefreshAt?.[hub.id] || (Date.now() + HUB_JOB_REFRESH_INTERVAL_MS);
+  const diffSec = Math.max(0, Math.floor((nextRefreshAt - Date.now()) / 1000));
+  const refreshEtaStr = `${Math.floor(diffSec / 60)}:${(diffSec % 60).toString().padStart(2, '0')}`;
   const char = getHubCharacteristics(hub.id);
   const reach = getHubReachProfile(S, hub.id);
   const openedRoutes = getOpenedRoutesForHub(S, hub.id);
@@ -68,7 +72,9 @@ export function renderHubJobsView(S: any, hub: any): string {
           <h3 class="m-0 text-[13.5px] font-extrabold text-slate-100">
             Terminal Freight Manifests <span class="font-mono tabular-nums text-slate-400 font-semibold">(${jobs.length})</span>
           </h3>
-          <p class="m-0 text-[11px] text-slate-400 mt-0.5">Originating loads queued at this hub facility</p>
+          <p class="m-0 text-[11px] text-slate-400 mt-0.5">
+            Next auto-refresh in <b class="text-amber-300 font-mono tabular-nums" data-job-refresh-eta="${nextRefreshAt}">${refreshEtaStr}</b> · Originating loads queued at this hub
+          </p>
         </div>
 
         <button
@@ -77,7 +83,7 @@ export function renderHubJobsView(S: any, hub: any): string {
           data-id="${hub.id}"
           class="min-h-[40px] px-3.5 rounded-xl bg-amber-400/12 border border-amber-400/35 text-[12px] font-bold text-amber-300 hover:bg-amber-400/20 cursor-pointer whitespace-nowrap shrink-0"
         >
-          Refresh Board ($250)
+          Refresh Board ($${HUB_JOB_REFRESH_FEE})
         </button>
       </div>
 
@@ -95,7 +101,7 @@ export function renderHubJobsView(S: any, hub: any): string {
             data-id="${hub.id}"
             class="min-h-[42px] px-5 rounded-xl bg-amber-400 text-slate-950 text-[12.5px] font-extrabold hover:bg-amber-300 cursor-pointer"
           >
-            Generate Loads ($250)
+            Generate Loads ($${HUB_JOB_REFRESH_FEE})
           </button>
         </div>
       `}

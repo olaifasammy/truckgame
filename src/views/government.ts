@@ -60,6 +60,13 @@ action('open-gov-licenses', () => {
   });
 });
 
+action('open-customs-dept', () => {
+  activeDept = 'customs';
+  set((S) => {
+    S.tab = 'government';
+  });
+});
+
 action('buy-gov-license', (d) => {
   const licId = (d as { id?: string }).id;
   if (licId) buyLicense(licId);

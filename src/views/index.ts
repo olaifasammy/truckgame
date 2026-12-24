@@ -19,6 +19,13 @@ import dealership from './dealership';
 import trailers from './trailers';
 import parts from './parts';
 
-[home, garage, dispatch, company, network, finance, government, townhall, settings, store, dealership, trailers, parts, rankings, repair, drivers, notifications, copilot, devtools].forEach(register);
+const isDevEnabled = Boolean(
+  (import.meta as any).env?.DEV ||
+  (typeof localStorage !== 'undefined' && localStorage.getItem('nexhaul_dev') === '1')
+);
+
+const VIEWS = [home, garage, dispatch, company, network, finance, government, townhall, settings, store, dealership, trailers, parts, rankings, repair, drivers, notifications, copilot];
+if (isDevEnabled) VIEWS.push(devtools);
+VIEWS.forEach(register);
 
 

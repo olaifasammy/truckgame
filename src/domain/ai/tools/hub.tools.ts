@@ -212,7 +212,7 @@ export const HUB_TOOLS: CopilotTool[] = [
           data: jobs,
           actions: [
             { label: `Dispatch ${target.city}`, prompt: `dispatch hub ${target.city}` },
-            { label: `Refresh ${target.city} ($250)`, prompt: `refresh jobs in ${target.city}` }
+            { label: `Refresh ${target.city} ($300)`, prompt: `refresh jobs in ${target.city}` }
           ]
         };
       }
@@ -249,18 +249,18 @@ export const HUB_TOOLS: CopilotTool[] = [
       if (!target || !(S.depots || []).includes(target.id)) {
         return { success: false, message: `Owned hub "${hub}" not found.` };
       }
-      const cost = 250;
+      const cost = 300;
       if ((S.money || 0) < cost) {
         return { success: false, message: `Need $${cost} to refresh ${target.city} freight board.` };
       }
       S.money -= cost;
       if (!S.hubJobs) S.hubJobs = {};
       S.hubJobs[target.id] = [];
-      FreightEngine.replenishHub(S, target.id, 6);
+      FreightEngine.replenishHub(S, target.id, 6, true);
       const count = S.hubJobs[target.id].length;
       return {
         success: true,
-        message: `Refreshed ${target.name} (${target.city}) freight board ($250 fee). Generated ${count} new load(s).`,
+        message: `Refreshed ${target.name} (${target.city}) freight board ($${cost} fee). Generated ${count} new load(s).`,
         actions: [{ label: `Show ${target.city} Jobs`, prompt: `show jobs in ${target.city}` }]
       };
     }
@@ -411,8 +411,8 @@ export const HUB_TOOLS: CopilotTool[] = [
             dest: r.destCity,
             destName: LOCATIONS[r.destCity]?.name || r.destCity,
             level: r.level,
-            dailyLoads: spec.dailyLoads,
-            remainingLoads: avail.remainingLoads,
+            dailyTonnage: spec.dailyTonnage,
+            remainingTonnage: avail.remainingTonnage,
             paused: avail.paused,
             resetIn: avail.resetInLabel
           };

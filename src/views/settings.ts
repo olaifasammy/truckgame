@@ -1,6 +1,8 @@
 import { get, set, refresh, reset } from '../core/store';
 import { action, toast } from '../core/ui';
 import { ic } from '../core/icons';
+import { setFeedbackEnabled } from '../core/feedback';
+import { showConfirmModal } from '../core/confirm';
 import { homeState } from './home/state';
 
 function ensureSettings(S: any) {
@@ -12,9 +14,11 @@ function ensureSettings(S: any) {
       autoSave: true,
       distanceUnit: 'km',
       floatingAiWidget: true,
+      simTickSpeed: 1,
     };
-  } else if (S.settings.floatingAiWidget === undefined) {
-    S.settings.floatingAiWidget = true;
+  } else {
+    if (S.settings.floatingAiWidget === undefined) S.settings.floatingAiWidget = true;
+    if (S.settings.simTickSpeed === undefined) S.settings.simTickSpeed = 1;
   }
   return S.settings;
 }
@@ -58,6 +62,9 @@ action('settings-toggle', (d) => {
     const st = ensureSettings(S);
     const currentlyOn = st[key] !== false;
     st[key] = !currentlyOn;
+    if (key === 'soundEnabled') {
+      setFeedbackEnabled(st[key]);
+    }
   });
   refresh();
 });
@@ -71,11 +78,61 @@ action('settings-unit', (d) => {
   refresh();
 });
 
+action('settings-sim-speed', (d) => {
+  const raw = parseFloat((d as any).speed);
+  const speed = Number.isFinite(raw) ? Math.min(5, Math.max(0.5, raw)) : 1;
+  set((S) => {
+    const st = ensureSettings(S);
+    st.simTickSpeed = speed;
+    // Immediately rescale active jobs' remaining ETAs so the UI reflects the new speed right away
+    const now = Date.now();
+    const starterScale = (S.loads || 0) < 2 ? 6 : 1;
+    if (Array.isArray(S.active)) {
+      for (const a of S.active) {
+        const baseScale = a.timeScale ?? starterScale;
+        const newScale = Math.max(0.5, baseScale * speed);
+        const oldScale = Math.max(0.5, a.runtimeScale ?? baseScale);
+        if (Math.abs(newScale - oldScale) > 0.001) {
+          const ratio = oldScale / newScale;
+          if (a.stageEndsAt !== undefined && a.stageEndsAt > now) {
+            a.stageEndsAt = now + Math.max(1000, Math.round((a.stageEndsAt - now) * ratio));
+          }
+          if (a.etaAt !== undefined && a.etaAt > now) {
+            a.etaAt = now + Math.max(1000, Math.round((a.etaAt - now) * ratio));
+            a.end = Math.round(a.etaAt);
+          }
+          a.runtimeScale = newScale;
+        }
+      }
+    }
+  });
+  toast(`Simulation tick speed set to ${speed}x`, 'success');
+  refresh();
+});
+
 action('settings-reset-save', () => {
-  if (confirm('Reset company save and return to Welcome screen?')) {
-    reset();
-    location.reload();
-  }
+  showConfirmModal({
+    title: 'Reset Company Save?',
+    message: 'This will permanently erase your current company save and return to the Welcome screen.',
+    confirmLabel: 'Reset Save',
+    danger: true,
+    onConfirm: () => {
+      reset();
+      location.reload();
+    }
+  });
+});
+
+action('settings-show-guide', () => {
+  set((S) => {
+    S.onboardingDismissed = false;
+    S.onboardingCollapsed = false;
+    S.tutorialDismissed = false;
+    S.tutorialCompleted = false;
+    S.tutorialStep = 0;
+    S.tab = 'home';
+  });
+  toast('New Player Operations Guide restored on Dashboard.', 'success');
 });
 
 export default {
@@ -141,7 +198,7 @@ export default {
                     <div style="min-width:0; flex:1;">
                       <div style="display:flex; align-items:center; gap:6px;">
                         <span style="font-size:13px; font-weight:800; color:${isSelected ? 'var(--gold)' : 'var(--tx)'};">${opt.title}</span>
-                        <span style="font-size:9px; font-family:var(--font-mono); padding:2px 6px; border-radius:999px; background:${isSelected ? 'var(--gold)' : 'var(--s2)'}; color:${isSelected ? '#090d16' : 'var(--mu)'}; font-weight:900;">${opt.badge}</span>
+                        <span style="font-size:10.5px; font-family:var(--font-mono); padding:2px 6px; border-radius:999px; background:${isSelected ? 'var(--gold)' : 'var(--s2)'}; color:${isSelected ? '#090d16' : 'var(--mu)'}; font-weight:900;">${opt.badge}</span>
                       </div>
                       <div style="font-size:11px; color:var(--mu); margin-top:3px; line-height:1.35;">${opt.desc}</div>
                     </div>
@@ -163,7 +220,7 @@ export default {
             { key: 'floatingAiWidget', label: 'Floating AI Icon', desc: 'Show or hide the draggable AI Copilot shortcut on screen' },
             { key: 'telemetryLive', label: 'Live Telemetry Sync', desc: 'Update truck ETAs and odometers every second' },
             { key: 'autoSave', label: 'Background Auto-Save', desc: 'Persist company state automatically every 10 seconds' },
-            { key: 'soundEnabled', label: 'UI Feedback Alerts', desc: 'Show toast confirmations for dispatch and purchases' },
+            { key: 'soundEnabled', label: 'SFX, Haptics & Alerts', desc: 'Synthesized truck horn, delivery chimes, vibration, and alert sounds' },
           ]
             .map((item) => {
               const on = st[item.key] !== false;
@@ -190,6 +247,30 @@ export default {
               <button class="btn ${st.distanceUnit !== 'mi' ? 'gold' : 'alt'}" style="padding:6px 10px; font-size:10px;" data-act="settings-unit" data-unit="km">KM</button>
               <button class="btn ${st.distanceUnit === 'mi' ? 'gold' : 'alt'}" style="padding:6px 10px; font-size:10px;" data-act="settings-unit" data-unit="mi">MI</button>
             </div>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:8px; padding-top:8px; border-top:1px solid var(--line);">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <div>
+                <div style="font-size:12px; font-weight:800; color:var(--tx);">Simulation Tick Speed</div>
+                <div style="font-size:10.5px; color:var(--mu);">Control fleet travel speed and trip progression multiplier</div>
+              </div>
+              <span style="font-size:11px; font-family:var(--font-mono); font-weight:900; color:var(--gold); background:rgba(255,215,0,0.12); border:1px solid rgba(255,215,0,0.35); padding:2px 8px; border-radius:6px;">${Number(st.simTickSpeed || 1)}x</span>
+            </div>
+            <div style="display:flex; gap:5px; flex-wrap:wrap;">
+              ${[0.5, 1, 1.5, 2, 2.5, 3, 4, 5].map((spd) => {
+                const active = Number(st.simTickSpeed || 1) === spd;
+                return `<button class="btn ${active ? 'gold' : 'alt'}" style="padding:6px 10px; font-size:10px; flex:1; min-width:44px; font-family:var(--font-mono); font-weight:900;" data-act="settings-sim-speed" data-speed="${spd}">${spd}x</button>`;
+              }).join('')}
+            </div>
+          </div>
+
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding-top:8px; border-top:1px solid var(--line);">
+            <div>
+              <div style="font-size:12px; font-weight:800; color:var(--tx);">New Player Operations Guide</div>
+              <div style="font-size:10.5px; color:var(--mu);">Show the interactive 4-step starter checklist on Dashboard</div>
+            </div>
+            <button class="btn alt" style="padding:6px 10px; font-size:10px;" data-act="settings-show-guide">Show Guide</button>
           </div>
         </div>
 

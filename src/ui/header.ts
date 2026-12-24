@@ -4,6 +4,7 @@ import { getCompanyProgression, renderProgressLogoRing } from '../domain/company
 import { computeGameSimClock } from '../domain/simulation/solar';
 
 let lastHeaderHtml = '';
+let lastMoneyVal: number | null = null;
 
 const goldCoinSvg = () => `
   <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" class="shrink-0 block">
@@ -83,6 +84,7 @@ export function render(S: any) {
       <div class="flex items-center gap-2 shrink-0">
         <button
           type="button"
+          id="hdr-wallet-pill"
           data-act="tab"
           data-id="finance"
           title="Account Office &amp; Fleet Bonds"
@@ -110,8 +112,18 @@ export function render(S: any) {
     </div>
   `;
 
+  const curMoney = Number(S.money) || 0;
   if (nextHtml !== lastHeaderHtml) {
     h.innerHTML = nextHtml;
     lastHeaderHtml = nextHtml;
   }
+  if (lastMoneyVal !== null && curMoney > lastMoneyVal) {
+    const pill = document.getElementById('hdr-wallet-pill');
+    if (pill) {
+      pill.classList.remove('cash-pulse');
+      void pill.offsetWidth;
+      pill.classList.add('cash-pulse');
+    }
+  }
+  lastMoneyVal = curMoney;
 }

@@ -9,7 +9,7 @@ import { LOCATIONS, RegionName } from '../../data/world';
 import { getCompanyProgression } from '../../domain/company/progression';
 import { getDailyBidDispatchQuota } from '../../domain/freight/bids/quota';
 import { renderTelematicsOverlay } from '../telematics-modal';
-import { renderOnboardingBanner } from '../../components/OnboardingBanner';
+import { renderDailyMissionsBanner } from '../../components/DailyMissionsBanner';
 
 action('home-toggle', d => {
   homeState.openJobId = homeState.openJobId === +(d as any).id ? null : +(d as any).id;
@@ -103,7 +103,7 @@ export default {
     }
 
     return `
-      ${renderOnboardingBanner(S)}
+      ${renderDailyMissionsBanner(S)}
       ${renderMap(S)}
       ${renderTelematicsOverlay(S)}
     `;

@@ -132,39 +132,39 @@ export function renderStrategyTab(S: any): string {
       <div class="grid grid-cols-2 gap-3">
         <label class="flex flex-col gap-1">
           <span class="text-[11px] font-semibold text-slate-400">Min Payout ($ USD)</span>
-          <input type="number" value="${filters.minPayoutUsd || 0}" onchange="window.__aiFilterChange('minPayoutUsd', this.value)" class="h-[42px] px-3 rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-400 text-[13px] font-mono tabular-nums text-slate-100 outline-none" placeholder="0" />
+          <input type="number" value="${filters.minPayoutUsd || 0}" data-act="ai-filter-change" data-field="minPayoutUsd" class="h-[42px] px-3 rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-400 text-[13px] font-mono tabular-nums text-slate-100 outline-none" placeholder="0" />
         </label>
 
         <label class="flex flex-col gap-1">
           <span class="text-[11px] font-semibold text-slate-400">Min Yield ($/km)</span>
-          <input type="number" value="${filters.minYieldUsdPerKm || 0}" onchange="window.__aiFilterChange('minYieldUsdPerKm', this.value)" class="h-[42px] px-3 rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-400 text-[13px] font-mono tabular-nums text-slate-100 outline-none" placeholder="0" />
+          <input type="number" value="${filters.minYieldUsdPerKm || 0}" data-act="ai-filter-change" data-field="minYieldUsdPerKm" class="h-[42px] px-3 rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-400 text-[13px] font-mono tabular-nums text-slate-100 outline-none" placeholder="0" />
         </label>
 
         <label class="flex flex-col gap-1">
           <span class="text-[11px] font-semibold text-slate-400">Max Distance (km)</span>
-          <input type="number" value="${filters.maxDistanceKm || 10000}" onchange="window.__aiFilterChange('maxDistanceKm', this.value)" class="h-[42px] px-3 rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-400 text-[13px] font-mono tabular-nums text-slate-100 outline-none" placeholder="10000" />
+          <input type="number" value="${filters.maxDistanceKm || 10000}" data-act="ai-filter-change" data-field="maxDistanceKm" class="h-[42px] px-3 rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-400 text-[13px] font-mono tabular-nums text-slate-100 outline-none" placeholder="10000" />
         </label>
 
         <label class="flex flex-col gap-1">
           <span class="text-[11px] font-semibold text-slate-400">Min Truck Health (%)</span>
-          <input type="number" value="${filters.minTruckHealthPct || 30}" onchange="window.__aiFilterChange('minTruckHealthPct', this.value)" class="h-[42px] px-3 rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-400 text-[13px] font-mono tabular-nums text-slate-100 outline-none" placeholder="30" />
+          <input type="number" value="${filters.minTruckHealthPct || 30}" data-act="ai-filter-change" data-field="minTruckHealthPct" class="h-[42px] px-3 rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-400 text-[13px] font-mono tabular-nums text-slate-100 outline-none" placeholder="30" />
         </label>
       </div>
 
       <div class="pt-2 border-t border-slate-800/80 space-y-1">
         <label class="flex items-center justify-between min-h-[42px] px-2 rounded-lg hover:bg-slate-900/60 cursor-pointer">
           <span class="text-[12.5px] font-medium text-slate-200">Auto-Refuel before departure</span>
-          <input type="checkbox" ${filters.autoRefuel !== false ? 'checked' : ''} onchange="window.__aiFilterChange('autoRefuel', this.checked)" class="w-4 h-4 accent-amber-400 cursor-pointer" />
+          <input type="checkbox" ${filters.autoRefuel !== false ? 'checked' : ''} data-act="ai-filter-change" data-field="autoRefuel" class="w-4 h-4 accent-amber-400 cursor-pointer" />
         </label>
 
         <label class="flex items-center justify-between min-h-[42px] px-2 rounded-lg hover:bg-slate-900/60 cursor-pointer">
           <span class="text-[12.5px] font-medium text-slate-200">Require ADR Hazmat endorsement</span>
-          <input type="checkbox" ${filters.requireHazmatCert ? 'checked' : ''} onchange="window.__aiFilterChange('requireHazmatCert', this.checked)" class="w-4 h-4 accent-amber-400 cursor-pointer" />
+          <input type="checkbox" ${filters.requireHazmatCert ? 'checked' : ''} data-act="ai-filter-change" data-field="requireHazmatCert" class="w-4 h-4 accent-amber-400 cursor-pointer" />
         </label>
 
         <label class="flex items-center justify-between min-h-[42px] px-2 rounded-lg hover:bg-slate-900/60 cursor-pointer">
           <span class="text-[12.5px] font-medium text-slate-200">Allow subcontracted charter units</span>
-          <input type="checkbox" ${filters.allowSubcontracted ? 'checked' : ''} onchange="window.__aiFilterChange('allowSubcontracted', this.checked)" class="w-4 h-4 accent-amber-400 cursor-pointer" />
+          <input type="checkbox" ${filters.allowSubcontracted ? 'checked' : ''} data-act="ai-filter-change" data-field="allowSubcontracted" class="w-4 h-4 accent-amber-400 cursor-pointer" />
         </label>
       </div>
     </section>

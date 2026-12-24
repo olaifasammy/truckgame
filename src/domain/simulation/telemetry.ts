@@ -87,6 +87,25 @@ export function syncLiveDomTelemetry(st: any, now: number): void {
     if (el.textContent !== formatted) el.textContent = formatted;
   });
 
+  // Hub Job Board Auto-Refresh Countdown Timers (MM:SS)
+  document.querySelectorAll('[data-job-refresh-eta]').forEach(el => {
+    const targetTime = +(el as HTMLElement).dataset.jobRefreshEta!;
+    const diff = Math.max(0, targetTime - now);
+    const totalSeconds = Math.floor(diff / 1000);
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    const formatted = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+    if (el.textContent !== formatted) el.textContent = formatted;
+  });
+
+  // Hub Tanker In-Transit ETA Countdown Timers (live seconds)
+  document.querySelectorAll('[data-tanker-eta]').forEach(el => {
+    const targetTime = +(el as HTMLElement).dataset.tankerEta!;
+    const remSec = Math.max(0, Math.round((targetTime - now) / 1000));
+    const formatted = remSec <= 0 ? 'Arriving...' : `ETA: ~${remSec}s`;
+    if (el.textContent !== formatted) el.textContent = formatted;
+  });
+
   // Rest / Refueling Countdown Timers
   document.querySelectorAll('[data-rest-eta]').forEach(el => {
     const targetTime = +(el as HTMLElement).dataset.restEta!;

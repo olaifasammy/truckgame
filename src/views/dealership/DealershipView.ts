@@ -86,7 +86,7 @@ export function renderDealership(S: any, state: any) {
           </div>
 
           <div style="text-align:right;">
-            <div style="font-size:9px; color:var(--mu); text-transform:uppercase; font-family:var(--font-mono);">LINEUP</div>
+            <div style="font-size:10.5px; color:var(--mu); text-transform:uppercase; font-family:var(--font-mono);">LINEUP</div>
             <div style="font-size:18px; font-weight:900; color:var(--gold); font-family:var(--font-mono);">
               ${brandModels.length}
             </div>
@@ -102,11 +102,11 @@ export function renderDealership(S: any, state: any) {
 
         <div style="display:flex; gap:20px; font-size:10px; font-family:var(--font-mono);">
           <div style="display:flex; flex-direction:column;">
-            <span style="color:var(--mu); font-size:8px; text-transform:uppercase;">Regional Spec</span>
+            <span style="color:var(--mu); font-size:10.5px; text-transform:uppercase;">Regional Spec</span>
             <span style="color:var(--tx); font-weight:800;">${info.region.toUpperCase()} STANDARD</span>
           </div>
           <div style="display:flex; flex-direction:column;">
-            <span style="color:var(--mu); font-size:8px; text-transform:uppercase;">Chassis Type</span>
+            <span style="color:var(--mu); font-size:10.5px; text-transform:uppercase;">Chassis Type</span>
             <span style="color:var(--tx); font-weight:800;">HEAVY COMMERCIAL</span>
           </div>
         </div>
@@ -114,10 +114,10 @@ export function renderDealership(S: any, state: any) {
 
       <!-- Showroom Filters -->
       <div style="display:flex; gap:8px; margin-bottom:16px;">
-        <button class="btn ${activeChassisFilter === 'all' ? 'gold' : 'alt'}" style="flex:1; padding:6px; font-size:9px; font-weight:800; border-radius:4px;" data-act="filter-chassis" data-chassis="all">ALL CHASSIS</button>
-        <button class="btn ${activeChassisFilter === '4x2' ? 'gold' : 'alt'}" style="flex:1; padding:6px; font-size:9px; font-weight:800; border-radius:4px;" data-act="filter-chassis" data-chassis="4x2">4x2 HIGHWAY</button>
-        <button class="btn ${activeChassisFilter === '6x4' ? 'gold' : 'alt'}" style="flex:1; padding:6px; font-size:9px; font-weight:800; border-radius:4px;" data-act="filter-chassis" data-chassis="6x4">6x4 HEAVY</button>
-        <button class="btn ${activeChassisFilter === 'heavy' ? 'gold' : 'alt'}" style="flex:1; padding:6px; font-size:9px; font-weight:800; border-radius:4px;" data-act="filter-chassis" data-chassis="heavy">SPECIAL HAUL</button>
+        <button class="btn ${activeChassisFilter === 'all' ? 'gold' : 'alt'}" style="flex:1; padding:6px; font-size:10.5px; font-weight:800; border-radius:4px;" data-act="filter-chassis" data-chassis="all">ALL CHASSIS</button>
+        <button class="btn ${activeChassisFilter === '4x2' ? 'gold' : 'alt'}" style="flex:1; padding:6px; font-size:10.5px; font-weight:800; border-radius:4px;" data-act="filter-chassis" data-chassis="4x2">4x2 HIGHWAY</button>
+        <button class="btn ${activeChassisFilter === '6x4' ? 'gold' : 'alt'}" style="flex:1; padding:6px; font-size:10.5px; font-weight:800; border-radius:4px;" data-act="filter-chassis" data-chassis="6x4">6x4 HEAVY</button>
+        <button class="btn ${activeChassisFilter === 'heavy' ? 'gold' : 'alt'}" style="flex:1; padding:6px; font-size:10.5px; font-weight:800; border-radius:4px;" data-act="filter-chassis" data-chassis="heavy">SPECIAL HAUL</button>
       </div>
 
       <!-- Model Grid -->
@@ -148,7 +148,7 @@ export function renderDealership(S: any, state: any) {
     <!-- Truck Dealership Header Banner -->
     <div style="background:var(--s1); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
       <div>
-        <div style="font-size:9px; font-weight:800; color:var(--gold); letter-spacing:1px; text-transform:uppercase;">
+        <div style="font-size:10.5px; font-weight:800; color:var(--gold); letter-spacing:1px; text-transform:uppercase;">
           AUTHORIZED OEM TRACTOR DEALERSHIP
         </div>
         <div style="font-size:16px; font-weight:900; color:var(--tx); margin-top:2px;">
@@ -156,7 +156,7 @@ export function renderDealership(S: any, state: any) {
         </div>
       </div>
       <div style="text-align:right;">
-        <div style="font-size:8px; color:var(--mu); text-transform:uppercase; font-family:var(--font-mono);">FLEET BERTHS</div>
+        <div style="font-size:10.5px; color:var(--mu); text-transform:uppercase; font-family:var(--font-mono);">FLEET BERTHS</div>
         <div style="font-size:13px; font-weight:900; color:var(--tx); font-family:var(--font-mono);">
           ${S.fleet.length} / ${slots(S)} Tractors
         </div>

@@ -2,6 +2,7 @@ import { Truck, TruckModel } from '../trucks/trucks.types';
 import { Driver } from '../drivers/drivers.types';
 import { TRUCK_MODELS } from '../trucks/trucks.data';
 import { evKwhPer100km, isElectricTruckModel } from '../trucks/ev-charging';
+import { computeHydrogenConsumptionKgPer100km, isHydrogenTruckModel } from '../trucks/hydrogen';
 
 /**
  * NexHaul Physics Engine - Phase 1: Mechanical Foundation
@@ -120,6 +121,13 @@ export function fuelPer100km(truck: any, context: PhysicsContext, speedKmh: numb
     );
   }
 
+  if (isHydrogenTruckModel(model)) {
+    const ecoLevel = Math.max(0, Math.min(3, Number(upgrades.ecoTuning) || 0));
+    const ecoMult = 1 - ecoLevel * 0.05;
+    const speedFactor = Math.max(0.65, (speedKmh / 80) ** 1.45);
+    return computeHydrogenConsumptionKgPer100km(model, context.cargoWeightKg, context.gradientPct, ecoMult) * speedFactor;
+  }
+
   const totalMassKg = (model?.weight || 8000) + trailerTareKg + context.cargoWeightKg;
   const base = model?.stats?.fuelConsumption || 32;
   const loadFactor = (totalMassKg / 10000) * 1.5;
@@ -225,10 +233,14 @@ export function applyContinuousWear(
   if (!truck.components) return;
   const model = TRUCK_MODELS[truck?.modelId];
   const isEv = isElectricTruckModel(model);
+  const isH2 = isHydrogenTruckModel(model);
   const totalMod = wearRateMod * traitWearMod;
 
   for (const [part, baseWear] of Object.entries(BASE_WEAR_COEFFICIENTS)) {
-    if (isEv && (part === 'fuelFilter' || part === 'airFilter' || (part === 'oilFilter' && (model?.oilCapacity || 0) === 0))) {
+    if ((isEv || isH2) && (part === 'fuelFilter' || (part === 'oilFilter' && (model?.oilCapacity || 0) === 0))) {
+      continue;
+    }
+    if (isEv && part === 'airFilter') {
       continue;
     }
     if (!truck.components[part]) {

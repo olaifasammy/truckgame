@@ -76,9 +76,9 @@ export function renderRenameModal(S: GameState): string {
   const escaped = renameDraft.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
   return `
-    <div style="position:fixed; inset:0; background:rgba(10,45,70,0.45); z-index:1200; display:flex; align-items:center; justify-content:center; padding:16px;">
+    <div class="modal-backdrop-sheet">
       <div style="position:absolute; inset:0;" data-act="close-rename-modal"></div>
-      <div style="background:var(--s1); border:1px solid var(--gold); border-radius:12px; width:100%; max-width:400px; padding:18px; position:relative; z-index:1; box-shadow:0 12px 36px rgba(0,0,0,0.6);">
+      <div class="modal-bottom-sheet" style="z-index:1;">
         <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px;">
           <div>
             <div style="font-size:10px; font-weight:800; color:var(--gold); text-transform:uppercase; letter-spacing:0.5px;">FLEET REGISTRY</div>

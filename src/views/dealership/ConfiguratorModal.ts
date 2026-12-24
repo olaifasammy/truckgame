@@ -38,8 +38,8 @@ export function renderConfiguratorModal(
   const trailerPrice = config.trailer !== 'none' ? (TRAILER_PRICES[config.trailer as TrailerType] || 15000) : 0;
 
   return `
-    <div style="position:fixed; inset:0; background:rgba(10,45,70,0.45); backdrop-filter:blur(4px); z-index:1500; display:flex; align-items:center; justify-content:center; padding:16px;">
-      <div style="background:var(--s1); border:2px solid var(--gold); border-radius:12px; width:100%; max-width:440px; max-height:92vh; overflow-y:auto; padding:18px; position:relative; box-shadow:0 24px 60px rgba(10,45,70,0.2);">
+    <div style="position:fixed; inset:0; background:rgba(2,6,23,0.72); backdrop-filter:blur(4px); z-index:1500; display:flex; align-items:center; justify-content:center; padding:16px;">
+      <div style="background:var(--s1); border:2px solid var(--gold); border-radius:12px; width:100%; max-width:440px; max-height:92vh; overflow-y:auto; padding:18px; position:relative; box-shadow:0 24px 60px rgba(0,0,0,0.2);">
         <!-- Close Modal -->
         <button style="position:absolute; top:12px; right:14px; background:var(--s2); border:none; color:var(--mu); font-size:14px; cursor:pointer; width:28px; height:28px; border-radius:6px; display:grid; place-items:center;" data-act="close-truck-modal">✕</button>
         
@@ -49,7 +49,7 @@ export function renderConfiguratorModal(
             ${getManufacturerLogoSvg(inspectedModel.brand, 54, 34)}
           </div>
           <div>
-            <div style="font-size:9px; font-weight:800; color:var(--gold); letter-spacing:1px; text-transform:uppercase;">FACTORY PURCHASE SPECIFICATION</div>
+            <div style="font-size:10.5px; font-weight:800; color:var(--gold); letter-spacing:1px; text-transform:uppercase;">FACTORY PURCHASE SPECIFICATION</div>
             <h3 style="margin:2px 0 1px; font-size:16px; font-weight:900; color:var(--tx);">${inspectedModel.brand} ${inspectedModel.name}</h3>
             <div style="font-size:10px; color:var(--mu); font-family:var(--font-mono);">${inspectedModel.region} Spec · ${inspectedModel.axle} Chassis · GCWR ${inspectedModel.maxGVW}t</div>
           </div>
@@ -64,7 +64,7 @@ export function renderConfiguratorModal(
         <div style="margin-bottom:14px;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
             <span style="font-size:10px; font-weight:800; color:var(--tx); text-transform:uppercase; letter-spacing:0.5px;">Cab Paint &amp; Fleet Livery</span>
-            <span style="font-size:9px; font-family:var(--font-mono); color:var(--mu);">
+            <span style="font-size:10.5px; font-family:var(--font-mono); color:var(--mu);">
               ${config.color ? (FLEET_PAINT_SWATCHES.find(s => s.hex.toLowerCase() === config.color?.toLowerCase())?.name || config.color.toUpperCase()) : 'OEM Factory Standard'}
             </span>
           </div>
@@ -74,7 +74,7 @@ export function renderConfiguratorModal(
               data-act="config-color"
               data-color=""
               title="OEM Factory Standard"
-              style="height:24px; padding:0 8px; border-radius:6px; font-size:9px; font-weight:800; cursor:pointer; background:var(--s1); color:var(--tx); border:${!config.color ? '2px solid var(--gold)' : '1px solid var(--line)'};"
+              style="height:24px; padding:0 8px; border-radius:6px; font-size:10.5px; font-weight:800; cursor:pointer; background:var(--s1); color:var(--tx); border:${!config.color ? '2px solid var(--gold)' : '1px solid var(--line)'};"
             >OEM</button>
             ${FLEET_PAINT_SWATCHES.map(swatch => {
               const selected = config.color?.toLowerCase() === swatch.hex.toLowerCase();
@@ -89,7 +89,7 @@ export function renderConfiguratorModal(
                 ></button>
               `;
             }).join('')}
-            <label title="Custom Paint Color" style="margin-left:auto; display:inline-flex; align-items:center; gap:5px; cursor:pointer; font-size:9px; font-weight:700; color:var(--mu);">
+            <label title="Custom Paint Color" style="margin-left:auto; display:inline-flex; align-items:center; gap:5px; cursor:pointer; font-size:10.5px; font-weight:700; color:var(--mu);">
               <span>CUSTOM</span>
               <input
                 type="color"
@@ -124,7 +124,7 @@ export function renderConfiguratorModal(
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
             <!-- Region Selection -->
             <div>
-              <div style="font-size:8px; color:var(--mu); text-transform:uppercase; margin-bottom:4px; font-weight:700;">OPERATING REGION</div>
+              <div style="font-size:10.5px; color:var(--mu); text-transform:uppercase; margin-bottom:4px; font-weight:700;">OPERATING REGION</div>
               <select data-act="config-region" style="width:100%; background:var(--s1); border:1px solid var(--line); color:var(--tx); font-size:10px; font-weight:700; padding:8px; border-radius:6px; outline:none; appearance:none;">
                 ${(() => {
                   const allRegions: RegionName[] = ['Africa', 'Europe', 'America', 'Asia'];
@@ -139,7 +139,7 @@ export function renderConfiguratorModal(
 
             <!-- Hub Selection (Filtered by Region) -->
             <div>
-              <div style="font-size:8px; color:var(--mu); text-transform:uppercase; margin-bottom:4px; font-weight:700;">HUB TERMINAL</div>
+              <div style="font-size:10.5px; color:var(--mu); text-transform:uppercase; margin-bottom:4px; font-weight:700;">HUB TERMINAL</div>
               <select data-act="config-dest" style="width:100%; background:var(--s1); border:1px solid var(--line); color:var(--tx); font-size:10px; font-weight:700; padding:8px; border-radius:6px; outline:none; appearance:none;">
                 ${(() => {
                   const activeRegion = config.region || 'Africa';
@@ -160,11 +160,11 @@ export function renderConfiguratorModal(
             const regionHubs = getOwnedHubsInRegion(S, activeRegion);
             if (regionHubs.length === 0) {
               return `
-                <div style="margin-top:8px; padding:10px; background:rgba(220,38,38,0.08); border:1px solid rgba(220,38,38,0.28); border-radius:6px; font-size:9px; color:var(--red); text-align:center;">
+                <div style="margin-top:8px; padding:10px; background:rgba(220,38,38,0.08); border:1px solid rgba(220,38,38,0.28); border-radius:6px; font-size:10.5px; color:var(--red); text-align:center;">
                   <div style="font-weight:800; text-transform:uppercase; margin-bottom:4px;">⚠️ NO TERMINAL HUB ACQUIRED IN ${activeRegion.toUpperCase()}</div>
                   You hold operating authority in ${activeRegion}, but have not acquired a terminal hub depot in this region yet.
                   <div style="margin-top:6px;">
-                    <button class="btn gold" style="padding:4px 10px; font-size:9px; font-weight:800;" data-act="tab" data-id="network">
+                    <button class="btn gold" style="padding:4px 10px; font-size:10.5px; font-weight:800;" data-act="tab" data-id="network">
                       ACQUIRE ${activeRegion.toUpperCase()} TERMINAL HUB →
                     </button>
                   </div>
@@ -179,7 +179,7 @@ export function renderConfiguratorModal(
         <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px 14px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center;">
           <div>
             <div style="font-size:11px; font-weight:800; color:var(--tx); text-transform:uppercase;">Procurement Quantity</div>
-            <div style="font-size:9px; color:var(--mu); font-family:var(--font-mono); margin-top:1px;">
+            <div style="font-size:10.5px; color:var(--mu); font-family:var(--font-mono); margin-top:1px;">
               Berths Available: ${slots(S) - S.fleet.length} units
             </div>
           </div>
@@ -192,7 +192,7 @@ export function renderConfiguratorModal(
 
         <!-- Commercial Invoice Summary -->
         <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:12px; margin-bottom:16px; font-size:11px; line-height:1.6;">
-          <div style="font-size:9px; font-weight:800; color:var(--mu); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:6px; border-bottom:1px solid var(--line); padding-bottom:4px;">
+          <div style="font-size:10.5px; font-weight:800; color:var(--mu); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:6px; border-bottom:1px solid var(--line); padding-bottom:4px;">
             COMMERCIAL INVOICE ITEMIZED BREAKDOWN
           </div>
           <div style="display:flex; justify-content:space-between; color:var(--mu);">

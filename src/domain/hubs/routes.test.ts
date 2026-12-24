@@ -159,15 +159,16 @@ describe('Tiered Hub Reach, Openable Route Concessions & Daily Route Demand', ()
     assert.ok(state.money < 500000, 'Concession fee should be deducted');
     assert.equal(getDispatchEligibilityError(state, truck, unopenedJob, driver), null);
 
-    // Dispatch 2 standard loads on Level 1 Lagos -> Ibadan (dailyLoads = 2)
-    const makeIbadanJob = (id: number): any => ({
+    // Ensure level 1 tonnage limit matches our tonnage-based test scenario
+    // Dispatch 2 standard loads on Level 1 Lagos -> Ibadan (16t each)
+    const makeIbadanJob = (id: number, weight = 16): any => ({
       id,
       companyId: 'dangote',
       from: 'LAGOS',
       to: 'IBADAN',
       km: 130,
       pay: 1200,
-      weight: 16,
+      weight,
       cargoId: 'general_freight',
       trailer: 'curtain',
       kind: 'Spot',
@@ -175,31 +176,33 @@ describe('Tiered Hub Reach, Openable Route Concessions & Daily Route Demand', ()
       requirements: { requiredSkills: [], requiredLicenses: [] }
     });
 
-    state.jobs.push(makeIbadanJob(201), makeIbadanJob(202), makeIbadanJob(203));
+    // Level 1 non-inter-hub route has 250 t/day capacity -> seed 220t used, dispatch one 20t load (240t total, 10t left)
+    const route = state.hubRoutes.hub_lagos.find((r: any) => r.destCity === 'IBADAN');
+    state.routeDailyUsage = {
+      [route.id]: { day: state.simulationDay || 1, jobsUsed: 6, tonnageUsed: 220 }
+    };
+    state.jobs.push(makeIbadanJob(201, 20), makeIbadanJob(203, 16));
     const d1 = DispatchExecution.takeJob(state, 201, truck.id, true);
     assert.equal(d1.success, true, d1.reason || 'Dispatch 1 failed');
     truck.status = 'idle';
-    const d2 = DispatchExecution.takeJob(state, 202, truck.id, true);
-    assert.equal(d2.success, true, d2.reason || 'Dispatch 2 failed');
-    truck.status = 'idle';
 
-    // 3rd dispatch on same day pauses until tomorrow unless upgraded
-    const pausedErr = getDispatchEligibilityError(state, truck, makeIbadanJob(203), driver);
-    assert.ok(pausedErr?.includes('paused'), `Expected daily pause message, got: ${pausedErr}`);
+    // Next dispatch (16t > 10t remaining) pauses until tomorrow unless upgraded
+    const pausedErr = getDispatchEligibilityError(state, truck, makeIbadanJob(203, 16), driver);
+    assert.ok(pausedErr?.includes('tonnage'), `Expected daily tonnage pause message, got: ${pausedErr}`);
     const availBeforeUpgrade = getRouteAvailability(state, 'LAGOS', 'IBADAN', 16);
     assert.equal(availBeforeUpgrade.paused, true);
-    assert.equal(availBeforeUpgrade.remainingLoads, 0);
+    assert.equal(availBeforeUpgrade.remainingTonnage, 10);
 
-    // Upgrading route to Level 2 raises dailyLoads from 2 to 4 and unpauses immediately!
+    // Upgrading route to Level 2 raises dailyTonnage to 500t and unpauses immediately!
     const upgRes = upgradeHubRoute(state, 'hub_lagos', 'IBADAN');
     assert.equal(upgRes.success, true, upgRes.message);
-    assert.equal(getDispatchEligibilityError(state, truck, makeIbadanJob(203), driver), null);
+    assert.equal(getDispatchEligibilityError(state, truck, makeIbadanJob(203, 16), driver), null);
 
     // Next simulation day resets daily usage cleanly
     state.simulationDay = 2;
     const availDay2 = getRouteAvailability(state, 'LAGOS', 'IBADAN', 16);
-    assert.equal(availDay2.jobsUsed, 0);
-    assert.equal(availDay2.remainingLoads, 4);
+    assert.equal(availDay2.tonnageUsed, 0);
+    assert.equal(availDay2.remainingTonnage, 500);
   });
 
   it('exempts corporate tenders, won auctions, and truck relocations from opened-route and quota locks', () => {
@@ -323,20 +326,21 @@ describe('Tiered Hub Reach, Openable Route Concessions & Daily Route Demand', ()
     assert.equal(promoLv2.canPromote, false);
     assert.equal(promoteHubTier(state, 'hub_innsbruck').success, false);
 
-    // Upgrade facility to Lv.3 and promote Tier 3 -> Tier 2
+    // Option B: Upgrading facility to Lv.3 automatically promotes Tier 3 -> Tier 2
     state.hubFacilities.hub_innsbruck.level = 3;
-    const resT2 = promoteHubTier(state, 'hub_innsbruck');
-    assert.equal(resT2.success, true, resT2.message);
-    assert.equal(resT2.newTier, 2);
-
     const reachT2 = getHubReachProfile(state, 'hub_innsbruck');
     assert.equal(reachT2.tier, 2);
     assert.ok(reachT2.maxRangeKm >= 1500);
-    // Same-region Tier 1 Rotterdam is now openable from promoted Tier 2 Innsbruck
+
+    // Same-region Tier 1 Rotterdam is now openable from auto-promoted Tier 2 Innsbruck
     const rotterdamCand = evaluateRouteCandidate(state, 'hub_innsbruck', 'ROTTERDAM');
     assert.equal(rotterdamCand.tierAllowed, true);
     assert.equal(rotterdamCand.canOpen, true);
-    assert.ok(state.ledger.some((l: any) => l.description.includes('Hub Tier Promotion')));
+
+    // Upgrading facility to Lv.5 automatically promotes Tier 2 -> Tier 1
+    state.hubFacilities.hub_innsbruck.level = 5;
+    assert.equal(getHubReachProfile(state, 'hub_innsbruck').tier, 1);
+    assert.equal(getHubTierPromotionInfo(state, 'hub_innsbruck').nextTier, null);
   });
 
   it('enables Island Ro-Ro Feeder Vessel routes for isolated islands without altering landmass reachability', () => {

@@ -107,7 +107,7 @@ export function renderPartsMarket(S: any, state: PartsMarketViewState): string {
 
           <div style="display:flex; align-items:center; gap:10px;">
             <div style="text-align:right;">
-              <div style="font-size:9px; color:var(--mu); font-family:var(--font-mono); text-transform:uppercase;">Operating Capital</div>
+              <div style="font-size:10.5px; color:var(--mu); font-family:var(--font-mono); text-transform:uppercase;">Operating Capital</div>
               <div style="font-size:15px; font-weight:900; color:var(--grn); font-family:var(--font-mono); font-variant-numeric:tabular-nums;">
                 ${fmt(S.money || 0)}
               </div>
@@ -123,7 +123,7 @@ export function renderPartsMarket(S: any, state: PartsMarketViewState): string {
       <div style="background:var(--s1); border:1px solid var(--line); border-radius:12px; padding:12px 14px;">
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
           <div>
-            <label for="parts-region-sel" style="display:block; font-size:9px; font-weight:800; color:var(--mu); text-transform:uppercase; margin-bottom:4px; font-family:var(--font-mono);">
+            <label for="parts-region-sel" style="display:block; font-size:10.5px; font-weight:800; color:var(--mu); text-transform:uppercase; margin-bottom:4px; font-family:var(--font-mono);">
               Operating Region
             </label>
             <select id="parts-region-sel" data-act="parts-select-region" style="width:100%; background:var(--bg); color:var(--tx); border:1px solid var(--line); border-radius:7px; padding:8px 10px; font-size:11px; font-weight:700;">
@@ -132,7 +132,7 @@ export function renderPartsMarket(S: any, state: PartsMarketViewState): string {
           </div>
 
           <div>
-            <label for="parts-hub-sel" style="display:block; font-size:9px; font-weight:800; color:var(--mu); text-transform:uppercase; margin-bottom:4px; font-family:var(--font-mono);">
+            <label for="parts-hub-sel" style="display:block; font-size:10.5px; font-weight:800; color:var(--mu); text-transform:uppercase; margin-bottom:4px; font-family:var(--font-mono);">
               Destination Hub Warehouse
             </label>
             <select id="parts-hub-sel" data-act="select-parts-hub" style="width:100%; background:var(--bg); color:var(--gold); border:1px solid ${selectedHub ? 'var(--gold)' : 'var(--line)'}; border-radius:7px; padding:8px 10px; font-size:11px; font-weight:800; font-family:var(--font-mono);">
@@ -161,7 +161,7 @@ export function renderPartsMarket(S: any, state: PartsMarketViewState): string {
             <span style="font-size:10px; color:var(--red); font-weight:700;">
               No terminal hub acquired in ${activeRegion}. Acquire a hub to stock spare parts there.
             </span>
-            <button type="button" class="btn gold" style="padding:5px 10px; font-size:9px; font-weight:800;" data-act="tab" data-id="network">
+            <button type="button" class="btn gold" style="padding:5px 10px; font-size:10.5px; font-weight:800;" data-act="tab" data-id="network">
               Acquire Hub &rarr;
             </button>
           </div>
@@ -237,7 +237,7 @@ export function renderPartsMarket(S: any, state: PartsMarketViewState): string {
               <article style="background:var(--s1); border:1px solid var(--line); border-radius:12px; overflow:hidden; display:flex; flex-direction:column; justify-content:space-between;">
                 <!-- Studio Product Visual Stage -->
                 <div style="background:linear-gradient(180deg, #0f172a 0%, #162238 100%); border-bottom:1px solid var(--line); padding:12px 14px 10px; position:relative;">
-                  <div style="display:flex; justify-content:space-between; align-items:center; font-size:9px; font-family:var(--font-mono); margin-bottom:4px;">
+                  <div style="display:flex; justify-content:space-between; align-items:center; font-size:10.5px; font-family:var(--font-mono); margin-bottom:4px;">
                     <span style="color:var(--mu); font-weight:700;">${item.sku}</span>
                     <span style="color:${stock > 0 ? 'var(--gold)' : 'var(--mu)'}; font-weight:800; font-variant-numeric:tabular-nums;">
                       ${stock} in rack
@@ -284,8 +284,8 @@ export function renderPartsMarket(S: any, state: PartsMarketViewState): string {
                         <button type="button" class="btn alt" style="width:28px; height:28px; padding:0; font-weight:900;" data-act="parts-qty-add" data-part="${item.key}" aria-label="Increase quantity">+</button>
                       </div>
                       <div style="display:flex; gap:4px;">
-                        <button type="button" class="btn ${qty === 1 ? 'gold' : 'alt'}" style="padding:4px 8px; font-size:9px; font-weight:800;" data-act="parts-qty-set" data-part="${item.key}" data-qty="1">1x</button>
-                        <button type="button" class="btn ${qty === 4 ? 'gold' : 'alt'}" style="padding:4px 8px; font-size:9px; font-weight:800;" data-act="parts-qty-set" data-part="${item.key}" data-qty="4">4x Bulk</button>
+                        <button type="button" class="btn ${qty === 1 ? 'gold' : 'alt'}" style="padding:4px 8px; font-size:10.5px; font-weight:800;" data-act="parts-qty-set" data-part="${item.key}" data-qty="1">1x</button>
+                        <button type="button" class="btn ${qty === 4 ? 'gold' : 'alt'}" style="padding:4px 8px; font-size:10.5px; font-weight:800;" data-act="parts-qty-set" data-part="${item.key}" data-qty="4">4x Bulk</button>
                       </div>
                     </div>
 

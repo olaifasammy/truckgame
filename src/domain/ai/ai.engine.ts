@@ -21,6 +21,8 @@ import { getCompanyProgression } from '../company/progression';
 import { isRegionUnlocked, REGIONAL_HUBS, REGION_AUTHORITIES } from '../logistics/network';
 import { LOCATIONS } from '../../data/world';
 import { TRUCK_MODELS, TRAILERS, TRAILER_PRICES } from '../trucks/trucks.data';
+import { isElectricTruckModel } from '../trucks/ev-charging';
+import { isHydrogenTruckModel, getHydrogenTankCapacityKg } from '../trucks/hydrogen';
 import { createTruck } from '../trucks/trucks.physics';
 import { ensureHubFacilities, getHubFacility, getHubFacilityForCity, isCityUnlockedHub, canStorePartsInHub } from '../hubs/hub-facility';
 import {
@@ -577,8 +579,13 @@ export function runAiFleetMaintenance(S: any): number {
     const avgHealth = healthValues.length > 0 ? (healthValues.reduce((a, b) => a + b, 0) / healthValues.length) : 100;
     const minCompHealth = healthValues.length > 0 ? Math.min(...healthValues) : 100;
 
-    // Top up AdBlue/Coolant/Oil if low
-    if ((truck.fluids?.adBlue ?? 100) < 40 || (truck.fluids?.coolant ?? 100) < 60) {
+    // Top up AdBlue/Coolant/Oil if low (EVs and Hydrogen FCEVs do not use AdBlue or diesel engine oil!)
+    const model = TRUCK_MODELS[truck.modelId];
+    const isZeroEmission = isElectricTruckModel(model) || isHydrogenTruckModel(model);
+    const needsAdBlue = !isZeroEmission && (truck.fluids?.adBlue ?? 100) < 40;
+    const needsCoolant = (truck.fluids?.coolant ?? 100) < 60;
+    const needsOil = !isZeroEmission && (truck.fluids?.oil ?? (model?.oilCapacity || 40)) < ((model?.oilCapacity || 40) * 0.35);
+    if (needsAdBlue || needsCoolant || needsOil) {
       VehicleMaintenance.serviceConsumables(S, truck.id);
     }
 

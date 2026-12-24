@@ -165,10 +165,10 @@ export function renderHubRoutesView(S: any, hub: any, params: HubRoutesViewParam
                     </div>
                     <div class="text-[11.5px] font-mono tabular-nums">
                       ${avail.paused ? `
-                        <span class="text-rose-400 font-bold">Route Daily Demand Exhausted (${avail.jobsUsed}/${avail.dailyLoads} loads) — Resets Day ${avail.resetDay}</span>
+                        <span class="text-rose-400 font-bold">Route Daily Tonnage Exhausted (${avail.tonnageUsed}/${avail.dailyTonnage} t) — Resets Day ${avail.resetDay}</span>
                       ` : `
                         <span class="text-emerald-400 font-bold">Active</span>
-                        <span class="text-slate-300"> · ${avail.remainingLoads}/${avail.dailyLoads} loads left today · ${avail.tonnageUsed}/${avail.dailyTonnage} t</span>
+                        <span class="text-slate-300"> · ${avail.remainingTonnage}/${avail.dailyTonnage} t left today</span>
                       `}
                     </div>
                   </div>
@@ -267,7 +267,7 @@ export function renderHubRoutesView(S: any, hub: any, params: HubRoutesViewParam
                     </div>
                     ${cand.canOpen ? `
                       <div class="text-[11.5px] text-emerald-400 font-mono tabular-nums">
-                        Level 1 Capacity: ${cand.isInterHub ? 3 : 2} loads/day · ${cand.isInterHub ? 120 : 80} t/day
+                        Level 1 Capacity: ${cand.isInterHub ? 350 : 250} t/day
                       </div>
                     ` : `
                       <div class="text-[11.5px] font-semibold ${!cand.tierAllowed || !cand.regionUnlocked ? 'text-rose-400' : 'text-amber-300'}">

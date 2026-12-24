@@ -217,7 +217,23 @@ describe('Electric Trucks & Hub EV Charging Stations', () => {
       assert.equal(truck.fluids.adBlue, 0, `${model.id} adBlue must stay 0 after trip`);
       assert.ok(truck.components.tires.health < 100, `${model.id} tires should still wear normally`);
     }
+  });
 
+  it('AI Fleet Maintenance does not repeatedly charge consumables service on electric trucks for adBlue=0', async () => {
+    const { runAiFleetMaintenance } = await import('../ai/ai.engine');
+    const tesla = createTruck(4, 'tesla_semi', 'Tesla Semi #4', 'LAGOS', 'curtain');
+    const S: any = {
+      money: 5000,
+      depots: ['hub_lagos'],
+      fleet: [tesla],
+      hubFacilities: { hub_lagos: { id: 'hub_lagos', level: 1, extraBerths: 0, fuelCapacity: 35000, fuelLiters: 10000, fuelAvgCost: 0.7, trailerYardCapacity: 4, trailers: ['curtain'], partsRackCapacity: 20, partsInventory: {}, evChargingLevel: 1, evChargerBays: 2 } },
+      aiState: { maintenanceAddonActive: true, maintenanceExpiresTimestamp: Date.now() + 86400000, logs: [] }
+    };
+    runAiFleetMaintenance(S);
+    assert.equal(S.money, 5000, 'EV with adBlue=0 and coolant=100 must NOT be charged for diesel consumables service');
+  });
+
+  it('EV serviceConsumables keeps oil/adBlue at 0 and rejects diesel refills', () => {
     const sampleEv = createTruck(99, 'merc_eactros_600', 'eActros-Maint', 'ROTTERDAM', 'curtain');
     const S: any = { money: 100_000, fleet: [sampleEv], ledger: [], notifications: [] };
     VehicleMaintenance.serviceConsumables(S, sampleEv.id);

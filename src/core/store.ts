@@ -77,8 +77,12 @@ export const DEF = () => ({
     telemetryLive: true,
     autoSave: true,
     distanceUnit: 'km',
-    floatingAiWidget: true
+    floatingAiWidget: true,
+    simTickSpeed: 1
   },
+  simulationDay: 1,
+  simClockMs: 0,
+  lastAccountingDayTimestamp: Date.now(),
   lastTick: Date.now(),
   lastSimTick: Date.now(),
   lastEconomyTick: Date.now()

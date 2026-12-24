@@ -32,12 +32,12 @@ export function renderAuctionCard(S: any, j: any) {
               <span style="font-weight:900; font-size:11px; color:var(--tx); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                 ${cargo?.name || 'High-Value Contract'}
               </span>
-              <span style="font-size:7px; background:rgba(13, 148, 136,0.15); border:1px solid var(--gold); color:var(--gold); padding:0 4px; border-radius:2px; font-weight:800; font-family:var(--font-mono);">
+              <span style="font-size:10.5px; background:rgba(13, 148, 136,0.15); border:1px solid var(--gold); color:var(--gold); padding:0 4px; border-radius:2px; font-weight:800; font-family:var(--font-mono);">
                 BID
               </span>
             </div>
             
-            <div style="font-size:9px; color:var(--mu); font-family:var(--font-mono); margin-top:1px;">
+            <div style="font-size:10.5px; color:var(--mu); font-family:var(--font-mono); margin-top:1px;">
               <span style="color:var(--gold); font-weight:700;">${locFrom?.name || auc.from || j.from}</span>
               <span>→</span>
               <span style="color:var(--tx); font-weight:700;">${locTo?.name || auc.to || j.to}</span>
@@ -53,16 +53,16 @@ export function renderAuctionCard(S: any, j: any) {
             <div style="font-size:13px; font-weight:900; color:${isWinning ? 'var(--grn)' : 'var(--gold)'}; font-family:var(--font-mono);" data-auc-bid="${auc.id}">
               ${fmt(auc.currentBid || 0)}
             </div>
-            <div style="font-size:8px; color:${timeLeft < 20000 ? '#ef4444' : 'var(--mu)'}; font-weight:800; font-family:var(--font-mono);">
+            <div style="font-size:10.5px; color:${timeLeft < 20000 ? '#ef4444' : 'var(--mu)'}; font-weight:800; font-family:var(--font-mono);">
               ⏱️ <span data-auction-eta="${auc.expiresAt}">${dur(timeLeft)}</span>
             </div>
           </div>
           ${isVip ? `
-            <button class="btn gold" style="padding:4px 10px; font-size:9px; font-weight:900; letter-spacing:0.5px; border-radius:4px; text-transform:uppercase;" data-act="open-auction" data-id="${auc.id}">
+            <button class="btn gold" style="padding:4px 10px; font-size:10.5px; font-weight:900; letter-spacing:0.5px; border-radius:4px; text-transform:uppercase;" data-act="open-auction" data-id="${auc.id}">
               BID →
             </button>
           ` : `
-            <button class="btn alt" style="padding:4px 8px; font-size:8px; font-weight:800; border-radius:4px; text-transform:uppercase; color:#ef4444; border-color:rgba(239,68,68,0.4);" data-act="locked-vip-bid" data-id="${auc.id}">
+            <button class="btn alt" style="padding:4px 8px; font-size:10.5px; font-weight:800; border-radius:4px; text-transform:uppercase; color:#ef4444; border-color:rgba(239,68,68,0.4);" data-act="locked-vip-bid" data-id="${auc.id}">
               🔒 VIP
             </button>
           `}

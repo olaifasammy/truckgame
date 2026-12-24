@@ -1,3 +1,5 @@
+import { playSfx, triggerHaptic } from './feedback';
+
 export const $ = (id: string): HTMLElement | null => document.getElementById(id);
 
 export const fmtCompactNum = (n: number): string => {
@@ -83,6 +85,10 @@ if (typeof document !== 'undefined') {
         const sel = document.getElementById('transfer-city-' + dataset.id) as HTMLSelectElement;
         if (sel) dataset.city = sel.value;
       }
+      if (act !== 'hub-h2-input' && act !== 'hub-fuel-input') {
+        playSfx('click');
+        triggerHaptic('light');
+      }
       fn(dataset);
     }
   });
@@ -132,6 +138,13 @@ export function toast(msg: string, type: 'info' | 'success' | 'err' = 'info') {
   
   t.textContent = msg;
   t.classList.add('s');
+  if (type === 'err') {
+    playSfx('alert');
+    triggerHaptic('heavy');
+  } else if (type === 'success') {
+    playSfx('success');
+    triggerHaptic('light');
+  }
   
   // Multiple toasts support (simple queue)
   const existing = document.querySelectorAll('.toast.s').length;

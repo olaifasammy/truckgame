@@ -11,6 +11,14 @@ import {
   getRegionElectricityRate,
   isElectricTruckModel
 } from '../trucks/ev-charging';
+import {
+  HUB_BASE_H2_CAPACITY_KG,
+  getHubHydrogenStorageCapacityKg,
+  getHubRetailHydrogenPrice,
+  getHubWholesaleHydrogenPrice,
+  getHydrogenTankCapacityKg,
+  isHydrogenTruckModel
+} from '../trucks/hydrogen';
 
 import { recordTransaction } from '../../core/ledger';
 import { getHubWholesaleFuelPrice, getRegionalRetailFuelPrice } from '../economy/fuel-market';
@@ -29,8 +37,11 @@ export interface HubFacility {
   evChargingLevel: number;  // 0 = None, 1 = 150kW DC, 2 = 350kW HPC, 3 = 1MW MCS
   evChargerBays: number;    // Number of active EV charging bays (0, 2, 3, 4)
   evTotalKwhDispensed?: number; // Cumulative kWh dispensed at this hub
-  workshopLevel?: number;   // Workshop bay level (defaults to 1)
-  promotedTier?: 1 | 2;     // Player-promoted economic tier (e.g. Tier 3 -> Tier 2 -> Tier 1)
+  h2CapacityKg?: number;        // Cryo/compressed H₂ storage capacity in kg (+1,000 kg per level)
+  h2StoredKg?: number;          // Current hydrogen stored in hub tank (kg)
+  h2AvgCost?: number;           // Weighted average purchase cost per kg H₂
+  workshopLevel?: number;       // Workshop bay level (defaults to 1)
+  promotedTier?: 1 | 2;         // Player-promoted economic tier (e.g. Tier 3 -> Tier 2 -> Tier 1)
 }
 
 export interface PendingFuelOrder {
@@ -42,6 +53,7 @@ export interface PendingFuelOrder {
   wholesaleRate: number;
   orderedAt: number;
   deliverAt: number;
+  fuelKind?: 'diesel' | 'hydrogen';
 }
 
 const DEFAULT_FUEL_CAPACITY = 15000;
@@ -155,10 +167,23 @@ export function getHubFacility(S: any, hubId: string): HubFacility {
       partsInventory: {},
       evChargingLevel: 0,
       evChargerBays: 0,
-      evTotalKwhDispensed: 0
+      evTotalKwhDispensed: 0,
+      h2CapacityKg: HUB_BASE_H2_CAPACITY_KG,
+      h2StoredKg: 0,
+      h2AvgCost: getHubWholesaleHydrogenPrice(hubId, S)
     };
   }
-  return S.hubFacilities[hubId];
+  const fac = S.hubFacilities[hubId];
+  if (typeof fac.h2CapacityKg !== 'number' || fac.h2CapacityKg <= 0) {
+    fac.h2CapacityKg = getHubHydrogenStorageCapacityKg(fac);
+  }
+  if (typeof fac.h2StoredKg !== 'number' || !Number.isFinite(fac.h2StoredKg)) {
+    fac.h2StoredKg = 0;
+  }
+  if (typeof fac.h2AvgCost !== 'number' || !Number.isFinite(fac.h2AvgCost)) {
+    fac.h2AvgCost = getHubWholesaleHydrogenPrice(hubId, S);
+  }
+  return fac;
 }
 
 export function getHubEvChargerTier(facility: Pick<HubFacility, 'evChargingLevel'> | null | undefined): EvChargerTier {
@@ -435,8 +460,8 @@ export function orderHubWholesaleFuel(S: any, hubId: string, liters: number): bo
   const currentL = facility.fuelLiters || 0;
   const maxL = facility.fuelCapacity || DEFAULT_FUEL_CAPACITY;
   
-  // Calculate existing in-transit pending fuel for this hub
-  const pendingOrders = getPendingFuelOrdersForHub(S, hubId);
+  // Calculate existing in-transit pending diesel fuel for this hub (exclude hydrogen orders)
+  const pendingOrders = getPendingFuelOrdersForHub(S, hubId).filter(o => o.fuelKind !== 'hydrogen');
   const pendingLiters = pendingOrders.reduce((sum, o) => sum + o.liters, 0);
 
   const room = Math.max(0, maxL - (currentL + pendingLiters));
@@ -485,6 +510,62 @@ export function orderHubWholesaleFuel(S: any, hubId: string, liters: number): bo
 }
 
 /**
+ * Dispatches a wholesale Hydrogen Tube Trailer order (measured in kg H₂).
+ */
+export function orderHubWholesaleHydrogen(S: any, hubId: string, kg: number): boolean {
+  const hub = REGIONAL_HUBS.find(h => h.id === hubId);
+  if (!hub) return false;
+  const facility = getHubFacility(S, hubId);
+
+  const currentKg = Number(facility.h2StoredKg) || 0;
+  const maxKg = getHubHydrogenStorageCapacityKg(facility);
+  const pendingKg = getPendingFuelOrdersForHub(S, hubId)
+    .filter(o => o.fuelKind === 'hydrogen')
+    .reduce((sum, o) => sum + o.liters, 0);
+
+  const room = Math.max(0, maxKg - (currentKg + pendingKg));
+  const toOrder = Math.min(room, Math.max(25, Math.round(kg)));
+
+  if (toOrder <= 0) {
+    toast(`Hub H₂ tank capacity limit reached (${maxKg.toLocaleString()} kg max incl. in-transit deliveries)!`, 'info');
+    return false;
+  }
+
+  const wholesaleRate = getHubWholesaleHydrogenPrice(hubId, S);
+  const cost = Math.round(toOrder * wholesaleRate);
+  if (S.money < cost) {
+    toast(`Insufficient funds. Need $${cost.toLocaleString()} for ${toOrder.toLocaleString()} kg H₂ at $${wholesaleRate.toFixed(2)}/kg.`, 'err');
+    return false;
+  }
+
+  recordTransaction(S, 'expense_fuel', -cost, `H₂ Tube Trailer Order: ${toOrder.toLocaleString()} kg for ${hub.name}`);
+  const transitMs = Math.max(45000, Math.min(180000, Math.round(toOrder * 180)));
+  const deliverAt = Date.now() + transitMs;
+
+  if (!S.pendingFuelOrders) S.pendingFuelOrders = [];
+  S.pendingFuelOrders.push({
+    id: `h2_ord_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+    hubId,
+    hubName: hub.name,
+    liters: toOrder,
+    cost,
+    wholesaleRate,
+    orderedAt: Date.now(),
+    deliverAt,
+    fuelKind: 'hydrogen'
+  });
+
+  const etaSec = Math.round(transitMs / 1000);
+  pushNote(S, `🧪 H₂ Tube Trailer Dispatched: ${toOrder.toLocaleString()} kg H₂ ordered for ${hub.name} at $${wholesaleRate.toFixed(2)}/kg (-$${cost.toLocaleString()}). ETA: ${etaSec}s.`, {
+    title: 'H₂ TRAILER DISPATCHED',
+    type: 'ops',
+    priority: 1
+  });
+  toast(`H₂ Tube Trailer Dispatched! ${toOrder.toLocaleString()} kg arriving in ~${etaSec}s (-$${cost.toLocaleString()})`, 'success');
+  return true;
+}
+
+/**
  * Returns all active in-transit fuel orders for a specific hub.
  */
 export function getPendingFuelOrdersForHub(S: any, hubId: string): PendingFuelOrder[] {
@@ -519,6 +600,22 @@ export function processPendingFuelDeliveries(S: any, now: number): void {
       };
     }
     const facility = S.hubFacilities[order.hubId];
+    if (order.fuelKind === 'hydrogen') {
+      const prevKg = Number(facility.h2StoredKg) || 0;
+      const prevH2Cost = Number(facility.h2AvgCost) || order.wholesaleRate;
+      const capKg = getHubHydrogenStorageCapacityKg(facility);
+      facility.h2CapacityKg = capKg;
+      facility.h2StoredKg = Math.min(capKg, prevKg + order.liters);
+      facility.h2AvgCost = parseFloat(((prevKg * prevH2Cost + order.cost) / (facility.h2StoredKg || 1)).toFixed(2));
+
+      pushNote(S, `🧪 H₂ Tube Trailer Delivered: ${order.liters.toLocaleString()} kg H₂ pumped into ${order.hubName} cryo tank at $${order.wholesaleRate.toFixed(2)}/kg.`, {
+        title: 'H₂ TRAILER DELIVERED',
+        type: 'ops',
+        priority: 1
+      });
+      toast(`🧪 H₂ Delivery Arrived at ${order.hubName}! +${order.liters.toLocaleString()} kg stored.`, 'success');
+      continue;
+    }
     const prevLiters = facility.fuelLiters || 0;
     const prevCost = facility.fuelAvgCost || order.wholesaleRate;
     
@@ -559,8 +656,10 @@ export function bulkRefuelHubFleet(S: any, hubId: string): { refueledCount: numb
 
   let totalLitersNeeded = 0;
   let totalKwhNeeded = 0;
+  let totalH2KgNeeded = 0;
   const dieselNeeds: { truck: any; needed: number }[] = [];
   const evNeeds: { truck: any; neededKwh: number; capKwh: number }[] = [];
+  const h2Needs: { truck: any; neededKg: number; capKg: number }[] = [];
 
   for (const t of parkedTrucks) {
     const model = TRUCK_MODELS[t.modelId] || { tankSize: 800 };
@@ -572,6 +671,14 @@ export function bulkRefuelHubFleet(S: any, hubId: string): { refueledCount: numb
         totalKwhNeeded += neededKwh;
         evNeeds.push({ truck: t, neededKwh, capKwh });
       }
+    } else if (isHydrogenTruckModel(model)) {
+      const capKg = getHydrogenTankCapacityKg(model);
+      const curKg = t.fluids?.fuel ?? capKg;
+      const neededKg = Math.max(0, capKg - curKg);
+      if (neededKg > 0) {
+        totalH2KgNeeded += neededKg;
+        h2Needs.push({ truck: t, neededKg, capKg });
+      }
     } else {
       const curFuel = t.fluids?.fuel ?? model.tankSize;
       const needed = Math.max(0, model.tankSize - curFuel);
@@ -582,7 +689,7 @@ export function bulkRefuelHubFleet(S: any, hubId: string): { refueledCount: numb
     }
   }
 
-  if (totalLitersNeeded <= 0 && totalKwhNeeded <= 0) {
+  if (totalLitersNeeded <= 0 && totalKwhNeeded <= 0 && totalH2KgNeeded <= 0) {
     toast(`All ${parkedTrucks.length} tractors parked at ${hub.name} are already at 100% fuel/charge!`, 'info');
     return { refueledCount: 0, litersUsed: 0, cost: 0 };
   }
@@ -643,9 +750,39 @@ export function bulkRefuelHubFleet(S: any, hubId: string): { refueledCount: numb
     }
   }
 
+  let fromH2TankKg = 0;
+  let remainingH2Kg = totalH2KgNeeded;
+  if (totalH2KgNeeded > 0) {
+    const availH2 = Math.max(0, Number(facility.h2StoredKg) || 0);
+    if (availH2 > 0) {
+      fromH2TankKg = Math.min(availH2, totalH2KgNeeded);
+      facility.h2StoredKg = Math.max(0, availH2 - fromH2TankKg);
+      remainingH2Kg -= fromH2TankKg;
+    }
+    const retailH2 = getHubRetailHydrogenPrice(hubId, S);
+    const h2CashCost = remainingH2Kg > 0 ? Math.round(remainingH2Kg * retailH2) : 0;
+    if (h2CashCost > 0 && S.money < h2CashCost) {
+      facility.h2StoredKg = (facility.h2StoredKg || 0) + fromH2TankKg;
+      toast(`Insufficient cash for commercial H₂ top-off (${Math.round(remainingH2Kg)} kg @ $${retailH2.toFixed(2)}/kg = $${h2CashCost}).`, 'err');
+    } else {
+      if (h2CashCost > 0) {
+        recordTransaction(S, 'expense_fuel', -h2CashCost, `Fleet H₂ Refuel (${hub.name}: ${Math.round(remainingH2Kg)} kg commercial)`);
+        totalCashPaid += h2CashCost;
+      }
+      for (const item of h2Needs) {
+        if (!item.truck.fluids) item.truck.fluids = { fuel: item.capKg };
+        item.truck.fluids.fuel = item.capKg;
+        servicedCount++;
+      }
+    }
+  }
+
   const parts: string[] = [];
   if (dieselNeeds.length > 0) {
     parts.push(`${dieselNeeds.length} diesel (${Math.round(fromTank)}L tank${remainingDiesel > 0 ? `, ${Math.round(remainingDiesel)}L pump` : ''})`);
+  }
+  if (h2Needs.length > 0) {
+    parts.push(`${h2Needs.length} H₂ (${Math.round(fromH2TankKg)} kg tank${remainingH2Kg > 0 ? `, ${Math.round(remainingH2Kg)} kg station` : ''})`);
   }
   if (evNeeds.length > 0 && !evBlockedNoCharger) {
     parts.push(`${evNeeds.length} EV (+${Math.round(totalKwhNeeded)} kWh)`);

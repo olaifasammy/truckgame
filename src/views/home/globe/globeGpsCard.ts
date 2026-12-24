@@ -77,7 +77,7 @@ export function getGpsStateMeta(
       return {
         label: 'BORDER HOLD',
         color: '#f97316',
-        shortNote: 'Detained at customs frontier (Missing Border Pass)',
+        shortNote: 'Detained at customs — Buy Border Pass in Transport Ministry → Customs',
       };
     default:
       return {
@@ -127,7 +127,7 @@ export function renderGlobeGpsCard(S: any, truckId: number, overlapTruckIds: num
   const overlapBarHtml = hasOverlap
     ? `
       <div style="display:flex; align-items:center; gap:6px; padding:6px 10px; background:rgba(15,23,42,0.92); border-bottom:1px solid rgba(56,189,248,0.22);">
-        <span style="font-size:9px; font-weight:800; color:#38bdf8; font-family:var(--font-mono); white-space:nowrap; flex-shrink:0;">
+        <span style="font-size:10.5px; font-weight:800; color:#38bdf8; font-family:var(--font-mono); white-space:nowrap; flex-shrink:0;">
           ${curIdx + 1}/${validOverlap.length}
         </span>
         <div style="display:flex; align-items:center; gap:4px; overflow-x:auto; flex:1; min-width:0; scrollbar-width:none;">
@@ -146,7 +146,7 @@ export function renderGlobeGpsCard(S: any, truckId: number, overlapTruckIds: num
                   type="button"
                   data-act="selectGlobeTruckFromCluster"
                   data-id="${oid}"
-                  style="display:inline-flex; align-items:center; gap:4px; padding:3px 7px; border-radius:6px; font-size:9.5px; font-weight:800; font-family:var(--font-mono); white-space:nowrap; flex-shrink:0; cursor:pointer; border:1px solid ${isCur ? '#38bdf8' : 'rgba(71,85,105,0.45)'}; background:${isCur ? 'rgba(56,189,248,0.22)' : 'rgba(30,41,59,0.75)'}; color:${isCur ? '#f8fafc' : '#cbd5e1'};"
+                  style="display:inline-flex; align-items:center; gap:4px; padding:3px 7px; border-radius:6px; font-size:10.5px; font-weight:800; font-family:var(--font-mono); white-space:nowrap; flex-shrink:0; cursor:pointer; border:1px solid ${isCur ? '#38bdf8' : 'rgba(71,85,105,0.45)'}; background:${isCur ? 'rgba(56,189,248,0.22)' : 'rgba(30,41,59,0.75)'}; color:${isCur ? '#f8fafc' : '#cbd5e1'};"
                 >
                   <span style="width:6px; height:6px; border-radius:50%; background:${oDotColor}; flex-shrink:0;"></span>
                   ${esc(oCode)}
@@ -218,16 +218,16 @@ export function renderGlobeGpsCard(S: any, truckId: number, overlapTruckIds: num
       <!-- 3-Column Live Telemetry Strip: ETA | SPEED | FUEL -->
       <div style="display:grid; grid-template-columns:1fr 1fr 1fr; border-top:1px solid rgba(30,41,59,0.9); border-bottom:1px solid rgba(30,41,59,0.9); background:rgba(12,21,38,0.85);">
         <div style="padding:7px 10px; border-right:1px solid rgba(30,41,59,0.85);">
-          <div style="font-size:9px; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.4px;">ETA</div>
+          <div style="font-size:10.5px; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.4px;">ETA</div>
           <div data-eta="${job.end || now}" style="font-size:13px; font-weight:900; color:#f8fafc; font-family:var(--font-mono); font-variant-numeric:tabular-nums; margin-top:1px;">${etaText}</div>
         </div>
         <div style="padding:7px 10px; border-right:1px solid rgba(30,41,59,0.85);">
-          <div style="font-size:9px; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.4px;">Speed</div>
+          <div style="font-size:10.5px; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.4px;">Speed</div>
           <div data-gps-speed="${truck.id}" style="font-size:13px; font-weight:900; color:#38bdf8; font-family:var(--font-mono); font-variant-numeric:tabular-nums; margin-top:1px;">${telem.speedKmh} km/h</div>
         </div>
         <div style="padding:7px 10px;">
           <div style="display:flex; align-items:center; justify-content:space-between; gap:4px;">
-            <span style="font-size:9px; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.4px;">${isEv ? 'Batt' : 'Fuel'}</span>
+            <span style="font-size:10.5px; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.4px;">${isEv ? 'Batt' : 'Fuel'}</span>
             <span data-gps-fuel="${truck.id}" style="font-size:11.5px; font-weight:900; color:${fuelColor}; font-family:var(--font-mono); font-variant-numeric:tabular-nums;">${fuelPct}%</span>
           </div>
           <div style="height:4px; width:100%; border-radius:999px; background:rgba(51,65,85,0.75); overflow:hidden; margin-top:5px;">

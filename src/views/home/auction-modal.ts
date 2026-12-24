@@ -68,7 +68,7 @@ export function renderModalOverlay(S: any) {
   }
 
   existing.style.cssText = `
-    position: fixed; inset: 0; background:rgba(10,45,70,0.45); backdrop-filter: blur(4px);
+    position: fixed; inset: 0; background:rgba(2,6,23,0.72); backdrop-filter: blur(4px);
     z-index: 2000; display: flex; align-items: center; justify-content: center; padding: 16px;
   `;
 
@@ -80,7 +80,7 @@ export function renderModalOverlay(S: any) {
       <button id="close-auc-modal" style="position:absolute; top:12px; right:14px; background:var(--s2); border:none; color:var(--mu); font-size:14px; cursor:pointer; width:28px; height:28px; border-radius:6px; display:grid; place-items:center; z-index:10;">✕</button>
       
       <!-- Spot Clearance & Daily Dispatch Telematics Pill -->
-      <div style="display:flex; justify-content:space-between; align-items:center; background:var(--bg); border:1px solid rgba(13, 148, 136,0.25); border-radius:6px; padding:6px 10px; margin-bottom:10px; font-size:9px; font-family:var(--font-mono);">
+      <div style="display:flex; justify-content:space-between; align-items:center; background:var(--bg); border:1px solid rgba(13, 148, 136,0.25); border-radius:6px; padding:6px 10px; margin-bottom:10px; font-size:10.5px; font-family:var(--font-mono);">
         <span style="color:var(--gold); font-weight:800;">★ FREIGHT BIDDING ROOM</span>
         <span style="color:${quota.isFree ? 'var(--grn)' : 'var(--gold)'};">
           Daily Dispatches: <b>${quota.freeRemaining}/5 Free</b> ${!quota.isFree ? '(Extra: 4 Coins)' : ''}
@@ -109,7 +109,7 @@ export function renderModalOverlay(S: any) {
 
       <!-- Live Auction Telematics Box -->
       <div style="background:var(--bg); border:1px solid ${isWinning ? 'var(--grn)' : 'var(--line)'}; border-radius:8px; padding:12px; text-align:center; margin-bottom:12px;">
-        <div style="font-size:9px; color:var(--mu); text-transform:uppercase; letter-spacing:1px; font-family:var(--font-mono);">
+        <div style="font-size:10.5px; color:var(--mu); text-transform:uppercase; letter-spacing:1px; font-family:var(--font-mono);">
           CURRENT WINNING LOWEST BID
         </div>
         <div style="font-size:28px; font-weight:900; color:${isWinning ? 'var(--grn)' : 'var(--gold)'}; font-family:var(--font-mono); margin:4px 0;" data-auc-bid="${auc.id}">
@@ -125,7 +125,7 @@ export function renderModalOverlay(S: any) {
 
       <!-- Financial Cost & Profit Telematics -->
       <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin-bottom:12px; font-size:10px; font-family:var(--font-mono);">
-        <div style="font-size:8px; font-weight:800; color:var(--gold); text-transform:uppercase; margin-bottom:6px;">
+        <div style="font-size:10.5px; font-weight:800; color:var(--gold); text-transform:uppercase; margin-bottom:6px;">
           OPERATIONAL MARGIN ANALYSIS
         </div>
         <div style="display:flex; justify-content:space-between; margin-bottom:2px; color:var(--mu);">
@@ -145,20 +145,20 @@ export function renderModalOverlay(S: any) {
       <!-- Smart Undercut Quick Bid Buttons -->
       <div style="margin-bottom:12px;">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-          <span style="font-size:9px; color:var(--mu); font-family:var(--font-mono); text-transform:uppercase;">
+          <span style="font-size:10.5px; color:var(--mu); font-family:var(--font-mono); text-transform:uppercase;">
             Smart Bid Undercut Options
           </span>
-          ${isWinning ? `<span style="font-size:8px; color:var(--grn); font-weight:800; font-family:var(--font-mono);">● LOWEST TENDER SECURED</span>` : ''}
+          ${isWinning ? `<span style="font-size:10.5px; color:var(--grn); font-weight:800; font-family:var(--font-mono);">● LOWEST TENDER SECURED</span>` : ''}
         </div>
         <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px;">
           <button id="bid-opt-1" class="btn alt" style="padding:8px 4px; font-size:10px; font-weight:800;" ${under1 >= auc.currentBid || isWinning ? 'disabled' : ''}>
-            -$150<br><span style="font-size:9px; color:var(--gold); font-family:var(--font-mono);">${fmt(under1)}</span>
+            -$150<br><span style="font-size:10.5px; color:var(--gold); font-family:var(--font-mono);">${fmt(under1)}</span>
           </button>
           <button id="bid-opt-2" class="btn alt" style="padding:8px 4px; font-size:10px; font-weight:800;" ${under2 >= auc.currentBid || isWinning ? 'disabled' : ''}>
-            -$350<br><span style="font-size:9px; color:var(--gold); font-family:var(--font-mono);">${fmt(under2)}</span>
+            -$350<br><span style="font-size:10.5px; color:var(--gold); font-family:var(--font-mono);">${fmt(under2)}</span>
           </button>
           <button id="bid-opt-3" class="btn alt" style="padding:8px 4px; font-size:10px; font-weight:800;" ${under3 >= auc.currentBid || isWinning ? 'disabled' : ''}>
-            -$750<br><span style="font-size:9px; color:var(--gold); font-family:var(--font-mono);">${fmt(under3)}</span>
+            -$750<br><span style="font-size:10.5px; color:var(--gold); font-family:var(--font-mono);">${fmt(under3)}</span>
           </button>
         </div>
       </div>
@@ -166,7 +166,7 @@ export function renderModalOverlay(S: any) {
       <!-- Custom Bid Input & Submit -->
       <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin-bottom:14px; display:flex; gap:8px; align-items:center;">
         <div style="flex:1;">
-          <div style="font-size:8px; color:var(--mu); text-transform:uppercase; font-family:var(--font-mono); margin-bottom:2px;">Custom Bid ($ USD)</div>
+          <div style="font-size:10.5px; color:var(--mu); text-transform:uppercase; font-family:var(--font-mono); margin-bottom:2px;">Custom Bid ($ USD)</div>
           <input id="custom-bid-input" type="number" value="${defaultBidVal}" min="1000" max="${auc.currentBid - 1}" 
             style="width:100%; background:var(--bg); border:1px solid var(--line); border-radius:4px; padding:6px 10px; color:var(--tx); font-family:var(--font-mono); font-size:13px; font-weight:800; outline:none;" />
         </div>

@@ -67,7 +67,7 @@ export function renderTrailerDepot(S: any, stateOrHubId: TrailerMarketViewState 
     <!-- Standalone Trailer Market Header -->
     <div style="background:var(--s1); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
       <div>
-        <div style="font-size:9px; font-weight:800; color:var(--gold); letter-spacing:1px; text-transform:uppercase;">
+        <div style="font-size:10.5px; font-weight:800; color:var(--gold); letter-spacing:1px; text-transform:uppercase;">
           COMMERCIAL TRAILER MARKET
         </div>
         <div style="font-size:16px; font-weight:900; color:var(--tx); margin-top:2px;">
@@ -75,7 +75,7 @@ export function renderTrailerDepot(S: any, stateOrHubId: TrailerMarketViewState 
         </div>
       </div>
       <div style="text-align:right;">
-        <div style="font-size:8px; color:var(--mu); text-transform:uppercase; font-family:var(--font-mono);">YARD INVENTORY</div>
+        <div style="font-size:10.5px; color:var(--mu); text-transform:uppercase; font-family:var(--font-mono);">YARD INVENTORY</div>
         <div style="font-size:12px; font-weight:900; color:var(--tx); font-family:var(--font-mono);">
           ${totalFleetTrailers} Staged${pendingTotal > 0 ? ` · <span style="color:var(--gold);">${pendingTotal} In Transit</span>` : ''}
         </div>
@@ -154,48 +154,48 @@ export function renderTrailerDepot(S: any, stateOrHubId: TrailerMarketViewState 
         const canAffordOne = (S.money || 0) >= t.price;
 
         return `
-          <div class="card" style="padding:14px; background:var(--s1); border:1px solid var(--line); border-radius:10px;">
-            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:8px;">
+          <div class="card" style="padding:14px; background:linear-gradient(160deg, rgba(19,26,42,0.98), rgba(11,17,32,0.98)); border:1px solid ${ownedInHub > 0 ? 'rgba(255,215,0,0.4)' : 'rgba(148,163,184,0.2)'}; border-radius:16px;">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:10px;">
               <div style="min-width:0;">
-                <div style="font-size:9px; color:var(--gold); font-weight:800; font-family:var(--font-mono);">
+                <div style="font-size:10.5px; color:#ffd700; font-weight:800; font-family:var(--font-mono); letter-spacing:0.5px;">
                   ${t.category}
                 </div>
-                <div style="font-size:14px; font-weight:900; color:var(--tx); margin-top:2px;">
+                <div style="font-size:15px; font-weight:900; color:#f8fafc; margin-top:2px;">
                   ${t.name}
                 </div>
-                <div style="font-size:10px; color:var(--mu); font-family:var(--font-mono); margin-top:2px;">
-                  Tare ${t.tare} · Max Payload ${t.payload}
+                <div style="font-size:10.5px; color:#94a3b8; font-family:var(--font-mono); margin-top:3px;">
+                  Tare ${t.tare} · Max Payload <b style="color:#e2e8f0;">${t.payload}</b>
                 </div>
               </div>
 
               <div style="text-align:right; flex-shrink:0;">
-                <div style="font-size:8px; color:var(--mu); font-family:var(--font-mono); text-transform:uppercase;">UNIT MSRP</div>
-                <div style="font-size:15px; font-weight:900; color:var(--grn); font-family:var(--font-mono);">
+                <div style="font-size:10px; color:#94a3b8; font-family:var(--font-mono); text-transform:uppercase;">UNIT MSRP</div>
+                <div style="font-size:15.5px; font-weight:900; color:#10b981; font-family:var(--font-mono);">
                   ${fmt(t.price)}
                 </div>
-                <div style="font-size:9px; color:${ownedInHub > 0 ? 'var(--gold)' : 'var(--mu)'}; font-family:var(--font-mono); margin-top:2px;">
+                <div style="font-size:10.5px; color:${ownedInHub > 0 ? '#ffd700' : '#94a3b8'}; font-family:var(--font-mono); margin-top:2px;">
                   ${targetHub ? targetHub.city : 'Hub'}: <b>${ownedInHub} staged</b>
                 </div>
               </div>
             </div>
 
-            <!-- Technical Commercial Trailer Blueprint Illustration -->
-            <div style="background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:8px 12px; margin-bottom:10px; display:flex; justify-content:center; align-items:center; min-height:62px;">
-              ${getTrailerSilhouetteSvg(t.type, 'var(--gold)')}
+            <!-- Dark-Navy Trailer Blueprint Stage -->
+            <div style="background:radial-gradient(circle at 50% 50%, rgba(255,215,0,0.08), #090f1d 85%); border:1px solid rgba(148,163,184,0.18); border-radius:10px; padding:10px 12px; margin-bottom:10px; display:flex; justify-content:center; align-items:center; min-height:68px;">
+              ${getTrailerSilhouetteSvg(t.type, '#ffd700')}
             </div>
 
-            <div style="font-size:10px; color:var(--mu); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:7px 10px; margin-bottom:10px; font-family:var(--font-mono);">
-              <span style="color:var(--tx); font-weight:700;">SUITABLE FOR:</span> ${t.suitable}
+            <div style="font-size:10.5px; color:#cbd5e1; background:rgba(255,255,255,0.03); border:1px solid rgba(148,163,184,0.14); border-radius:8px; padding:8px 10px; margin-bottom:10px; font-family:var(--font-mono);">
+              <span style="color:#ffd700; font-weight:800;">SUITABLE FOR:</span> ${t.suitable}
             </div>
 
             <button
               type="button"
               class="btn ${canAffordOne ? 'gold' : 'alt'}"
-              style="width:100%; padding:9px 12px; font-size:10px; font-weight:900; letter-spacing:0.5px; text-transform:uppercase;"
+              style="width:100%; padding:10px 12px; min-height:40px; font-size:11px; font-weight:900; letter-spacing:0.4px; text-transform:uppercase; border-radius:10px;"
               data-act="inspect-trailer"
               data-trailer="${t.type}"
             >
-              SELECT DESTINATION &amp; QUANTITY (${fmt(t.price)} / UNIT) →
+              Select Hub &amp; Quantity (${fmt(t.price)}) →
             </button>
           </div>
         `;

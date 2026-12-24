@@ -2,6 +2,7 @@ import { set } from '../../core/store';
 import { action } from '../../core/ui';
 import { ic } from '../../core/icons';
 import { TRAIT_REGISTRY } from '../../domain/drivers/drivers.names';
+import { renderDriverPortraitSvg } from './portraitSvg';
 import { formatSkillSummary } from '../../domain/drivers/skillProfile';
 import { DRIVER_CERTIFICATIONS } from '../../domain/drivers/certifications';
 import { skillUpgradeCost, transferFee } from './helpers';
@@ -84,10 +85,12 @@ export function renderEmployedCard(d: any, S: any, isExpanded: boolean): string 
         class="p-3.5 flex items-center justify-between gap-3 cursor-pointer active:bg-slate-800/40 transition-colors"
       >
         <div class="flex items-center gap-3 min-w-0 flex-1">
-          <!-- Monogram Avatar + Status Indicator -->
-          <div class="relative w-11 h-11 rounded-xl border ${statusMeta.ringCls} grid place-items-center shrink-0 font-extrabold text-[13.5px] tracking-tight">
-            <span>${initials}</span>
-            <span title="${statusMeta.label}" class="absolute -bottom-1 -right-1 w-[18px] h-[18px] rounded-full bg-[#0d1424] border border-slate-700 grid place-items-center ${statusMeta.textCls} text-[9.5px]">
+          <!-- Driver Portrait Avatar + Status Indicator -->
+          <div class="relative w-12 h-12 rounded-xl border ${statusMeta.ringCls} shrink-0 overflow-visible">
+            <div class="w-full h-full rounded-xl overflow-hidden">
+              ${renderDriverPortraitSvg(d.name, '#ffd700')}
+            </div>
+            <span title="${statusMeta.label}" class="absolute -bottom-1 -right-1 w-[18px] h-[18px] rounded-full bg-[#0d1424] border border-slate-700 grid place-items-center ${statusMeta.textCls} text-[10px]">
               ${statusMeta.icon}
             </span>
           </div>

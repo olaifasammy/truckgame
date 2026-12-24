@@ -63,11 +63,11 @@ export const DispatchExecution = {
 
     if (!j) return { success: false, reason: 'Job not found' };
 
-    // VIP Eligibility Check
+    // VIP Eligibility Check (hub board freight is always open; only explicit VIP-gated global contracts require Tier 3+)
     const prog = getCompanyProgression(S);
-    const isEligible = j.isAuctionWon || !j.vip || prog.tier >= 3;
+    const isEligible = j.isAuctionWon || !!foundInHubId || !j.vip || prog.tier >= 3;
     if (!isEligible) {
-      const err = `VIP Exclusive Contract: Requires VIP Rank (Tier 3+). Current: ${prog.title}`;
+      const err = `VIP Exclusive Contract: Requires VIP Rank 1 (Tier 3+, 3,500 XP). Current: ${prog.title} (${(prog.xp || 0).toLocaleString()} XP)`;
       if (!silent) toast(err, 'err');
       return { success: false, reason: err };
     }
@@ -217,9 +217,16 @@ export const DispatchExecution = {
 
     // Boots the stage machine: deadhead -> loading -> driving -> unloading, with live fuel/ETA.
     // (Fuel was topped up above, so the tank snapshot taken here is the real departure level.)
+    const simTickSpeed = Math.min(5, Math.max(0.5, Number(S?.settings?.simTickSpeed) || 1));
+    const starterScale = (S.loads || 0) < 2 ? 6 : 1;
+    (activeEntry as any).runtimeScale = Math.max(0.5, ((activeEntry as any).timeScale ?? starterScale) * simTickSpeed);
     initJourney(activeEntry, t, now);
 
     S.active.push(activeEntry);
+
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      window.dispatchEvent(new CustomEvent('nexhaul:sfx', { detail: 'dispatch' }));
+    }
     
     t.status = 'busy';
     pushNote(S, `Consignment Dispatched: ${cargo?.name || 'Cargo'} · ${j.from} → ${j.to}${quotaNote}`, { title: 'DISPATCH CONFIRMATION', type: 'ops' });
@@ -804,7 +811,20 @@ export const DispatchExecution = {
     const podBonus = parseFloat((0.05 + (a.km / 1000) * 0.05).toFixed(2));
     S.coins = (S.coins || 0) + podBonus;
 
-    addCompanyXp(S, 25 + Math.round(a.km * 0.02), `Delivery: ${cargo?.name || 'Freight'}`);
+    const xpEarned = 25 + Math.round(a.km * 0.02);
+    addCompanyXp(S, xpEarned, `Delivery: ${cargo?.name || 'Freight'}`);
+
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      window.dispatchEvent(new CustomEvent('nexhaul:celebration', {
+        detail: {
+          title: 'DELIVERY COMPLETE',
+          subtitle: `${a.from} → ${a.to}`,
+          amountLabel: `+$${Math.round(finalPay).toLocaleString()}`,
+          metaChips: [`+${xpEarned} XP`, `+${podBonus} FLB`, `${Math.round(a.km)} km`],
+          accent: 'gold'
+        }
+      }));
+    }
 
     // Reclaim expired leased tractor once final delivery completes
     if (t && Array.isArray(S.leases)) {

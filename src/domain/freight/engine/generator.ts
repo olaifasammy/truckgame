@@ -24,6 +24,9 @@ const INSURANCE_POLICIES: any = {
   cargo: { dailyCost: 310 }
 };
 
+export const HUB_JOB_REFRESH_INTERVAL_MS = 10 * 60 * 1000;
+export const HUB_JOB_REFRESH_FEE = 300;
+
 export class FreightEngine {
   /**
    * Generates a realistic freight job or auction with authentic route physics.
@@ -593,15 +596,19 @@ export class FreightEngine {
     return limit;
   }
 
-  static replenishHub(S: any, hubId: string, count = 6) {
+  static replenishHub(S: any, hubId: string, count = 6, resetTimer = false) {
     if (!S.hubJobs) S.hubJobs = {};
     if (!S.hubJobs[hubId]) S.hubJobs[hubId] = [];
+    if (!S.hubJobsNextRefreshAt) S.hubJobsNextRefreshAt = {};
+    const now = Date.now();
+    if (resetTimer || !S.hubJobsNextRefreshAt[hubId]) {
+      S.hubJobsNextRefreshAt[hubId] = now + HUB_JOB_REFRESH_INTERVAL_MS;
+    }
     
     const hub = REGIONAL_HUBS.find(h => h.id === hubId);
     if (!hub) return;
 
     // Filter out expired jobs from this hub
-    const now = Date.now();
     S.hubJobs[hubId] = S.hubJobs[hubId].filter((j: any) => !j.deadline || j.deadline > now);
 
     // Enforce per-hub limit (e.g., 10 regular jobs per hub to prevent "heat")
@@ -620,6 +627,18 @@ export class FreightEngine {
         S.hubJobs[hubId].push(newJob);
       }
     }
+
+    // Ensure at least 1 urgent Flash Contract (1.6x payout, 5-min expiry) for a thrilling short-session hook
+    const hasActiveFlash = S.hubJobs[hubId].some((j: any) => j.isFlash && j.deadline > now);
+    if (!hasActiveFlash && S.hubJobs[hubId].length > 0) {
+      const pick = S.hubJobs[hubId][0];
+      if (!pick.isAuctionWon && !pick.tenderId) {
+        pick.isFlash = true;
+        pick.pay = Math.round((pick.pay || 0) * 1.6);
+        pick.deadline = now + 5 * 60 * 1000;
+        pick.kind = 'Flash';
+      }
+    }
   }
 
   static replenish(S: any, count = 6) {
@@ -627,9 +646,17 @@ export class FreightEngine {
     if (!S.auctions) S.auctions = [];
     if (!S.hubJobs) S.hubJobs = {};
 
-    // Replenish each owned hub
+    // Refresh each owned hub on the 10-minute cycle (or top up if empty)
+    if (!S.hubJobsNextRefreshAt) S.hubJobsNextRefreshAt = {};
+    const nowTs = Date.now();
     (S.depots || []).forEach((hubId: string) => {
-      this.replenishHub(S, hubId, 2); // Slow replenish for all hubs
+      const nextAt = S.hubJobsNextRefreshAt[hubId] || 0;
+      if (nextAt <= nowTs) {
+        S.hubJobs[hubId] = [];
+        this.replenishHub(S, hubId, 6, true);
+      } else if (!S.hubJobs[hubId] || S.hubJobs[hubId].length === 0) {
+        this.replenishHub(S, hubId, 4, false);
+      }
     });
 
     // STRICTOR LIMIT ENFORCEMENT: Section 2.1 & 6.4 compliance

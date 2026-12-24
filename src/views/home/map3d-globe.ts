@@ -623,6 +623,17 @@ export function createGlobeController(): GlobeController {
         needsRender = true;
       }
 
+      if (activeTracks.length > 0) {
+        const ringPulse = 1.0 + 0.14 * Math.sin(nowMs * 0.006);
+        for (let i = 0; i < activeTracks.length; i++) {
+          const tr = activeTracks[i];
+          if (tr.selectRing && tr.selectRing.visible) {
+            tr.selectRing.scale.setScalar(ringPulse);
+            needsRender = true;
+          }
+        }
+      }
+
       if (needsRender) {
         renderer.render(scene, camera);
         needsRender = false;

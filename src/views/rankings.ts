@@ -56,7 +56,7 @@ export default {
               </div>
               <div style="text-align: right;">
                 <div style="font-size: 12px; font-weight: 800; color: var(--accent);">${c.rep.toLocaleString()}</div>
-                <div style="font-size: 8px; color: var(--mu); font-weight: 700; text-transform: uppercase;">REP</div>
+                <div style="font-size:10.5px; color: var(--mu); font-weight: 700; text-transform: uppercase;">REP</div>
               </div>
             </div>
           `;
@@ -72,7 +72,7 @@ export default {
             </div>
             <div style="text-align: right;">
               <div style="font-size: 12px; font-weight: 800; color: var(--accent);">${playersRep.toLocaleString()}</div>
-              <div style="font-size: 8px; color: var(--mu); font-weight: 700; text-transform: uppercase;">REP</div>
+              <div style="font-size:10.5px; color: var(--mu); font-weight: 700; text-transform: uppercase;">REP</div>
             </div>
           </div>
         ` : ''}

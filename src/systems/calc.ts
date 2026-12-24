@@ -1,5 +1,6 @@
 import { TRUCK_MODELS } from '../domain/trucks/trucks.data';
 import { getEvBatteryCapacityKwh, isElectricTruckModel } from '../domain/trucks/ev-charging';
+import { getHydrogenTankCapacityKg, isHydrogenTruckModel } from '../domain/trucks/hydrogen';
 import { calculatePerformance, calculateUsage, applyTripWear, EnvironmentalConditions, fuelCostForTrip } from '../domain/trucks/trucks.physics';
 import { CITIES, LOCATIONS } from '../data/world';
 import { pushNote } from './notify';
@@ -150,7 +151,8 @@ export function applyWear(t: any, km: number, payload = 0, env?: EnvironmentalCo
 export function syncUsage(t: any, km: number, metrics: any, env?: EnvironmentalConditions, S?: any) {
   const model = TRUCK_MODELS[t.modelId];
   const isEv = isElectricTruckModel(model);
-  const tankCap = isEv ? getEvBatteryCapacityKwh(model) : (model?.tankSize || 800);
+  const isH2 = isHydrogenTruckModel(model);
+  const tankCap = isEv ? getEvBatteryCapacityKwh(model) : isH2 ? getHydrogenTankCapacityKg(model) : (model?.tankSize || 800);
   const usage = calculateUsage(t, km, metrics);
   const startFuel = t.fluids?.fuel !== undefined ? t.fluids.fuel : tankCap;
 
@@ -164,6 +166,15 @@ export function syncUsage(t: any, km: number, metrics: any, env?: EnvironmentalC
         pushNote(S, `⚡ ${t.name} ran low on battery en-route and used mobile MCS rescue charging (+${emergencyKwh} kWh @ $${mobileRate}/kWh = -$${mobileCost.toLocaleString()}).`, { title: 'ROADSIDE EV CHARGE', type: 'ops', priority: 1 });
       }
       t.fluids.fuel = Math.max(80, Math.min(tankCap, tankCap - Math.round(usage.fuelUsed % tankCap)));
+    } else if (isH2) {
+      const emergencyKg = Math.ceil(usage.fuelUsed - startFuel);
+      const mobileH2Rate = 11.50;
+      const mobileCost = Math.round(emergencyKg * mobileH2Rate);
+      if (S) {
+        S.money = Math.max(0, (S.money || 0) - mobileCost);
+        pushNote(S, `🧪 ${t.name} ran low on H₂ en-route and used mobile hydrogen delivery (+${emergencyKg} kg @ $${mobileH2Rate.toFixed(2)}/kg = -$${mobileCost.toLocaleString()}).`, { title: 'ROADSIDE H₂ REFUEL', type: 'ops', priority: 1 });
+      }
+      t.fluids.fuel = Math.max(12, Math.min(tankCap, tankCap - Math.round(usage.fuelUsed % tankCap)));
     } else {
       const roadsideLiters = Math.ceil(usage.fuelUsed - startFuel);
       const roadsideRate = 1.65;

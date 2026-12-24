@@ -14,6 +14,7 @@ import {
   upgradeHubRoute
 } from '../domain/hubs/routes';
 import { replenishHub } from '../systems/jobs';
+import { HUB_JOB_REFRESH_FEE } from '../domain/freight/engine/generator';
 import { closeTruckSelector } from './home/truck-selector';
 
 import { renderRegionsTab } from './network/regions';
@@ -234,13 +235,13 @@ action('promote-hub-tier', d => {
 action('refresh-hub-jobs', d => {
   const hubId = (d as any).id;
   set(S => {
-    const cost = 250;
+    const cost = HUB_JOB_REFRESH_FEE;
     if (S.money < cost) return toast(`Insufficient funds to refresh hub board. Need $${cost}`, 'err');
     S.money -= cost;
     if (!S.hubJobs) S.hubJobs = {};
     S.hubJobs[hubId] = [];
-    replenishHub(S, hubId, 6);
-    toast('Hub freight board refreshed ($250 fee paid)!', 'success');
+    replenishHub(S, hubId, 6, true);
+    toast(`Hub freight board refreshed ($${cost} fee paid)!`, 'success');
   });
 });
 

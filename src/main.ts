@@ -1,9 +1,10 @@
-console.log('Main: Script execution started');
+if (import.meta.env.DEV) console.log('Main: Script execution started');
 
 import './app.css'; // Consolidated Navy/Camel/Green theme
 
 import { load, get, set, subscribe, reset, DEF } from './core/store';
 import { $, toast } from './core/ui';
+import { setFeedbackEnabled } from './core/feedback';
 import { find } from './core/router';
 import welcomeView, { setWelcomeDismissHandler, setWelcomeOpenHandler, setWelcomeSettingsHandler } from './views/welcome';
 import './views/index';
@@ -18,6 +19,8 @@ import { fillPool, hireFee, transferFee, skillUpgradeCost } from './systems/driv
 
 import { syncProgressionAudit } from './domain/company/progression';
 import { renderAiFloatingWidget } from './components/AiFloatingWidget';
+import { renderRoadEventModal } from './components/RoadEventModal';
+import { renderTutorialCoach } from './components/TutorialCoach';
 import { pushNote } from './systems/notify';
 import { tripMs } from './systems/calc';
 import { processOfflineAiDispatch } from './domain/ai/ai.engine';
@@ -27,10 +30,10 @@ import { activeAuctionModalId, renderModalOverlay } from './views/home/auction-m
 import { isInboxModalOpen, closeInboxModal, renderInboxModal } from './views/notifications';
 import { resetMapUiSelection } from './views/home/map';
 
-console.log('Main: Imports completed');
+if (import.meta.env.DEV) console.log('Main: Imports completed');
 
 if (location.search.includes('reset')) {
-  console.log('Main: Resetting state...');
+  if (import.meta.env.DEV) console.log('Main: Resetting state...');
   reset();
   history.replaceState(null, '', location.pathname);
 }
@@ -38,7 +41,7 @@ if (location.search.includes('reset')) {
 let S: any;
 try {
   S = load();
-  console.log('Main: Store loaded', S);
+  if (import.meta.env.DEV) console.log('Main: Store loaded', S);
 } catch (e: any) {
   console.error('Main: Store load failed!', e);
   if (e instanceof SyntaxError) {
@@ -158,6 +161,8 @@ let lastRenderedTab = '';
 let lastViewHtml = '';
 let lastWidgetHtml = '';
 let lastInboxHtml = '';
+let lastRoadEventHtml = '';
+let lastTutorialHtml = '';
 let lastRenderTime = 0;
 let splashActive = true;
 let welcomeActive = true;
@@ -263,6 +268,7 @@ function renderApp(st: any) {
     if (navEl) { navEl.style.display = 'none'; nav.render(st); }
 
     const targetTab = st.tab || 'home';
+    setFeedbackEnabled(st.settings?.soundEnabled !== false);
     if (!historySeeded && typeof window !== 'undefined') {
       historySeeded = true;
       try {
@@ -324,6 +330,11 @@ function renderApp(st: any) {
             viewEl.innerHTML = newHtml;
           }
         } else {
+          if (lastRenderedTab !== targetTab) {
+            viewEl.classList.remove('view-enter');
+            void viewEl.offsetWidth;
+            viewEl.classList.add('view-enter');
+          }
           viewEl.innerHTML = newHtml;
         }
 
@@ -370,6 +381,32 @@ function renderApp(st: any) {
     if (nextInboxHtml !== lastInboxHtml) {
       inboxContainer.innerHTML = nextInboxHtml;
       lastInboxHtml = nextInboxHtml;
+    }
+
+    // Render or update interactive En-Route Road Event 2-choice modal across any screen
+    let roadEventContainer = document.getElementById('road-event-modal-root');
+    if (!roadEventContainer) {
+      roadEventContainer = document.createElement('div');
+      roadEventContainer.id = 'road-event-modal-root';
+      document.body.appendChild(roadEventContainer);
+    }
+    const nextRoadEventHtml = renderRoadEventModal(st);
+    if (nextRoadEventHtml !== lastRoadEventHtml) {
+      roadEventContainer.innerHTML = nextRoadEventHtml;
+      lastRoadEventHtml = nextRoadEventHtml;
+    }
+
+    // Render or update interactive First-Run Tutorial Coach across any screen
+    let tutorialContainer = document.getElementById('tutorial-coach-root');
+    if (!tutorialContainer) {
+      tutorialContainer = document.createElement('div');
+      tutorialContainer.id = 'tutorial-coach-root';
+      document.body.appendChild(tutorialContainer);
+    }
+    const nextTutorialHtml = renderTutorialCoach(st);
+    if (nextTutorialHtml !== lastTutorialHtml) {
+      tutorialContainer.innerHTML = nextTutorialHtml;
+      lastTutorialHtml = nextTutorialHtml;
     }
   } catch (e: any) {
     console.error('Main: Render crash', e);

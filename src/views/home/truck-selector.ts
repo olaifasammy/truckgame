@@ -259,7 +259,7 @@ export function renderSelectorOverlay(S: any) {
   }
 
   existing.style.cssText = `
-    position: fixed; inset: 0; background:rgba(10,45,70,0.45); backdrop-filter: blur(8px);
+    position: fixed; inset: 0; background:rgba(2,6,23,0.72); backdrop-filter: blur(8px);
     z-index: 1200; display: flex; flex-direction: column; align-items: center; justify-content: center;
     padding: 12px; box-sizing: border-box; overflow-y: auto;
   `;
@@ -277,7 +277,7 @@ export function renderSelectorOverlay(S: any) {
             <span style="font-size:10px; font-weight:900; color:var(--gold); font-family:var(--font-mono); margin-top:2px;">${job.weight}t</span>
           </div>
           <div style="min-width:0; flex:1; padding-right:24px;">
-            <div style="font-size:9px; color:var(--gold); font-weight:800; text-transform:uppercase; font-family:var(--font-mono); letter-spacing:0.8px; margin-bottom:2px;">
+            <div style="font-size:10.5px; color:var(--gold); font-weight:800; text-transform:uppercase; font-family:var(--font-mono); letter-spacing:0.8px; margin-bottom:2px;">
               DISPATCH TRACTOR SELECTION
             </div>
             <h3 style="margin:0 0 4px; font-size:16px; color:var(--tx); font-weight:900; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
@@ -296,7 +296,7 @@ export function renderSelectorOverlay(S: any) {
               ${cargo?.isHazmat ? ' · <span style="color:#ef4444; font-weight:800;">SHIPPER TANKER SUPPLIED</span>' : ''}
             </div>
             ${job.isRoundTrip ? `
-              <div style="margin-top:6px; padding:5px 8px; background:rgba(6,182,212,0.08); border-left:2px solid #06b6d4; font-size:9.5px; color:#a5f3fc; font-family:var(--font-mono); line-height:1.4;">
+              <div style="margin-top:6px; padding:5px 8px; background:rgba(6,182,212,0.08); border-left:2px solid #06b6d4; font-size:10.5px; color:#a5f3fc; font-family:var(--font-mono); line-height:1.4;">
                 🔄 <b>TURNAROUND ROUTE:</b> Outbound <b>${job.from} → ${job.to}</b> (${cargo?.name || 'Primary Cargo'}) & Inbound Return <b>${job.to} → ${job.from}</b> (${job.returnCargoName || 'Backhaul Freight'}). Tractor returns to <b>${job.from}</b> with +15% turnaround bonus!
               </div>
             ` : ''}
@@ -332,14 +332,14 @@ export function renderSelectorOverlay(S: any) {
             <div style="color:var(--tx); font-size:11px; font-weight:700; margin-bottom:3px;">
               ${missingLicense.name} (${missingLicense.code})
             </div>
-            <div style="color:var(--mu); font-size:9px; margin-bottom:8px; line-height:1.4;">
+            <div style="color:var(--mu); font-size:10.5px; margin-bottom:8px; line-height:1.4;">
               ${missingLicense.description}
             </div>
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-              <span style="color:var(--mu); font-size:9px;">
+              <span style="color:var(--mu); font-size:10.5px;">
                 ${S.money >= missingLicense.price ? '✓ Sufficient Company Treasury' : `Needs $${(missingLicense.price - S.money).toLocaleString()} more`}
               </span>
-              <button class="btn gold" style="padding:6px 14px; font-size:9px; font-weight:900;" data-act="quick-buy-license" data-license="${missingLicense.id}" ${S.money < missingLicense.price ? 'disabled style="opacity:0.5;"' : ''}>
+              <button class="btn gold" style="padding:6px 14px; font-size:10.5px; font-weight:900;" data-act="quick-buy-license" data-license="${missingLicense.id}" ${S.money < missingLicense.price ? 'disabled style="opacity:0.5;"' : ''}>
                 BUY AUTHORITY ($${missingLicense.price.toLocaleString()})
               </button>
             </div>
@@ -364,12 +364,12 @@ export function renderSelectorOverlay(S: any) {
             </div>
             <div style="display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap;">
               ${!routeAvail.opened && routeAvail.hubId ? `
-                <button class="btn gold" style="padding:6px 14px; font-size:9.5px; font-weight:900;" data-act="open-hub-route-manager" data-hub-id="${routeAvail.hubId}">
+                <button class="btn gold" style="padding:6px 14px; font-size:10.5px; font-weight:900;" data-act="open-hub-route-manager" data-hub-id="${routeAvail.hubId}">
                   OPEN ROUTE IN NETWORK
                 </button>
               ` : ''}
               ${routeAvail.paused && routeAvail.canUpgrade && routeAvail.hubId ? `
-                <button class="btn gold" style="padding:6px 14px; font-size:9.5px; font-weight:900;" data-act="selector-upgrade-route" data-hub-id="${routeAvail.hubId}" data-dest="${job.to}" ${(S.money || 0) < routeAvail.upgradeCost ? 'disabled style="opacity:0.45;"' : ''}>
+                <button class="btn gold" style="padding:6px 14px; font-size:10.5px; font-weight:900;" data-act="selector-upgrade-route" data-hub-id="${routeAvail.hubId}" data-dest="${job.to}" ${(S.money || 0) < routeAvail.upgradeCost ? 'disabled style="opacity:0.45;"' : ''}>
                   UPGRADE ROUTE ($${routeAvail.upgradeCost.toLocaleString()})
                 </button>
               ` : ''}
@@ -403,17 +403,17 @@ export function renderSelectorOverlay(S: any) {
                       <div style="font-weight:900; color:var(--tx); font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                         ${t.name} · <span style="font-size:10px; color:var(--mu); font-weight:600;">${model.brand} ${model.name}</span>
                       </div>
-                      <div style="font-size:9px; color:var(--gold); font-family:var(--font-mono); margin-top:2px; display:flex; align-items:center; gap:4px;">
+                      <div style="font-size:10.5px; color:var(--gold); font-family:var(--font-mono); margin-top:2px; display:flex; align-items:center; gap:4px;">
                         <span>${trailerEmoji}</span>
                         <span>HITCHED: <b>${trailerDesc.toUpperCase()}</b></span>
                       </div>
-                      <div style="font-size:9px; color:var(--mu); font-family:var(--font-mono); margin-top:1px;">
+                      <div style="font-size:10.5px; color:var(--mu); font-family:var(--font-mono); margin-top:1px;">
                         <span>Station: <b style="color:var(--gold);">${LOCATIONS[t.loc]?.name || t.loc}</b></span>
                         ${t.loc === job.from 
                           ? ' · <span style="color:var(--grn); font-weight:800; background:rgba(16,185,129,0.18); border:1px solid rgba(16,185,129,0.4); padding:1px 5px; border-radius:3px;">🔄 AT ORIGIN</span>' 
                           : ` · Deadhead: <b style="color:var(--gold);">${distKm(t.loc, job.from)} km</b>`}
                       </div>
-                      <div style="font-size:9px; color:var(--mu); font-family:var(--font-mono); margin-top:1px;">
+                      <div style="font-size:10.5px; color:var(--mu); font-family:var(--font-mono); margin-top:1px;">
                         Driver: <b style="color:var(--tx);">${drv ? drv.name : 'Unassigned'}</b> · ${isElectricTruckModel(TRUCK_MODELS[t.modelId]) ? `⚡ Battery: <b style="color:var(--blu);">${Math.round(t.fluids?.fuel || 0)} kWh</b>` : `Fuel: <b style="color:var(--grn);">${Math.round(t.fluids?.fuel || 0)}L</b>`}
                       </div>
                     </div>
@@ -461,13 +461,13 @@ export function renderSelectorOverlay(S: any) {
                   <div style="padding:9px 11px; border-radius:8px; border:1px solid rgba(239,68,68,0.28); background:var(--bg); display:flex; flex-direction:column; gap:4px;">
                     <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
                       <div style="font-weight:800; color:var(--tx); font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                        ${t.name} <span style="font-size:9.5px; color:var(--mu); font-weight:600;">(${model.brand} ${model.name})</span>
+                        ${t.name} <span style="font-size:10.5px; color:var(--mu); font-weight:600;">(${model.brand} ${model.name})</span>
                       </div>
-                      <span style="font-size:9px; color:var(--mu); font-family:var(--font-mono); flex-shrink:0;">
+                      <span style="font-size:10.5px; color:var(--mu); font-family:var(--font-mono); flex-shrink:0;">
                         ${trailerDesc}
                       </span>
                     </div>
-                    <div style="font-size:9.5px; color:#fca5a5; background:rgba(239,68,68,0.1); border-left:2px solid #ef4444; padding:4px 7px; border-radius:3px; font-family:var(--font-mono); line-height:1.35;">
+                    <div style="font-size:10.5px; color:#fca5a5; background:rgba(239,68,68,0.1); border-left:2px solid #ef4444; padding:4px 7px; border-radius:3px; font-family:var(--font-mono); line-height:1.35;">
                       ✕ ${reason}
                     </div>
                   </div>
@@ -480,7 +480,7 @@ export function renderSelectorOverlay(S: any) {
       </div>
 
       <!-- Footer (Inside modal-card) -->
-      <div style="padding:10px 16px; border-top:1px solid var(--line); text-align:center; font-size:9px; color:var(--mu); background:var(--bg); font-family:var(--font-mono); flex-shrink:0;">
+      <div style="padding:10px 16px; border-top:1px solid var(--line); text-align:center; font-size:10.5px; color:var(--mu); background:var(--bg); font-family:var(--font-mono); flex-shrink:0;">
         ${compatibleFleet.length} ready for dispatch · ${ineligibleAtHub.length} ineligible/unavailable at ${originName} Hub.
       </div>
 

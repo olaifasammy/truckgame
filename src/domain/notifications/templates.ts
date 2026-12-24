@@ -7,7 +7,18 @@ export function vehiclePurchaseTemplate(unitId: number | string, modelName: stri
   return {
     title: 'EQUIPMENT PURCHASE CONFIRMED',
     msg: `Acquired ${modelName} (Unit #${unitId}) for $${price.toLocaleString()}. In transit to ${destination} Dispatch Yard (Est. ${transitTimeMins} mins).`,
-    body: `Invoice & Delivery Specification:\n---\nAsset: ${modelName}\nUnit ID: #${unitId}\nPurchase Price: $${price.toLocaleString()}\nRegistration: Commercial Heavy Duty\nDelivery Destination: ${destination} Dispatch & Garage Yard\nTransit Status: Factory-to-Yard Transport En Route\nEstimated Delivery Time: ~${transitTimeMins} Minutes\n\nTrack delivery progress in Dispatch & Garage under ${destination}. Thank you for operating with NexHaul Fleet Solutions.`,
+    body: [
+      `INVOICE & DELIVERY SPECIFICATION`,
+      `Asset Model: ${modelName}`,
+      `Fleet Unit ID: #${unitId}`,
+      `Acquisition Price: $${price.toLocaleString()}`,
+      `Registration Class: Commercial Heavy Duty`,
+      `Destination Yard: ${destination} Dispatch & Garage`,
+      `Transit Status: Factory-to-Yard Transport En Route (~${transitTimeMins} mins)`,
+      ``,
+      `Track live arrival progress inside Dispatch & Garage -> ${destination}.`,
+      `Authorized by NexHaul Fleet Procurement Directorate`,
+    ].join('\n'),
     type: 'ops' as NotificationType,
     priority: 1 as 0 | 1 | 2
   };
@@ -15,11 +26,83 @@ export function vehiclePurchaseTemplate(unitId: number | string, modelName: stri
 
 export function vehicleDeliveryTemplate(unitId: number | string, modelName: string, location: string) {
   return {
-    title: 'EQUIPMENT ARRIVED',
-    msg: `Unit #${unitId} (${modelName}) has arrived at ${location} Dispatch Yard.`,
-    body: `Logistics Update:\n---\nUnit #${unitId} has completed its delivery transit.\nThe unit is now staged at ${location} Dispatch & Garage and is ready for immediate commercial assignment.\n\nCondition: 100% (New)\nFuel: 100%`,
+    title: 'EQUIPMENT ARRIVED & READY',
+    msg: `Unit #${unitId} (${modelName}) has arrived at ${location} Dispatch Yard and is ready for dispatch.`,
+    body: [
+      `YARD CHECK-IN TELEMETRY`,
+      `Unit ID: #${unitId} (${modelName})`,
+      `Stationed Terminal: ${location} Dispatch & Garage`,
+      `Mechanical Condition: 100% (Factory Fresh)`,
+      `Fuel / Energy Level: 100% (Full Tank / Charge)`,
+      `Compliance Status: Pending or Active DMV Tag Check`,
+      ``,
+      `Assign a qualified driver and trailer in Dispatch & Garage to begin revenue hauls.`,
+      `NexHaul Fleet Operations Division`,
+    ].join('\n'),
     type: 'ops' as NotificationType,
     priority: 1 as 0 | 1 | 2
+  };
+}
+
+export function tripCompletionTemplate(data: {
+  truckName: string;
+  from: string;
+  to: string;
+  cargoName: string;
+  km: number;
+  grossPay: number;
+  fuelCost: number;
+  driverWage: number;
+  tollCost: number;
+  netProfit: number;
+  xpEarned?: number;
+}) {
+  return {
+    title: `DELIVERY SETTLED: ${data.from} → ${data.to}`,
+    msg: `${data.truckName} delivered ${data.cargoName} (${data.km.toLocaleString()} km). Gross +$${data.grossPay.toLocaleString()} | Net ${data.netProfit >= 0 ? '+' : ''}$${data.netProfit.toLocaleString()}.`,
+    body: [
+      `BILL OF LADING & TRIP SETTLEMENT`,
+      `Unit: ${data.truckName}`,
+      `Corridor: ${data.from} → ${data.to} (${data.km.toLocaleString()} km)`,
+      `Cargo Manifest: ${data.cargoName}`,
+      ``,
+      `FINANCIAL BREAKDOWN`,
+      `- Gross Freight Revenue: +$${data.grossPay.toLocaleString()}`,
+      `- Fuel / Energy Spend: -$${data.fuelCost.toLocaleString()}`,
+      `- Driver Settlement Wage: -$${data.driverWage.toLocaleString()}`,
+      `- Highway Tolls & Tariffs: -$${data.tollCost.toLocaleString()}`,
+      `- Net Trip Contribution: ${data.netProfit >= 0 ? '+' : ''}$${data.netProfit.toLocaleString()}`,
+      data.xpEarned ? `- Corporate XP Earned: +${data.xpEarned.toLocaleString()} XP` : '',
+      ``,
+      `Automated Settlement · NexHaul Freight Clearinghouse`,
+    ].filter(Boolean).join('\n'),
+    type: 'ops' as NotificationType,
+    priority: 0 as 0 | 1 | 2
+  };
+}
+
+export function maintenanceAlertTemplate(data: {
+  truckName: string;
+  unitId: number | string;
+  healthPct: number;
+  location: string;
+  reason: string;
+}) {
+  return {
+    title: `MAINTENANCE REQUIRED: ${data.truckName}`,
+    msg: `Unit #${data.unitId} (${data.truckName}) at ${data.healthPct}% condition (${data.reason}). Service required at ${data.location}.`,
+    body: [
+      `DIAGNOSTIC WORKSHOP ADVISORY`,
+      `Unit: #${data.unitId} — ${data.truckName}`,
+      `Current Terminal: ${data.location}`,
+      `Overall Health: ${data.healthPct}%`,
+      `Fault / Trigger: ${data.reason}`,
+      ``,
+      `Dispatching below minimum safety condition risks roadside breakdowns and DOT citations. Open Service & Repair to restore reliability.`,
+      `NexHaul Preventive Maintenance Directorate`,
+    ].join('\n'),
+    type: 'alert' as NotificationType,
+    priority: 2 as 0 | 1 | 2
   };
 }
 

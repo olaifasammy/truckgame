@@ -22,7 +22,7 @@ action('store-back', () => set(S => { S.storeSec = null; }));
 const card = (s: any) => `<div class="card row" style="cursor:pointer; ${s.soon ? 'opacity:0.6;filter:grayscale(1);' : ''}" ${s.soon ? '' : `data-act="store-open" data-id="${s.id}"`}>
  <div class="ico">${ic(s.icon)}</div>
  <div class="info"><div class="c">${s.label || s.name}</div><div class="d">${s.desc}</div></div>
- ${s.soon ? '<span style="font-size:9px;font-weight:900;color:var(--mu);">COMING SOON</span>' : ic('chev')}
+ ${s.soon ? '<span style="font-size:10.5px;font-weight:900;color:var(--mu);">COMING SOON</span>' : ic('chev')}
 </div>`;
 
 export default {
@@ -42,10 +42,10 @@ export default {
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 20px;">
           <div style="display:flex; flex-direction:column;">
             <span style="font-size:11px; font-weight:800; color:var(--gold); letter-spacing:1px; text-transform:uppercase;">Logistics Marketplace</span>
-            <span class="mu-tx" style="font-size:9px; font-family:var(--font-mono);">COMMERCIAL PROCUREMENT</span>
+            <span class="mu-tx" style="font-size:10.5px; font-family:var(--font-mono);">COMMERCIAL PROCUREMENT</span>
           </div>
           <div style="text-align:right;">
-            <div style="font-size:8px; color:var(--mu); text-transform:uppercase; font-family:var(--font-mono);">OPERATING CAPITAL</div>
+            <div style="font-size:10.5px; color:var(--mu); text-transform:uppercase; font-family:var(--font-mono);">OPERATING CAPITAL</div>
             <div style="font-size:14px; font-weight:900; color:var(--grn); font-family:var(--font-mono);">${fmt(S.money || 0)}</div>
           </div>
         </div>

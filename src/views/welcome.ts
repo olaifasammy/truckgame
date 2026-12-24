@@ -142,7 +142,7 @@ export function render(S: any): string {
               ${initials}
             </div>
             <div style="min-width:0; flex:1;">
-              <div style="font-size:9.5px; font-weight:800; color:#94a3b8; letter-spacing:1.4px; text-transform:uppercase; font-family:var(--font-mono);">
+              <div style="font-size:10.5px; font-weight:800; color:#94a3b8; letter-spacing:1.4px; text-transform:uppercase; font-family:var(--font-mono);">
                 CONTINUE PLAYING
               </div>
               <div style="font-size:17px; font-weight:900; color:#f8fafc; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:1px;">
@@ -189,7 +189,7 @@ export function render(S: any): string {
             <div style="min-width:0; flex:1;">
               <div style="display:flex; align-items:center; gap:8px;">
                 <span style="font-size:16px; font-weight:900; color:#f8fafc;">Command Map</span>
-                <span style="font-size:9px; font-weight:900; color:#0b1120; background:#ffd700; padding:2px 7px; border-radius:999px; font-family:var(--font-mono);">LIVE</span>
+                <span style="font-size:10.5px; font-weight:900; color:#0b1120; background:#ffd700; padding:2px 7px; border-radius:999px; font-family:var(--font-mono);">LIVE</span>
               </div>
               <div style="font-size:12px; color:rgba(241,245,249,0.88); margin-top:3px; line-height:1.38;">
                 Open the coastal city hub to manage dispatches, depots, repairs, finance, and port corridors.
@@ -233,15 +233,15 @@ export function render(S: any): string {
             <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px;">
               <div style="background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:10px 8px; text-align:center;">
                 <div style="font-size:13px; font-weight:900; color:var(--grn); font-family:var(--font-mono);">$165K</div>
-                <div style="font-size:9px; color:var(--mu); text-transform:uppercase; margin-top:2px; font-weight:700;">Seed Capital</div>
+                <div style="font-size:10.5px; color:var(--mu); text-transform:uppercase; margin-top:2px; font-weight:700;">Seed Capital</div>
               </div>
               <div style="background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:10px 8px; text-align:center;">
                 <div style="font-size:13px; font-weight:900; color:var(--gold); font-family:var(--font-mono);">S730</div>
-                <div style="font-size:9px; color:var(--mu); text-transform:uppercase; margin-top:2px; font-weight:700;">Flagship Rig</div>
+                <div style="font-size:10.5px; color:var(--mu); text-transform:uppercase; margin-top:2px; font-weight:700;">Flagship Rig</div>
               </div>
               <div style="background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:10px 8px; text-align:center;">
                 <div style="font-size:13px; font-weight:900; color:var(--blu); font-family:var(--font-mono);">4 REGIONS</div>
-                <div style="font-size:9px; color:var(--mu); text-transform:uppercase; margin-top:2px; font-weight:700;">Global Hubs</div>
+                <div style="font-size:10.5px; color:var(--mu); text-transform:uppercase; margin-top:2px; font-weight:700;">Global Hubs</div>
               </div>
             </div>
 

@@ -4,8 +4,19 @@ export interface RankPromotionTemplateData {
 }
 
 export function getRankPromotionMessage(data: RankPromotionTemplateData) {
-  const title = "EXECUTIVE RANK PROMOTION";
-  const msg = `Your carrier has attained the rank of ${data.newTitle.toUpperCase()}! Reward: +${data.promoBondsEarned} Fleet Bonds.`;
-  const body = `Corporate Governance Notice:\n\nIn recognition of your exceptional enterprise growth, freight volume, and financial standing, the Global Logistics Standards Council has officially promoted your carrier rank to ${data.newTitle.toUpperCase()}.\n\nCarrier Progression Rewards:\n- Bonus Gold Coins / Fleet Bonds: +${data.promoBondsEarned}\n- Unlocked Tiers & Permits: Access to advanced enterprise credit facilities and heavy intermodal corridors.\n\nExecutive Board of Directors`;
+  const title = `EXECUTIVE RANK PROMOTION: ${data.newTitle.toUpperCase()}`;
+  const msg = `Promoted to ${data.newTitle.toUpperCase()}! Awarded +${data.promoBondsEarned} NexBonds and expanded corporate authority.`;
+  const body = [
+    `CORPORATE PROGRESSION & CLEARANCE UPDATE`,
+    `New Carrier Rank: ${data.newTitle.toUpperCase()}`,
+    `Promotion Grant: +${data.promoBondsEarned} NexBonds`,
+    ``,
+    `UNLOCKED CAPABILITIES`,
+    `- Higher-tier credit facilities and expanded hub operating limits`,
+    `- Priority access to VIP global freight contracts and Town Hall reverse auctions`,
+    `- Increased corporate prestige on the Global Leaderboard`,
+    ``,
+    `Executive Board of Directors · NexHaul Enterprise`,
+  ].join('\n');
   return { title, msg, body };
 }

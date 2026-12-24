@@ -22,6 +22,11 @@ import {
   getEvBatteryCapacityKwh,
   isElectricTruckModel
 } from '../domain/trucks/ev-charging';
+import {
+  evaluateHydrogenRefuelAccess,
+  getHydrogenTankCapacityKg,
+  isHydrogenTruckModel
+} from '../domain/trucks/hydrogen';
 
 export const inspectCost = () => Math.round(500 * disc('scanner'));
 
@@ -34,6 +39,14 @@ export const refuelCost = (t: any, S?: any) => {
     const access = getCityChargingAccess(t.loc, S);
     const rate = access.canCharge ? access.ratePerKwh : 0.30;
     return Math.round(neededKwh * rate);
+  }
+  if (isHydrogenTruckModel(model)) {
+    const capKg = getHydrogenTankCapacityKg(model);
+    const neededKg = Math.max(0, capKg - (t.fluids?.fuel || 0));
+    if (neededKg <= 0) return 0;
+    const access = evaluateHydrogenRefuelAccess(S, t.loc);
+    const cashKg = Math.max(0, neededKg - access.hubStoredKg);
+    return Math.round(cashKg * access.retailPricePerKg);
   }
   const needed = Math.max(0, model.tankSize - (t.fluids?.fuel || 0));
   if (needed <= 0) return 0;
@@ -111,6 +124,47 @@ export const refuel = (id: number) => set(S => {
     if (!t.fluids) t.fluids = { fuel: capKwh };
     t.fluids.fuel = capKwh;
     toast(`⚡ Charged ${t.name}: +${Math.round(neededKwh)} kWh at ${srcLabel} (-$${chargeCost.toLocaleString()})`, 'success');
+    return;
+  }
+
+  if (isHydrogenTruckModel(model)) {
+    const capKg = getHydrogenTankCapacityKg(model);
+    const neededKg = Math.max(0, capKg - (t.fluids?.fuel || 0));
+    if (neededKg <= 0.1) return toast('Hydrogen tanks are already at 100% capacity', 'info');
+
+    const access = evaluateHydrogenRefuelAccess(S, t.loc);
+    if (!access.canRefuel) {
+      return toast(`No H₂ refueling station at ${t.loc}.`, 'err');
+    }
+
+    const hubFacility = access.hubId ? S.hubFacilities?.[access.hubId] : null;
+    let fromTankKg = 0;
+    let fromStationKg = neededKg;
+    if (hubFacility && (hubFacility.h2StoredKg || 0) > 0) {
+      fromTankKg = Math.min(hubFacility.h2StoredKg, neededKg);
+      hubFacility.h2StoredKg = Math.max(0, hubFacility.h2StoredKg - fromTankKg);
+      fromStationKg = neededKg - fromTankKg;
+    }
+
+    const h2Cost = fromStationKg > 0 ? Math.round(fromStationKg * access.retailPricePerKg) : 0;
+    if (h2Cost > 0) {
+      if (!pay(S, h2Cost, `H₂ Refuel Unit #${id} (${Math.round(fromStationKg)} kg @ $${access.retailPricePerKg.toFixed(2)}/kg)`, 'expense_fuel')) {
+        if (hubFacility && fromTankKg > 0) hubFacility.h2StoredKg += fromTankKg;
+        return;
+      }
+      if (!S.dailyStats) S.dailyStats = { revenue: 0, salaries: 0, fuel: 0, maintenance: 0, insurance: 0, loans: 0 };
+      S.dailyStats.fuel += h2Cost;
+    }
+
+    if (!t.fluids) t.fluids = { fuel: capKg, oil: 0, coolant: 100, adBlue: 0 };
+    t.fluids.fuel = capKg;
+    t.fuelPct = 100;
+    const msg = fromTankKg > 0 && fromStationKg > 0
+      ? `Refueled H₂: ${Math.round(fromTankKg)} kg hub tank ($0) + ${Math.round(fromStationKg)} kg station (-$${h2Cost.toLocaleString()})`
+      : fromTankKg > 0
+        ? `Refueled ${Math.round(fromTankKg)} kg H₂ from ${t.loc} Hub Cryo Tank! ($0 cash)`
+        : `Refueled ${Math.round(fromStationKg)} kg H₂ @ $${access.retailPricePerKg.toFixed(2)}/kg (-$${h2Cost.toLocaleString()})`;
+    toast(`🧪 ${msg}`, 'success');
     return;
   }
 

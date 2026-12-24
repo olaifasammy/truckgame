@@ -158,6 +158,18 @@ action('copilot-clear-key', () => {
   refresh();
 });
 
+action('copilot-api-key', (d) => {
+  apiKeyInput = (d as any).value || '';
+  try {
+    if (apiKeyInput.trim()) localStorage.setItem(API_KEY_STORAGE, apiKeyInput.trim());
+    else localStorage.removeItem(API_KEY_STORAGE);
+  } catch {}
+});
+
+action('copilot-input', (d) => {
+  userInputText = (d as any).value || '';
+});
+
 action('copilot-clear-chat', () => {
   copilotMessages = [
     {
@@ -244,7 +256,7 @@ export default {
               placeholder="Optional Gemini API Key (AIza...)"
               value="${apiKeyInput.replace(/"/g, '&quot;')}"
               class="flex-1 min-w-0 h-[38px] px-3 rounded-lg bg-slate-950 border border-slate-700 focus:border-amber-400 text-[12.5px] text-slate-100 outline-none"
-              oninput="window.__copilotApiKey?.(this.value)"
+              data-act="copilot-api-key"
             />
             ${hasKey ? `
               <button
@@ -353,7 +365,7 @@ export default {
             placeholder="Command fleet, hubs, dispatch, or finances..."
             value="${userInputText.replace(/"/g, '&quot;')}"
             class="flex-1 min-w-0 h-[44px] px-3 rounded-xl bg-slate-950 border border-slate-800 focus:border-amber-400 text-[14px] text-slate-100 placeholder:text-slate-500 outline-none"
-            oninput="window.__copilotInput?.(this.value)"
+            data-act="copilot-input"
             onkeydown="if(event.key==='Enter'){event.preventDefault(); document.querySelector('[data-act=copilot-send]').click();}"
           />
           <button

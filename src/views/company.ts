@@ -172,7 +172,7 @@ export default {
         </div>
 
         <!-- Progress Bar Line Towards Next Rank -->
-        <div style="max-width:320px; margin:16px auto 0; background:var(--s1); border:1px solid var(--line); border-radius:10px; padding:10px 14px; text-align:left; box-shadow:0 1px 3px rgba(10,45,70,0.05);">
+        <div style="max-width:320px; margin:16px auto 0; background:var(--s1); border:1px solid var(--line); border-radius:10px; padding:10px 14px; text-align:left; box-shadow:0 1px 3px rgba(0,0,0,0.05);">
           <div style="display:flex; justify-content:space-between; align-items:center; font-size:10px; font-family:var(--font-mono); margin-bottom:6px;">
             <span style="color:var(--mu);">PROGRESSION TO <b style="color:var(--tx);">${prog.nextTitle.toUpperCase()}</b></span>
             <span style="color:${prog.color}; font-weight:800;">${prog.percent}%</span>
@@ -180,11 +180,11 @@ export default {
           <div style="width:100%; height:6px; background:var(--s2); border-radius:3px; overflow:hidden;">
             <div style="width:${prog.percent}%; height:100%; background:linear-gradient(90deg, ${prog.strokeGrad[0]}, ${prog.strokeGrad[1]}); transition:width 0.5s ease; border-radius:3px;"></div>
           </div>
-          <div style="display:flex; justify-content:space-between; align-items:center; font-size:9px; color:var(--mu); font-family:var(--font-mono); margin-top:5px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; font-size:10.5px; color:var(--mu); font-family:var(--font-mono); margin-top:5px;">
             <span>${prog.xpInTier} XP</span>
             <span>Target: ${prog.targetXp} XP</span>
           </div>
-          <div style="display:flex; justify-content:space-between; align-items:center; font-size:9px; font-family:var(--font-mono); color:var(--mu); margin-top:8px; padding-top:6px; border-top:1px dashed var(--line);">
+          <div style="display:flex; justify-content:space-between; align-items:center; font-size:10.5px; font-family:var(--font-mono); color:var(--mu); margin-top:8px; padding-top:6px; border-top:1px dashed var(--line);">
             <span>PROMOTION REWARD:</span>
             <span style="color:var(--gold); font-weight:900;">+${getBondRewardForTier(prog.tier + 1)} FLEET BONDS 🪙</span>
           </div>
@@ -195,19 +195,19 @@ export default {
       <div class="grid2" style="padding:14px; gap:10px;">
         <div class="stat-box" style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:12px;">
           <span class="stat-val" style="font-size:18px; font-weight:900; color:var(--tx); font-family:var(--font-mono);">${S.loads}</span>
-          <span class="stat-lab" style="font-size:9px; color:var(--mu); text-transform:uppercase; font-weight:700;">Completed Loads</span>
+          <span class="stat-lab" style="font-size:10.5px; color:var(--mu); text-transform:uppercase; font-weight:700;">Completed Loads</span>
         </div>
         <div class="stat-box" style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:12px;">
           <span class="stat-val" style="font-size:18px; font-weight:900; color:var(--tx); font-family:var(--font-mono);">${S.drivers.length}</span>
-          <span class="stat-lab" style="font-size:9px; color:var(--mu); text-transform:uppercase; font-weight:700;">Active Personnel</span>
+          <span class="stat-lab" style="font-size:10.5px; color:var(--mu); text-transform:uppercase; font-weight:700;">Active Personnel</span>
         </div>
         <div class="stat-box" style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:12px;">
           <span class="stat-val" style="font-size:18px; font-weight:900; color:var(--grn); font-family:var(--font-mono);">$${(S.stats?.earned || 0).toLocaleString()}</span>
-          <span class="stat-lab" style="font-size:9px; color:var(--mu); text-transform:uppercase; font-weight:700;">Gross Freight Revenue</span>
+          <span class="stat-lab" style="font-size:10.5px; color:var(--mu); text-transform:uppercase; font-weight:700;">Gross Freight Revenue</span>
         </div>
         <div class="stat-box" style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:12px;">
           <span class="stat-val" style="font-size:18px; font-weight:900; color:var(--gold); font-family:var(--font-mono);" data-stat-km>${(S.stats?.km || 0).toLocaleString()} km</span>
-          <span class="stat-lab" style="font-size:9px; color:var(--mu); text-transform:uppercase; font-weight:700;">Highway Logged</span>
+          <span class="stat-lab" style="font-size:10.5px; color:var(--mu); text-transform:uppercase; font-weight:700;">Highway Logged</span>
         </div>
       </div>
 
@@ -217,10 +217,10 @@ export default {
           <div style="font-size:22px;">🏛️</div>
           <div>
             <div style="font-size:12px; font-weight:900; color:var(--tx);">Ministry of Transport & Regulatory Affairs</div>
-            <div style="font-size:9px; color:var(--mu);">DMV Vehicle Licensing, DOT Inspections & Highway Permits</div>
+            <div style="font-size:10.5px; color:var(--mu);">DMV Vehicle Licensing, DOT Inspections & Highway Permits</div>
           </div>
         </div>
-        <button class="btn gold" style="padding:6px 12px; font-size:9px; font-weight:900;" data-act="tab" data-id="government">
+        <button class="btn gold" style="padding:6px 12px; font-size:10.5px; font-weight:900;" data-act="tab" data-id="government">
           🏛️ ENTER MINISTRY BUREAU
         </button>
       </div>
@@ -266,12 +266,12 @@ export default {
             <span style="font-size:11px; font-weight:800; color:var(--gold); letter-spacing:1px; text-transform:uppercase;">
               ACTIVE TRANSIT CONSIGNMENTS (${(S.active || []).length})
             </span>
-            <span style="font-size:8px; background:rgba(56,189,248,0.15); border:1px solid var(--blu); color:var(--blu); padding:1px 6px; border-radius:3px; font-weight:800; font-family:var(--font-mono);">
+            <span style="font-size:10.5px; background:rgba(56,189,248,0.15); border:1px solid var(--blu); color:var(--blu); padding:1px 6px; border-radius:3px; font-weight:800; font-family:var(--font-mono);">
               REAL-TIME GPS TELEMETRICS
             </span>
           </div>
           ${(S.active && S.active.length > TRANSIT_PER_PAGE) ? `
-            <span style="font-size:9px; font-family:var(--font-mono); color:var(--mu);">
+            <span style="font-size:10.5px; font-family:var(--font-mono); color:var(--mu);">
               PAGE ${Math.min(Math.ceil(S.active.length / TRANSIT_PER_PAGE), Math.max(1, transitPage))} OF ${Math.ceil(S.active.length / TRANSIT_PER_PAGE)}
             </span>
           ` : ''}
@@ -284,7 +284,7 @@ export default {
               <div style="background:var(--bg); border:1px dashed var(--line); border-radius:8px; padding:14px; text-align:center;">
                 <div style="font-size:16px; margin-bottom:4px;">🛰️</div>
                 <div style="font-size:11px; font-weight:800; color:var(--tx);">No Tractors Currently In Transit</div>
-                <div style="font-size:9px; color:var(--mu); font-family:var(--font-mono); margin-top:2px;">
+                <div style="font-size:10.5px; color:var(--mu); font-family:var(--font-mono); margin-top:2px;">
                   Active freight dispatches report live speed, RPM, GPS route coordinates, and dashcam telemetry here.
                 </div>
               </div>
@@ -330,12 +330,12 @@ export default {
                           </div>
                         </div>
                       </div>
-                      <button class="btn alt" style="padding:4px 8px; font-size:9px; font-weight:800; color:var(--blu); border-color:rgba(56,189,248,0.3); display:flex; align-items:center; gap:4px; flex-shrink:0;" data-act="open-telematics" data-id="${a.truck}">
+                      <button class="btn alt" style="padding:4px 8px; font-size:10.5px; font-weight:800; color:var(--blu); border-color:rgba(56,189,248,0.3); display:flex; align-items:center; gap:4px; flex-shrink:0;" data-act="open-telematics" data-id="${a.truck}">
                         🛰️ <span data-truck-speed="${a.truck}">${telem.speedKmh > 0 ? `${telem.speedKmh} km/h` : '0 km/h'}</span>
                       </button>
                     </div>
 
-                    <div style="display:flex; justify-content:space-between; align-items:center; font-size:9px; color:var(--mu); font-family:var(--font-mono); margin-top:-2px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; font-size:10.5px; color:var(--mu); font-family:var(--font-mono); margin-top:-2px;">
                       <span>#${a.truck} · ${drv ? drv.name : 'Driver'} · 
                         ${telem.state === 'resting' 
                           ? `<b style="color:#c084fc;">☕ Rest Break (Resumes in <span data-rest-eta="${a.stageEndsAt || (now + telem.stopTimeRemainingMs)}">${dur(telem.stopTimeRemainingMs)}</span>)</b>`
@@ -354,19 +354,19 @@ export default {
 
                     <!-- Live Event Stream Drawer -->
                     <div style="border-top:1px dashed var(--line); padding-top:4px; margin-top:2px;">
-                      <div style="display:flex; justify-content:space-between; align-items:center; font-size:8.5px; font-weight:800; color:var(--gold); cursor:pointer;" data-act="toggle-job-events" data-job-id="${a.id}">
+                      <div style="display:flex; justify-content:space-between; align-items:center; font-size:10.5px; font-weight:800; color:var(--gold); cursor:pointer;" data-act="toggle-job-events" data-job-id="${a.id}">
                         <span>⚡ Live Event Log (${(a.events || []).length})</span>
                         <span>${a.showEvents ? '▲ Hide' : '▼ Details'}</span>
                       </div>
                       ${a.showEvents ? `
                         <div style="background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:6px; margin-top:4px; max-height:130px; overflow-y:auto; display:flex; flex-direction:column; gap:4px;">
                           ${(!a.events || a.events.length === 0) ? `
-                            <div style="text-align:center; color:var(--mu); font-size:8px; padding:4px;">No live events logged yet.</div>
+                            <div style="text-align:center; color:var(--mu); font-size:10.5px; padding:4px;">No live events logged yet.</div>
                           ` : a.events.map((ev: any) => {
                             const timeStr = new Date(ev.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
                             const color = ev.type === 'danger' ? '#ef4444' : ev.type === 'warn' ? '#f59e0b' : ev.type === 'success' ? '#10b981' : 'var(--blu)';
                             return `
-                              <div style="font-size:8px; font-family:var(--font-mono); color:var(--tx); display:flex; align-items:flex-start; gap:6px; border-bottom:1px solid var(--line); padding-bottom:3px;">
+                              <div style="font-size:10.5px; font-family:var(--font-mono); color:var(--tx); display:flex; align-items:flex-start; gap:6px; border-bottom:1px solid var(--line); padding-bottom:3px;">
                                 <span style="color:var(--mu); flex-shrink:0;">[${timeStr}]</span>
                                 <span style="flex-shrink:0;">${ev.icon || '📌'}</span>
                                 <span style="color:${color}; flex:1; line-height:1.2;">${ev.text}</span>
@@ -383,13 +383,13 @@ export default {
               <!-- Clean Pagination Controls -->
               ${totalPages > 1 ? `
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-top:4px; padding-top:4px;">
-                  <button class="btn alt" style="padding:4px 10px; font-size:9px; font-weight:800;" data-act="transit-page" data-page="${currentPage - 1}" ${currentPage <= 1 ? 'disabled style="opacity:0.4; cursor:not-allowed;"' : ''}>
+                  <button class="btn alt" style="padding:4px 10px; font-size:10.5px; font-weight:800;" data-act="transit-page" data-page="${currentPage - 1}" ${currentPage <= 1 ? 'disabled style="opacity:0.4; cursor:not-allowed;"' : ''}>
                     ← PREV
                   </button>
-                  <span style="font-size:9px; color:var(--mu); font-family:var(--font-mono);">
+                  <span style="font-size:10.5px; color:var(--mu); font-family:var(--font-mono);">
                     Showing ${startIdx + 1}-${Math.min(activeList.length, startIdx + TRANSIT_PER_PAGE)} of ${activeList.length}
                   </span>
-                  <button class="btn alt" style="padding:4px 10px; font-size:9px; font-weight:800;" data-act="transit-page" data-page="${currentPage + 1}" ${currentPage >= totalPages ? 'disabled style="opacity:0.4; cursor:not-allowed;"' : ''}>
+                  <button class="btn alt" style="padding:4px 10px; font-size:10.5px; font-weight:800;" data-act="transit-page" data-page="${currentPage + 1}" ${currentPage >= totalPages ? 'disabled style="opacity:0.4; cursor:not-allowed;"' : ''}>
                     NEXT →
                   </button>
                 </div>
@@ -403,7 +403,7 @@ export default {
       <div style="padding:0 14px 14px;">
         <div class="sec" style="margin-bottom:8px;">
           <span style="font-size:11px; font-weight:800; color:var(--gold); letter-spacing:1px; text-transform:uppercase;">OPERATIONS & LOGISTICS DEPARTMENTS</span>
-          <span class="mu-tx" style="font-size:9px; font-family:var(--font-mono);">CARRIER INFRASTRUCTURE</span>
+          <span class="mu-tx" style="font-size:10.5px; font-family:var(--font-mono);">CARRIER INFRASTRUCTURE</span>
         </div>
 
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:8px;">
@@ -417,12 +417,12 @@ export default {
                 <div style="font-size:11px; font-weight:800; color:var(--tx); letter-spacing:0.2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                   Commercial Drivers & CDL Academy
                 </div>
-                <div style="font-size:9px; color:var(--mu); margin-top:1px; font-family:var(--font-mono); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                <div style="font-size:10.5px; color:var(--mu); margin-top:1px; font-family:var(--font-mono); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                   <b style="color:var(--tx);">${S.drivers.length}</b> Employed · Avg <b style="color:var(--gold);">${avgSkill}★</b> · <b style="color:var(--grn);">${S.pool.length}</b> Recruits
                 </div>
               </div>
             </div>
-            <div style="display:flex; align-items:center; gap:4px; color:var(--gold); font-size:9px; font-weight:800; flex-shrink:0;">
+            <div style="display:flex; align-items:center; gap:4px; color:var(--gold); font-size:10.5px; font-weight:800; flex-shrink:0;">
               <span>CREW</span>
               ${ic('chev')}
             </div>
@@ -438,7 +438,7 @@ export default {
                 <div style="font-size:11px; font-weight:900; color:var(--gold); text-transform:uppercase; letter-spacing:0.3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                   Global Network & Regional Hubs
                 </div>
-                <div style="font-size:9px; color:var(--mu); margin-top:1px; font-family:var(--font-mono); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                <div style="font-size:10.5px; color:var(--mu); margin-top:1px; font-family:var(--font-mono); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                   ${(S.unlockedRegions || ['Africa']).length} Regions · ${(S.depots || []).length} Hubs Acquired
                 </div>
               </div>
@@ -456,7 +456,7 @@ export default {
                 <div style="font-size:11px; font-weight:800; color:var(--tx); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                   Fleet Garage &amp; Fuel Bunkers
                 </div>
-                <div style="font-size:9px; color:var(--mu); margin-top:1px; font-family:var(--font-mono); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                <div style="font-size:10.5px; color:var(--mu); margin-top:1px; font-family:var(--font-mono); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                   <b style="color:var(--tx);">${(S.fleet || []).length}</b> Trucks · <b style="color:#f97316;">${Math.round(S.fuelBunker?.currentLiters || 0).toLocaleString()}L</b> Fuel
                 </div>
               </div>
@@ -473,9 +473,9 @@ export default {
 
       <!-- System Footer & Reset Option -->
       <div style="padding:10px 14px; margin-top:20px; border-top:1px dashed var(--line); display:flex; justify-content:space-between; align-items:center;">
-        <span style="font-size:9px; color:var(--mu); font-family:var(--font-mono);">NEXHAUL CORE v2.4.0</span>
+        <span style="font-size:10.5px; color:var(--mu); font-family:var(--font-mono);">NEXHAUL CORE v2.4.0</span>
         <button class="btn alt" 
-          style="padding:4px 8px; font-size:8px; font-weight:700; color:${resetConfirm ? '#ef4444' : 'var(--mu)'}; border-color:${resetConfirm ? 'rgba(239,68,68,0.4)' : 'var(--line)'}; background:transparent; border-radius:4px; text-transform:uppercase;" 
+          style="padding:4px 8px; font-size:10.5px; font-weight:700; color:${resetConfirm ? '#ef4444' : 'var(--mu)'}; border-color:${resetConfirm ? 'rgba(239,68,68,0.4)' : 'var(--line)'}; background:transparent; border-radius:4px; text-transform:uppercase;" 
           data-act="reset-game">
           ${resetConfirm ? '⚠️ Confirm Reset' : 'Reset Carrier Data'}
         </button>

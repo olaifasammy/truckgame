@@ -13,6 +13,7 @@ import { processLimitOrders, setActiveCryptoStoreRef } from '../finance/markets/
 import { tickCryptoAutomation } from '../finance/markets/crypto-automation';
 import { processCryptoLoansTick } from '../finance/markets/loans';
 import { processPendingFuelDeliveries, getHubFacility } from '../hubs/hub-facility';
+import { buildPendingRoadEvent } from './road-events-choices';
 import { TRAILERS } from '../trucks/trucks.data';
 
 export function processPendingTrailerDeliveries(S: any, now: number = Date.now()): void {
@@ -120,7 +121,20 @@ export function executeSimulationStep(st: any, now: number): SimulationTickResul
   }
 
   if (!catchingUp) runOfflineCatchUp(st, now);
+  const simTickSpeed = Math.min(5, Math.max(0.5, Number(st.settings?.simTickSpeed) || 1));
+  const prevTickAt = Number(st.lastTickAt) || now;
+  const tickDeltaMs = Math.max(0, Math.min(60_000, now - prevTickAt));
   st.lastTickAt = now;
+
+  // Advance authoritative simulation day clock scaled by user's simTickSpeed setting
+  st.simulationDay = st.simulationDay || 1;
+  st.lastAccountingDayTimestamp = st.lastAccountingDayTimestamp || now;
+  if (typeof st.simClockMs !== 'number' || !Number.isFinite(st.simClockMs)) {
+    const elapsedSinceAnchor = Math.max(0, now - st.lastAccountingDayTimestamp);
+    st.simClockMs = elapsedSinceAnchor % 43200000;
+  } else {
+    st.simClockMs += tickDeltaMs * simTickSpeed;
+  }
 
   // 1. Authoritative Economic Simulation Tick (Passive revenues, warehouse cross-docking, debt service, mining yield)
   try {
@@ -185,8 +199,9 @@ export function executeSimulationStep(st: any, now: number): SimulationTickResul
         const driver = (st.drivers || []).find((d: any) => d.id === truck.driverId)
           || (st.drivers || []).find((d: any) => d.assignedTruckId === a.truck);
         const starterScale = (st.loads || 0) < FIRST_JOBS_BOOST_LIMIT ? FIRST_JOBS_TIME_SCALE : 1;
+        const effectiveScale = (a.timeScale ?? starterScale) * simTickSpeed;
         advanceJourney(a, truck, driver, now, {
-          timeScale: a.timeScale ?? starterScale,
+          timeScale: effectiveScale,
           onRest: (drv: any, restType?: 'break' | 'full') => {
             const msg = restType === 'break'
               ? `${drv.name} pulled over for a 45-minute fatigue break.`
@@ -203,6 +218,20 @@ export function executeSimulationStep(st: any, now: number): SimulationTickResul
               type: inc.category === 'regulatory' ? 'compliance' : 'ops',
               priority: inc.severity === 'critical' || inc.severity === 'major' ? 1 : 0
             });
+            // Surface actionable 2-choice popup for meaningful non-info incidents (one at a time)
+            if (!st.pendingRoadEvent && inc.severity !== 'info' && !st.aiState?.enabled) {
+              st.pendingRoadEvent = buildPendingRoadEvent(
+                inc,
+                Number(a.id) || 0,
+                Number(trk?.id) || 0,
+                trk?.name || 'Truck',
+                drv?.name || 'Driver',
+                now
+              );
+              if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+                window.dispatchEvent(new CustomEvent('nexhaul:sfx', { detail: 'alert' }));
+              }
+            }
           }
         });
       }
@@ -390,12 +419,10 @@ export function executeSimulationStep(st: any, now: number): SimulationTickResul
   }
 
   // 10. Automated Accounting Statements (Daily, Weekly, Monthly)
-  st.simulationDay = st.simulationDay || 1;
-  st.lastAccountingDayTimestamp = st.lastAccountingDayTimestamp || now;
-  
-  // 12 real-world hours per simulation day = twice a real day
-  if (now - st.lastAccountingDayTimestamp >= 43200000) {
+  // 12 real-world hours per simulation day at 1x speed (scales with simTickSpeed)
+  if (st.simClockMs >= 43200000 || now - st.lastAccountingDayTimestamp >= 43200000) {
     st.simulationDay += 1;
+    st.simClockMs = (st.simClockMs || 0) >= 43200000 ? st.simClockMs % 43200000 : 0;
     st.lastAccountingDayTimestamp = now;
     
     // Daily Accounting & Corporate Tax Accrual (Net Taxable Operating Profit after Non-Cash Depreciation)

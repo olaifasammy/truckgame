@@ -123,8 +123,8 @@ export function renderHitchModal(S: GameState): string {
   const pendingTrailers = S.pendingTrailers || [];
 
   return `
-    <div style="position:fixed; inset:0; background:rgba(10,45,70,0.45); z-index:1200; display:flex; align-items:center; justify-content:center; padding:16px;">
-      <div style="background:var(--s1); border:1px solid var(--gold); border-radius:12px; width:100%; max-width:440px; padding:18px; position:relative; box-shadow:0 12px 36px rgba(0,0,0,0.6);">
+    <div class="modal-backdrop-sheet">
+      <div class="modal-bottom-sheet">
         <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px;">
           <div>
             <div style="font-size:10px; font-weight:800; color:var(--gold); text-transform:uppercase; letter-spacing:0.5px;">FIFTH WHEEL COUPLING</div>
@@ -139,7 +139,7 @@ export function renderHitchModal(S: GameState): string {
             <div style="font-size:11px; color:var(--tx);">
               Currently Coupled: <b style="color:var(--gold);">${getTrailerIcon(t.trailer as any)} ${TRAILERS[t.trailer as keyof typeof TRAILERS] || t.trailer}</b>
             </div>
-            <button class="btn alt" style="padding:4px 8px; font-size:9px; font-weight:800; color:var(--red); border-color:rgba(239,68,68,0.3);" data-act="unhitch-trailer" data-id="${t.id}">
+            <button class="btn alt" style="padding:4px 8px; font-size:10.5px; font-weight:800; color:var(--red); border-color:rgba(239,68,68,0.3);" data-act="unhitch-trailer" data-id="${t.id}">
               UNHITCH
             </button>
           </div>
@@ -157,7 +157,7 @@ export function renderHitchModal(S: GameState): string {
                     <div style="font-size:10px; color:var(--tx);">
                       <b>${name}</b> <span style="color:var(--mu); font-family:var(--font-mono);">(ETA: ${remainingMin}m)</span>
                     </div>
-                    <button class="btn gold" style="padding:3px 8px; font-size:8.5px; font-weight:900;" data-act="expedite-trailer-delivery" data-idx="${idx}">
+                    <button class="btn gold" style="padding:3px 8px; font-size:10.5px; font-weight:900;" data-act="expedite-trailer-delivery" data-idx="${idx}">
                       ⚡ EXPEDITE ($2.5k)
                     </button>
                   </div>
@@ -173,13 +173,13 @@ export function renderHitchModal(S: GameState): string {
           <div style="background:var(--bg); border:1px dashed var(--line); border-radius:8px; padding:16px; text-align:center; margin-bottom:12px;">
             <div style="font-size:20px; margin-bottom:4px;">🚛</div>
             <div style="font-size:11px; font-weight:800; color:var(--tx);">No Owned Trailers Available in Yard</div>
-            <div style="font-size:9px; color:var(--mu); margin-top:3px; line-height:1.4;">
+            <div style="font-size:10.5px; color:var(--mu); margin-top:3px; line-height:1.4;">
               ${ownedYardTrailers.length === 0
                 ? 'You do not currently own any unhitched trailers in this hub yard.'
                 : `Your chassis (${m.axle}) is not compatible with your currently owned yard trailers.`
               }
             </div>
-            <button class="btn gold" style="margin-top:10px; padding:6px 12px; font-size:9px; font-weight:900;" data-act="store-open" data-id="trailers">
+            <button class="btn gold" style="margin-top:10px; padding:6px 12px; font-size:10.5px; font-weight:900;" data-act="store-open" data-id="trailers">
               + PROCURE TRAILER (TRAILER MARKET)
             </button>
           </div>
@@ -193,10 +193,10 @@ export function renderHitchModal(S: GameState): string {
                     <span style="font-size:20px;">${getTrailerIcon(trailerType as any)}</span>
                     <div>
                       <div style="font-size:12px; font-weight:800; color:var(--tx);">${TRAILERS[trailerType as keyof typeof TRAILERS] || trailerType}</div>
-                      <div style="font-size:9px; color:var(--gold); font-family:var(--font-mono);">${qty}x Owned Unit${qty > 1 ? 's' : ''} Staged</div>
+                      <div style="font-size:10.5px; color:var(--gold); font-family:var(--font-mono);">${qty}x Owned Unit${qty > 1 ? 's' : ''} Staged</div>
                     </div>
                   </div>
-                  <button class="btn gold" style="padding:5px 12px; font-size:9px; font-weight:900;" data-act="hitch-trailer" data-id="${t.id}" data-trailer="${trailerType}">
+                  <button class="btn gold" style="padding:5px 12px; font-size:10.5px; font-weight:900;" data-act="hitch-trailer" data-id="${t.id}" data-trailer="${trailerType}">
                     COUPLE
                   </button>
                 </div>

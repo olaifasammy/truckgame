@@ -325,7 +325,7 @@ export default {
                 ${ic('wrench')}
               </div>
               <div>
-                <div style="font-size:9px; font-weight:800; color:var(--gold); letter-spacing:1px; text-transform:uppercase; font-family:var(--font-mono);">COMMERCIAL FLEET SERVICE</div>
+                <div style="font-size:10.5px; font-weight:800; color:var(--gold); letter-spacing:1px; text-transform:uppercase; font-family:var(--font-mono);">COMMERCIAL FLEET SERVICE</div>
                 <h2 style="margin:0; font-size:17px; font-weight:900; color:var(--tx);">Heavy Vehicle Mechanic Workshop</h2>
               </div>
             </div>
@@ -337,27 +337,27 @@ export default {
           <!-- Diagnostic Health Tiles -->
           <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px;">
             <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 6px; text-align:center;">
-              <div style="font-size:7px; font-weight:800; color:var(--mu); text-transform:uppercase;">UNITS INSPECTED</div>
+              <div style="font-size:10.5px; font-weight:800; color:var(--mu); text-transform:uppercase;">UNITS INSPECTED</div>
               <div style="font-size:13px; font-weight:900; color:var(--tx); font-family:var(--font-mono); margin-top:2px;">
-                ${fleetInRegion.length} <span style="font-size:8px; color:var(--mu);">in ${repairRegionFilter}</span>
+                ${fleetInRegion.length} <span style="font-size:10.5px; color:var(--mu);">in ${repairRegionFilter}</span>
               </div>
             </div>
             <div style="background:var(--bg); border:1px solid ${criticalCount > 0 ? 'rgba(239,68,68,0.5)' : 'var(--line)'}; border-radius:8px; padding:8px 6px; text-align:center;">
-              <div style="font-size:7px; font-weight:800; color:${criticalCount > 0 ? '#ef4444' : 'var(--mu)'}; text-transform:uppercase;">CRITICAL FAULTS</div>
+              <div style="font-size:10.5px; font-weight:800; color:${criticalCount > 0 ? '#ef4444' : 'var(--mu)'}; text-transform:uppercase;">CRITICAL FAULTS</div>
               <div style="font-size:13px; font-weight:900; color:${criticalCount > 0 ? '#ef4444' : 'var(--tx)'}; font-family:var(--font-mono); margin-top:2px;">
-                ${criticalCount} <span style="font-size:8px; color:var(--mu);">&lt; 50%</span>
+                ${criticalCount} <span style="font-size:10.5px; color:var(--mu);">&lt; 50%</span>
               </div>
             </div>
             <div style="background:var(--bg); border:1px solid ${warningCount > 0 ? 'rgba(13, 148, 136,0.5)' : 'var(--line)'}; border-radius:8px; padding:8px 6px; text-align:center;">
-              <div style="font-size:7px; font-weight:800; color:${warningCount > 0 ? 'var(--gold)' : 'var(--mu)'}; text-transform:uppercase;">SERVICE DUE</div>
+              <div style="font-size:10.5px; font-weight:800; color:${warningCount > 0 ? 'var(--gold)' : 'var(--mu)'}; text-transform:uppercase;">SERVICE DUE</div>
               <div style="font-size:13px; font-weight:900; color:${warningCount > 0 ? 'var(--gold)' : 'var(--tx)'}; font-family:var(--font-mono); margin-top:2px;">
-                ${warningCount} <span style="font-size:8px; color:var(--mu);">Wear</span>
+                ${warningCount} <span style="font-size:10.5px; color:var(--mu);">Wear</span>
               </div>
             </div>
             <div style="background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 6px; text-align:center;">
-              <div style="font-size:7px; font-weight:800; color:var(--grn); text-transform:uppercase;">ROAD READY</div>
+              <div style="font-size:10.5px; font-weight:800; color:var(--grn); text-transform:uppercase;">ROAD READY</div>
               <div style="font-size:13px; font-weight:900; color:var(--grn); font-family:var(--font-mono); margin-top:2px;">
-                ${optimalCount} <span style="font-size:8px; color:var(--mu);">Mint</span>
+                ${optimalCount} <span style="font-size:10.5px; color:var(--mu);">Mint</span>
               </div>
             </div>
           </div>
@@ -386,7 +386,7 @@ export default {
             const active = repairHubId === h.id;
             const code = getHubCode(h.city);
             return `
-              <button class="btn ${active ? 'gold' : 'alt'}" title="${h.name}" style="padding:5px 10px; font-size:9px; font-weight:800; white-space:nowrap;" data-act="repair-hub" data-hub-id="${h.id}">
+              <button class="btn ${active ? 'gold' : 'alt'}" title="${h.name}" style="padding:5px 10px; font-size:10.5px; font-weight:800; white-space:nowrap;" data-act="repair-hub" data-hub-id="${h.id}">
                 🏭 ${code} (${atHubCount})
               </button>
             `;
@@ -454,9 +454,9 @@ export default {
                 <span style="font-size:12px; font-weight:900; color:var(--tx);">${truck.name}</span>
               </div>
               <div style="display:flex; gap:4px; align-items:center;">
-                <span style="font-size:9px; color:var(--mu); font-family:var(--font-mono); margin-right:4px;">SWITCH UNIT:</span>
+                <span style="font-size:10.5px; color:var(--mu); font-family:var(--font-mono); margin-right:4px;">SWITCH UNIT:</span>
                 ${availableBayTrucks.map((flt: any) => `
-                  <button class="btn ${flt.id === truck?.id ? 'gold' : 'alt'}" style="padding:2px 8px; font-size:8px; font-weight:800;" data-act="hoist-truck-to-bay" data-id="${flt.id}">
+                  <button class="btn ${flt.id === truck?.id ? 'gold' : 'alt'}" style="padding:2px 8px; font-size:10.5px; font-weight:800;" data-act="hoist-truck-to-bay" data-id="${flt.id}">
                     #${flt.id}
                   </button>
                 `).join('')}
@@ -504,9 +504,9 @@ export default {
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
                   <div style="font-size:11px; font-weight:700; color:var(--mu);">Select components to service / repair:</div>
                   <div style="display:flex; gap:6px;">
-                    <button class="btn gold" style="font-size:9px; padding:4px 8px;" data-act="select-worn-parts">Select Worn Only</button>
-                    <button class="btn alt" style="font-size:9px; padding:4px 8px;" data-act="select-all-parts">Select All</button>
-                    <button class="btn alt" style="font-size:9px; padding:4px 8px;" data-act="clear-repair-parts">Clear</button>
+                    <button class="btn gold" style="font-size:10.5px; padding:4px 8px;" data-act="select-worn-parts">Select Worn Only</button>
+                    <button class="btn alt" style="font-size:10.5px; padding:4px 8px;" data-act="select-all-parts">Select All</button>
+                    <button class="btn alt" style="font-size:10.5px; padding:4px 8px;" data-act="clear-repair-parts">Clear</button>
                   </div>
                 </div>
 
@@ -527,13 +527,13 @@ export default {
                         <div>
                           <div style="font-size:11px; font-weight:800; color:var(--tx);">${PART_LABELS[key] || key}</div>
                           <div style="font-size:10px; color:${health < 50 ? '#ef4444' : health < 75 ? 'var(--gold)' : 'var(--grn)'}; font-weight:700;">Health: ${health}%</div>
-                          ${stock > 0 ? `<div style="font-size:8px; color:var(--grn); font-family:var(--font-mono); margin-top:2px;">📦 In Stock: ${stock}</div>` : ''}
+                          ${stock > 0 ? `<div style="font-size:10.5px; color:var(--grn); font-family:var(--font-mono); margin-top:2px;">📦 In Stock: ${stock}</div>` : ''}
                         </div>
                         <div style="text-align:right;">
                           <div style="font-size:11px; font-weight:900; color:${isMint ? 'var(--grn)' : eff.fromInventory ? 'var(--grn)' : 'var(--gold)'};">
                             ${isMint ? 'MINT' : eff.fromInventory ? '$' + eff.cost + ' (Stock)' : '$' + eff.cost.toLocaleString()}
                           </div>
-                          <div style="font-size:9px; color:var(--accent); font-weight:700; margin-top:2px;">${isSelected ? '☑ SELECTED' : '☐ Select'}</div>
+                          <div style="font-size:10.5px; color:var(--accent); font-weight:700; margin-top:2px;">${isSelected ? '☑ SELECTED' : '☐ Select'}</div>
                         </div>
                       </div>
                     `;
@@ -559,13 +559,13 @@ export default {
                         <div>
                           <div style="font-size:11px; font-weight:800; color:var(--tx);">${fluid.label}</div>
                           <div style="font-size:10px; color:${fluid.val < 30 ? '#ef4444' : 'var(--grn)'}; font-weight:700;">Level: ${fluid.val}%</div>
-                          ${stock > 0 ? `<div style="font-size:8px; color:var(--grn); font-family:var(--font-mono); margin-top:2px;">📦 In Stock: ${stock}</div>` : ''}
+                          ${stock > 0 ? `<div style="font-size:10.5px; color:var(--grn); font-family:var(--font-mono); margin-top:2px;">📦 In Stock: ${stock}</div>` : ''}
                         </div>
                         <div style="text-align:right;">
                           <div style="font-size:11px; font-weight:900; color:${isFull ? 'var(--grn)' : eff.fromInventory ? 'var(--grn)' : 'var(--gold)'};">
                             ${isFull ? 'FULL' : eff.fromInventory ? '$' + eff.cost + ' (Stock)' : '$' + eff.cost}
                           </div>
-                          <div style="font-size:9px; color:var(--accent); font-weight:700; margin-top:2px;">${isSelected ? '☑ SELECTED' : '☐ Select'}</div>
+                          <div style="font-size:10.5px; color:var(--accent); font-weight:700; margin-top:2px;">${isSelected ? '☑ SELECTED' : '☐ Select'}</div>
                         </div>
                       </div>
                     `;
@@ -581,7 +581,7 @@ export default {
                       <div>
                         <div style="font-size:10px; color:var(--mu); text-transform:uppercase;">${isEnRoute ? 'Scheduled' : 'Estimated'} Service Payout</div>
                         <div style="font-size:20px; font-weight:900; color:var(--gold);">$${totalCost.toLocaleString()}</div>
-                        ${totalSavings > 0 ? `<div style="font-size:9px; color:var(--grn); font-weight:800;">✓ Saved $${totalSavings.toLocaleString()} using HQ Warehouse inventory stock!</div>` : ''}
+                        ${totalSavings > 0 ? `<div style="font-size:10.5px; color:var(--grn); font-weight:800;">✓ Saved $${totalSavings.toLocaleString()} using HQ Warehouse inventory stock!</div>` : ''}
                         <div style="font-size:10px; color:var(--accent); font-weight:700; margin-top:2px;">⏱️ Duration: ${Math.round(durationMs / 1000)}s on Hydraulic Lift</div>
                         ${isEnRoute ? `<div style="font-size:10px; color:var(--blu); font-weight:700; margin-top:2px;">🕒 Unit is En-Route. Service will start upon arrival.</div>` : ''}
                       </div>
@@ -613,7 +613,7 @@ export default {
                   <div style="font-size:10px; color:var(--blu); font-weight:900; text-transform:uppercase;">⚡ UPGRADE & TUNING BAY · UNIT #${truck.id}</div>
                   <div style="font-size:15px; font-weight:900;">${truck.name} <span style="font-size:11px; color:var(--mu); font-weight:600;">(${model?.brand || ''} ${model?.name || ''})</span></div>
                 </div>
-                <button class="btn alt" style="padding:5px 10px; font-size:9px; font-weight:800;" data-act="set-workshop-mode" data-tab="bay">
+                <button class="btn alt" style="padding:5px 10px; font-size:10.5px; font-weight:800;" data-act="set-workshop-mode" data-tab="bay">
                   🔧 SWITCH TO REPAIR BAY
                 </button>
               </div>
@@ -641,7 +641,7 @@ export default {
                       Stored: <b style="color:var(--tx);">${cap.current}/${cap.capacity} units</b> (${pct}%) · Used automatically during repairs at this hub (labor-only fee)
                     </div>
                   </div>
-                  <button class="btn gold" style="padding:6px 12px; font-size:9px; font-weight:900;" data-act="store-open" data-id="parts">
+                  <button class="btn gold" style="padding:6px 12px; font-size:10.5px; font-weight:900;" data-act="store-open" data-id="parts">
                     + RESTOCK IN PARTS STORE
                   </button>
                 </div>
@@ -664,7 +664,7 @@ export default {
                             <span style="font-size:14px; line-height:1; flex-shrink:0;">${icon}</span>
                             <div style="min-width:0;">
                               <div style="font-size:10px; font-weight:800; color:var(--tx); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${PART_LABELS[partKey] || partKey}</div>
-                              <div style="font-size:8px; color:var(--mu); font-family:var(--font-mono);">In Rack</div>
+                              <div style="font-size:10.5px; color:var(--mu); font-family:var(--font-mono);">In Rack</div>
                             </div>
                           </div>
                           <div style="font-size:12px; font-weight:900; font-family:var(--font-mono); color:var(--grn); flex-shrink:0;">${qty}x</div>

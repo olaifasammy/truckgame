@@ -4,6 +4,7 @@ import { action } from '../../core/ui';
 import { ic } from '../../core/icons';
 import { homeState } from './state';
 import { buildCity3DScene, getCityBuildings, CityBuilding3D, CitySceneHandle } from './map3d-scene';
+import { renderBuildingInspectorCard } from './buildingInspectorCard';
 import { createGlobeController, GlobeController } from './map3d-globe';
 import { renderGlobeGpsCard } from './globe/globeGpsCard';
 import { createCity2DController, City2DController, YardSnapshot } from './map2d-city';
@@ -33,6 +34,8 @@ const camState = {
   yaw: -0.45,
   pitch: 0.72,
 };
+let camGoalX: number | null = null;
+let camGoalZ: number | null = null;
 
 let selectedBuildingId: string | null = null;
 let selectedGlobeHub: { id: string; name: string; region: string; owned: boolean } | null = null;
@@ -48,11 +51,16 @@ function syncBuildingPinStyles() {
     const isSel = item.id === selectedBuildingId;
     const circle = el.querySelector('.pin-circle') as HTMLElement | null;
     if (!circle) return;
-    circle.style.width = isSel ? '36px' : '32px';
-    circle.style.height = isSel ? '36px' : '32px';
+    circle.style.width = isSel ? '38px' : '32px';
+    circle.style.height = isSel ? '38px' : '32px';
     circle.style.background = isSel ? '#facc15' : 'rgba(13, 21, 34, 0.92)';
     circle.style.color = isSel ? '#0b1120' : item.pinColor;
     circle.style.borderColor = isSel ? '#fde047' : item.pinColor;
+    circle.style.boxShadow = isSel
+      ? `0 0 0 5px rgba(250, 204, 21, 0.30), 0 0 22px ${item.pinColor}`
+      : '0 4px 12px rgba(0, 0, 0, 0.55)';
+    circle.style.transform = isSel ? 'scale(1.08)' : 'scale(1)';
+    circle.style.transition = 'transform 160ms ease, box-shadow 180ms ease, width 160ms ease, height 160ms ease';
     const oldPtr = circle.querySelector('.pin-ptr');
     if (oldPtr) oldPtr.remove();
     if (isSel) {
@@ -181,6 +189,20 @@ function startLoop() {
     lastT = now;
 
     if (!scene || !camera || !sceneHandle) return;
+
+    // Smooth camera pan easing when focusing a 3D city building
+    if (camGoalX !== null && camGoalZ !== null) {
+      const ease = Math.min(1, dt * 8);
+      camState.targetX += (camGoalX - camState.targetX) * ease;
+      camState.targetZ += (camGoalZ - camState.targetZ) * ease;
+      if (Math.abs(camGoalX - camState.targetX) < 0.08 && Math.abs(camGoalZ - camState.targetZ) < 0.08) {
+        camState.targetX = camGoalX;
+        camState.targetZ = camGoalZ;
+        camGoalX = null;
+        camGoalZ = null;
+      }
+      updateCameraPosition();
+    }
 
     // Animate 3D traffic vehicles along highway & avenues
     sceneHandle.agents.forEach((ag) => {
@@ -630,14 +652,23 @@ action('selectBuilding3D', (d) => {
     const b = buildings.find((x) => x.id === nextId);
     if (b) {
       const wp = sceneHandle.toWorld(b.nx, b.nz);
-      camState.targetX = wp.x;
-      camState.targetZ = wp.z;
-      updateCameraPosition();
+      camGoalX = wp.x;
+      camGoalZ = wp.z;
     }
   }
   const st = get();
   if (city2dCtrl) {
     city2dCtrl.updateState(Array.isArray(st?.active) ? st.active.length : 0, selectedBuildingId, computeYardSnapshot(st));
+  }
+  syncBuildingPinStyles();
+  refresh();
+});
+
+action('closeBuilding3D', () => {
+  selectedBuildingId = null;
+  const st = get();
+  if (city2dCtrl) {
+    city2dCtrl.updateState(Array.isArray(st?.active) ? st.active.length : 0, null, computeYardSnapshot(st));
   }
   syncBuildingPinStyles();
   refresh();
@@ -866,23 +897,7 @@ export function renderMap(S: any): string {
       </div>
 
       <!-- Fixed Bottom Building / Globe Hub Inspector Card -->
-      ${showLog ? '' : mode !== 'globe' && selected ? `
-        <div style="position:fixed; left:50%; transform:translateX(-50%); bottom:calc(10px + env(safe-area-inset-bottom)); width:calc(100% - 20px); max-width:700px; z-index:45; padding:11px 13px; background:rgba(15,23,42,0.96); border:1px solid var(--line); border-radius:14px; display:flex; justify-content:space-between; align-items:center; gap:10px; box-shadow:0 10px 28px rgba(0,0,0,0.6);">
-          <div style="min-width:0; flex:1;">
-            <div style="display:flex; align-items:center; gap:6px;">
-              <span style="width:8px; height:8px; border-radius:50%; background:${selected.pinColor}; flex-shrink:0;"></span>
-              <span style="font-size:13px; font-weight:800; color:var(--tx); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${selected.name}</span>
-              <span style="font-size:9px; font-family:var(--font-mono); color:var(--gold); text-transform:uppercase; flex-shrink:0;">${selected.district}</span>
-            </div>
-            <div style="font-size:11px; color:var(--mu); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-              ${selected.description}
-            </div>
-          </div>
-          <button class="btn gold" style="padding:9px 14px; font-size:11px; font-weight:900; flex-shrink:0; border-radius:10px;" data-act="enterBuilding3D" data-id="${selected.id}">
-            Open &rarr;
-          </button>
-        </div>
-      ` : globeGpsHtml ? globeGpsHtml : mode === 'globe' && selectedGlobeHub ? `
+      ${showLog ? '' : mode !== 'globe' && selected ? renderBuildingInspectorCard(selected, S) : globeGpsHtml ? globeGpsHtml : mode === 'globe' && selectedGlobeHub ? `
         <div style="position:fixed; left:50%; transform:translateX(-50%); bottom:calc(10px + env(safe-area-inset-bottom)); width:calc(100% - 20px); max-width:700px; z-index:45; padding:11px 13px; background:rgba(8,17,36,0.95); border:1px solid rgba(56,189,248,0.4); border-radius:14px; display:flex; justify-content:space-between; align-items:center; gap:10px; box-shadow:0 10px 28px rgba(0,0,0,0.65);">
           <div style="min-width:0; flex:1;">
             <div style="display:flex; align-items:center; gap:8px;">

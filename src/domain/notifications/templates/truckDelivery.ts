@@ -5,8 +5,16 @@ export interface TruckDeliveryTemplateData {
 }
 
 export function getTruckDeliveryMessage(data: TruckDeliveryTemplateData) {
-  const title = "EQUIPMENT IN TRANSIT / DELIVERED";
-  const msg = `Unit #${data.unitId} (${data.truckName}) delivered to ${data.city} yard and ready for dispatch.`;
-  const body = `Fleet Acquisition Notice:\n\nHeavy Commercial Tractor Unit #${data.unitId} (${data.truckName}) has cleared factory inspection and arrived at the ${data.city} terminal staging yard.\n\nVehicle is fully registered, road-tax compliant, and equipped for immediate commercial freight assignment.\n\nFleet Operations Division`;
+  const title = `UNIT DELIVERED: #${data.unitId} (${data.truckName})`;
+  const msg = `Unit #${data.unitId} (${data.truckName}) arrived at ${data.city} Dispatch Yard and is ready for assignment.`;
+  const body = [
+    `FACTORY-TO-YARD DELIVERY RECEIPT`,
+    `Unit ID: #${data.unitId}`,
+    `Model: ${data.truckName}`,
+    `Assigned Yard: ${data.city} Dispatch & Garage`,
+    `Status: 100% Condition · 100% Fuel · Ready for Commercial Dispatch`,
+    ``,
+    `NexHaul Fleet Operations Division`,
+  ].join('\n');
   return { title, msg, body };
 }

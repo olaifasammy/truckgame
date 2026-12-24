@@ -208,19 +208,24 @@ export function formatClockHour(hour: number): string {
 }
 
 /**
- * Computes the authoritative game simulation clock derived from `S.simulationDay`
- * and `S.lastAccountingDayTimestamp` (12 real hours = 1 simulated 24h day).
+ * Computes the authoritative game simulation clock derived from `S.simulationDay`,
+ * `S.simClockMs` (when ticked by the simulation engine with `simTickSpeed`),
+ * and `S.lastAccountingDayTimestamp` fallback (12 real hours = 1 simulated 24h day).
  */
 export function computeGameSimClock(
-  state: { simulationDay?: number; lastAccountingDayTimestamp?: number } | null | undefined,
+  state: { simulationDay?: number; simClockMs?: number; lastAccountingDayTimestamp?: number } | null | undefined,
   nowMs: number = Date.now()
 ): GameSimClock {
   const simDay = Math.max(1, Math.floor(Number(state?.simulationDay) || 1));
+  const simClockMs = Number(state?.simClockMs);
   const anchor = Number(state?.lastAccountingDayTimestamp);
   const safeNow = Number.isFinite(nowMs) ? nowMs : Date.now();
 
   let dayProgress = 0.25; // Fallback ~12:00 noon when timestamp missing
-  if (Number.isFinite(anchor) && anchor > 0) {
+  if (Number.isFinite(simClockMs) && simClockMs >= 0) {
+    const raw = simClockMs / SIM_DAY_REAL_MS;
+    dayProgress = ((raw % 1) + 1) % 1;
+  } else if (Number.isFinite(anchor) && anchor > 0) {
     const raw = (safeNow - anchor) / SIM_DAY_REAL_MS;
     dayProgress = ((raw % 1) + 1) % 1;
   }

@@ -122,6 +122,7 @@ describe('Journey Engine (HOS, Rest, & Incidents)', () => {
   });
 
   it('timeScale (starter boost) scales distance progress and ETA proportionally', () => {
+    // Ensure tests verifying runtimeScale update ETAs cleanly
     const t0 = 1_700_000_000_000;
     const normalJob = makeJob(t0, { km: 300 });
     const boostedJob = makeJob(t0, { km: 300 });
@@ -140,6 +141,24 @@ describe('Journey Engine (HOS, Rest, & Incidents)', () => {
     assert.ok(
       (boostedJob.etaAt - t0) < (normalJob.etaAt - t0) / 3,
       'Expected boosted job ETA to be proportionally shorter'
+    );
+  });
+
+  it('dynamically rescales remaining ETA when simTickSpeed changes mid-trip', () => {
+    const t0 = 1_700_000_000_000;
+    const job = makeJob(t0, { km: 400 });
+    const truck = makeTruck();
+    const driver = { id: 3, name: 'Driver C', skill: 5, fatigue: 0, hosHours: 0 };
+
+    advanceJourney(job, truck, driver, t0 + 1000, { timeScale: 1 });
+    const etaAt1x = job.etaAt - (t0 + 1000);
+
+    advanceJourney(job, truck, driver, t0 + 2000, { timeScale: 2 });
+    const etaAt2x = job.etaAt - (t0 + 2000);
+
+    assert.ok(
+      etaAt2x < etaAt1x * 0.65,
+      `Expected ETA at 2x (${etaAt2x}ms) to drop ~half from 1x (${etaAt1x}ms)`
     );
   });
 });

@@ -37,11 +37,11 @@ export interface RouteLevelSpec {
 }
 
 export const ROUTE_LEVEL_SPECS: Record<RouteLevel, RouteLevelSpec> = {
-  1: { level: 1, label: 'Level 1 (Opened)', dailyLoads: 2, dailyTonnage: 80, rateMultiplier: 1.0 },
-  2: { level: 2, label: 'Level 2 (Regional)', dailyLoads: 4, dailyTonnage: 160, rateMultiplier: 1.05 },
-  3: { level: 3, label: 'Level 3 (Dedicated)', dailyLoads: 6, dailyTonnage: 260, rateMultiplier: 1.1 },
-  4: { level: 4, label: 'Level 4 (Commercial)', dailyLoads: 8, dailyTonnage: 380, rateMultiplier: 1.16 },
-  5: { level: 5, label: 'Level 5 (Prime Corridor)', dailyLoads: 12, dailyTonnage: 600, rateMultiplier: 1.22 }
+  1: { level: 1, label: 'Level 1 (Opened)', dailyLoads: 6, dailyTonnage: 250, rateMultiplier: 1.0 },
+  2: { level: 2, label: 'Level 2 (Regional)', dailyLoads: 12, dailyTonnage: 500, rateMultiplier: 1.05 },
+  3: { level: 3, label: 'Level 3 (Dedicated)', dailyLoads: 20, dailyTonnage: 850, rateMultiplier: 1.1 },
+  4: { level: 4, label: 'Level 4 (Commercial)', dailyLoads: 30, dailyTonnage: 1300, rateMultiplier: 1.16 },
+  5: { level: 5, label: 'Level 5 (Prime Corridor)', dailyLoads: 45, dailyTonnage: 2000, rateMultiplier: 1.22 }
 };
 
 export interface HubReachProfile {
@@ -158,11 +158,21 @@ export function getHubTierLabel(tier: HubTier): string {
 
 export function getEffectiveHubTier(S: any, hubIdOrCity: string): HubTier {
   const char = getHubCharacteristics(hubIdOrCity);
-  const promoted = S?.hubFacilities?.[char.hubId]?.promotedTier;
-  if (promoted === 1 || promoted === 2) {
-    return Math.min(char.tier, promoted) as HubTier;
+  const fac = S?.hubFacilities?.[char.hubId];
+  const level = Math.max(1, Number(fac?.level || 1));
+  // Option B: Unified progression — facility level automatically promotes hub tier
+  // Level 1-2: base tier (at least Tier 3) · Level 3-4: Tier 2 · Level 5-6: Tier 1
+  let autoTier: HubTier = char.tier;
+  if (level >= 5) {
+    autoTier = 1;
+  } else if (level >= 3) {
+    autoTier = Math.min(autoTier, 2) as HubTier;
   }
-  return char.tier;
+  const promoted = fac?.promotedTier;
+  if (promoted === 1 || promoted === 2) {
+    return Math.min(autoTier, promoted) as HubTier;
+  }
+  return autoTier;
 }
 
 export function isIsolatedIslandOrigin(originCity: string): boolean {
@@ -362,8 +372,8 @@ export function getRouteEffectiveSpecs(S: any, route: HubRouteRecord): RouteLeve
   const isInterHub = isCityUnlockedHub(S, route.destCity);
   return {
     ...base,
-    dailyLoads: base.dailyLoads + (isInterHub ? 1 : 0),
-    dailyTonnage: base.dailyTonnage + (isInterHub ? 40 : 0),
+    dailyLoads: base.dailyLoads + (isInterHub ? 2 : 0),
+    dailyTonnage: base.dailyTonnage + (isInterHub ? 100 : 0),
     isInterHub
   };
 }
@@ -702,17 +712,17 @@ export function upgradeHubRoute(
     S,
     'expense_unlock',
     -cost,
-    `Upgraded Route ${LOCATIONS[route.originCity]?.name || route.originCity} → ${destName} to Level ${route.level} (${spec.dailyLoads} loads/day)`
+    `Upgraded Route ${LOCATIONS[route.originCity]?.name || route.originCity} → ${destName} to Level ${route.level} (${spec.dailyTonnage} t/day)`
   );
   pushNote(
     S,
-    `Route ${LOCATIONS[route.originCity]?.name || route.originCity} → ${destName} upgraded to Level ${route.level} (${spec.dailyLoads} loads/day · ${spec.dailyTonnage} t/day).`,
+    `Route ${LOCATIONS[route.originCity]?.name || route.originCity} → ${destName} upgraded to Level ${route.level} (${spec.dailyTonnage} t/day capacity).`,
     { title: 'ROUTE DEMAND EXPANDED', type: 'ops' }
   );
 
   return {
     success: true,
-    message: `Upgraded ${LOCATIONS[route.originCity]?.name || route.originCity} → ${destName} to Level ${route.level} (${spec.dailyLoads} loads/day)`,
+    message: `Upgraded ${LOCATIONS[route.originCity]?.name || route.originCity} → ${destName} to Level ${route.level} (${spec.dailyTonnage} t/day)`,
     route
   };
 }
@@ -869,9 +879,8 @@ export function getRouteAvailability(
   const spec = getRouteEffectiveSpecs(S, route);
   const usage = getRouteDailyUsage(S, route.id);
   const payload = Math.max(1, Number(weightTonnes) || 20);
-  const loadsExhausted = usage.jobsUsed >= spec.dailyLoads;
   const tonnageExhausted = usage.tonnageUsed + payload > spec.dailyTonnage;
-  const paused = loadsExhausted || tonnageExhausted;
+  const paused = tonnageExhausted;
   const canUpgrade = route.level < 5;
   const upgradeCost = getRouteUpgradeCost(S, route);
 
@@ -895,7 +904,7 @@ export function getRouteAvailability(
     canUpgrade,
     upgradeCost,
     reason: paused
-      ? `Route daily demand paused (${usage.jobsUsed}/${spec.dailyLoads} loads used) — Resets Day ${resetDay} (${resetInLabel})${canUpgrade ? ` or upgrade route ($${upgradeCost.toLocaleString()})` : ''}`
+      ? `Route daily tonnage exhausted (${usage.tonnageUsed}/${spec.dailyTonnage}t used, needs ${payload}t) — Resets Day ${resetDay} (${resetInLabel})${canUpgrade ? ` or upgrade route ($${upgradeCost.toLocaleString()})` : ''}`
       : null
   };
 }
@@ -916,7 +925,7 @@ export function recordRouteJobDispatched(
   usage.tonnageUsed += Math.max(1, Math.round(Number(weightTonnes) || 20));
 }
 
-export function getOpenedRoutesWithCapacity(S: any, originCity: string): Array<HubRouteRecord & { spec: RouteLevelSpec; remainingLoads: number }> {
+export function getOpenedRoutesWithCapacity(S: any, originCity: string): Array<HubRouteRecord & { spec: RouteLevelSpec; remainingLoads: number; remainingTonnage: number }> {
   const originHub = REGIONAL_HUBS.find(
     h => h.city.toUpperCase() === String(originCity || '').toUpperCase() && (S?.depots || []).includes(h.id)
   );
@@ -926,8 +935,9 @@ export function getOpenedRoutesWithCapacity(S: any, originCity: string): Array<H
     .map(r => {
       const spec = getRouteEffectiveSpecs(S, r);
       const usage = getRouteDailyUsage(S, r.id);
+      const remainingTonnage = Math.max(0, spec.dailyTonnage - usage.tonnageUsed);
       const remainingLoads = Math.max(0, spec.dailyLoads - usage.jobsUsed);
-      return { ...r, spec, remainingLoads };
+      return { ...r, spec, remainingLoads, remainingTonnage };
     })
-    .filter(r => r.remainingLoads > 0);
+    .filter(r => r.remainingTonnage > 0);
 }

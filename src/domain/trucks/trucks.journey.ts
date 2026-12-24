@@ -148,7 +148,7 @@ function enterStage(a: any, stage: Stage, now: number, truck?: any, driver?: any
   a.stageStartedAt = now;
   const w = a.weight || 0;
   const repo = isRepositioning(a);
-  const scale = Math.max(1, a.timeScale || 1);
+  const scale = Math.max(0.5, a.runtimeScale ?? a.timeScale ?? 1);
   const dockMult = repo ? 1.0 : getDriverSkillProfile(driver?.skill ?? DEFAULT_DRIVER_SKILL).dockMult;
   switch (stage) {
     case 'loading':
@@ -292,9 +292,23 @@ export interface JourneyHooks {
  * time is sliced so stage changes, rests and fuel stops are all simulated, not skipped.
  */
 export function advanceJourney(a: any, truck: any, driver: any, now: number, hooks?: JourneyHooks) {
-  const scale = Math.max(1, hooks?.timeScale ?? a.timeScale ?? 1);
-  if (scale !== 1 && a.timeScale === undefined) a.timeScale = scale;
+  const scale = Math.max(0.5, hooks?.timeScale ?? a.timeScale ?? 1);
+  const prevScale = Math.max(0.5, a.runtimeScale ?? a.timeScale ?? 1);
+  a.runtimeScale = scale;
   ensureJourney(a, truck, now);
+
+  // Immediately rescale any active timed stage and ETA when simTickSpeed changes
+  if (Math.abs(scale - prevScale) > 0.001) {
+    const ratio = prevScale / scale;
+    if (a.stageEndsAt !== undefined && a.stageEndsAt > now) {
+      a.stageEndsAt = now + Math.max(1000, Math.round((a.stageEndsAt - now) * ratio));
+    }
+    if (a.etaAt !== undefined && a.etaAt > now) {
+      a.etaAt = now + Math.max(1000, Math.round((a.etaAt - now) * ratio));
+      a.end = Math.round(a.etaAt);
+    }
+  }
+
   let cursor = a.lastAdvanceAt ?? now;
   const total = now - cursor;
 
@@ -352,7 +366,7 @@ function stepDock(a: any, truck: any, now: number, dt: number) {
 
 function stepRest(a: any, truck: any, driver: any, now: number) {
   const isBreak = a.restType === 'break';
-  const scale = Math.max(1, a.timeScale || 1);
+  const scale = Math.max(0.5, a.runtimeScale ?? a.timeScale ?? 1);
   const dur = (isBreak ? STOPS.BREAK_MS : STOPS.REST_MS) / scale;
   const left = Math.max(0, (a.stageEndsAt ?? now) - now);
   const progress = clamp(1 - left / dur, 0, 1);
@@ -679,7 +693,7 @@ export function computeEta(a: any, truck: any, driver: any, now: number): EtaBre
   const dhLeft = Math.max(0, (a.dh || 0) - (a.dhTravelled || 0));
   const kmLeft = Math.max(0, (a.km || 0) - (a.kmTravelled || 0));
   const repo = isRepositioning(a);
-  const scale = Math.max(1, a.timeScale || 1);
+  const scale = Math.max(0.5, a.runtimeScale ?? a.timeScale ?? 1);
   const dockMult = repo ? 1.0 : getDriverSkillProfile(driver?.skill ?? DEFAULT_DRIVER_SKILL).dockMult;
   const loadMs = ((repo ? STOPS.STAGE_MS : STOPS.loadMs(w)) * dockMult) / scale;
   const unloadMs = ((repo ? STOPS.STAGE_MS : STOPS.unloadMs(w)) * dockMult) / scale;

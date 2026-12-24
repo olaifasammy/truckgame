@@ -185,6 +185,17 @@ export function addCompanyXp(S: any, amount: number, source: string = 'Freight O
       body: `Carrier Rank Attained: ${newTitle}\nFleet Bonds Awarded: +${promoBondsEarned} Bonds\nNew Treasury Balance: ${S.coins || 0} Bonds`
     });
     toast(`PROMOTED: ${newTitle}! +${promoBondsEarned} Bonds 🪙`, 'success');
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      window.dispatchEvent(new CustomEvent('nexhaul:sfx', { detail: 'levelup' }));
+      window.dispatchEvent(new CustomEvent('nexhaul:celebration', {
+        detail: {
+          title: 'RANK PROMOTED',
+          subtitle: newTitle.toUpperCase(),
+          metaChips: promoBondsEarned > 0 ? [`+${promoBondsEarned} FLB`, `Tier ${currentTier}`] : [`Tier ${currentTier}`],
+          accent: 'sky'
+        }
+      }));
+    }
   }
 }
 
